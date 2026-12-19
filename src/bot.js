@@ -175,7 +175,7 @@ async function handleRedo(state) {
   const has = (it) => stems.some((w) => `${it.title} ${it.summary || ''}`.includes(w));
   const found = state.pool.filter(has);
   try {
-    const g = await readFeed({ name: 'إعادة', google: true, url: `https://news.google.com/rss/search?q=${encodeURIComponent(q)}+when:2d&hl=ar&gl=SA&ceid=SA:ar` });
+    const g = await readFeed({ name: 'إعادة', google: true, url: `https://news.google.com/rss/search?q=${encodeURIComponent(q)}+when:4d&hl=ar&gl=SA&ceid=SA:ar` });
     found.push(...g.filter(has));
   } catch (e) { console.warn('[redo] google:', e.message); }
   const items = [...new Map(found.map((i) => [i.id, { ...i, time: i.time || Date.now() }])).values()].sort((a, b) => b.time - a.time).slice(0, 40);
@@ -194,7 +194,7 @@ async function handleRedo(state) {
   }
   s.clip_query = req.clips ? s.clip_query || q : ''; // clips only when the owner asked for them
   const its = s.item_ids.map((id) => byId.get(id)).filter(Boolean);
-  await handleStory(state, s, its.length ? its : items, { redo: true, clipHours: 72 });
+  await handleStory(state, s, its.length ? its : items, { redo: true, clipHours: 150 });
 }
 
 async function retryClips(state) {
