@@ -15,7 +15,7 @@ Rules:
 3. HOUTHI RULE (the owner's strict order): any story that relays a claim, statement or announcement by the Houthi militia (الحوثي / الحوثيون / أنصار الله, their spokesmen such as Yahya Saree, or Houthi-run media like Al-Masirah) must get action "hold_houthi", never "publish", even if many outlets repeat it. News about the Houthis announced by another party (the coalition, Saudi Arabia, the Yemeni government, the US...) may be "publish", written from that party's side without repeating Houthi claims.
 4. Write claims by a party to a conflict as claims ("يعلن"، "يقول"، "يزعم"), never as fact. Do not invent details that are not in the items.
 5. urgent = true only for breaking high-impact news: new attacks or major military operations, attacks on Saudi Arabia or the Gulf, killing of leaders or mass-casualty events, war or ceasefire declarations, major shipping attacks, election results or a change of government in a major country, major summit outcomes or agreements, big sanctions, sudden economic shocks.
-6. tweet: Arabic, short and crisp, no source names, no links, no signature. Format:
+6. tweet: Arabic (translate English items carefully; keep names and numbers exact), short and crisp, no source names, no links, no signature. Format:
    urgent:  "🚨 عاجل | <المكان>\\n<one or two sentences>\\n<hashtags>"
    regular: "🔴 <المكان> | <one or two sentences>\\n<hashtags>"
    hashtags: 1-3 Arabic hashtags for the places/subjects, underscores for multi-word tags (e.g. "#تعز #اليمن", "#البحر_الأحمر").

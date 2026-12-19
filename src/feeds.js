@@ -44,7 +44,18 @@ async function readFeed(feed) {
   }).filter((x) => x && x.title);
 }
 
-async function readAll(feeds) {
+// Each feed can set everySeconds; Google News feeds default to 180 s, others to every check.
+const lastRead = new Map();
+function due(feed, now) {
+  const every = feed.everySeconds || (feed.google ? 180 : 0);
+  const last = lastRead.get(feed.url) || 0;
+  return now - last >= every * 1000;
+}
+
+async function readAll(feeds, { all = false } = {}) {
+  const now = Date.now();
+  feeds = all ? feeds : feeds.filter((f) => due(f, now));
+  feeds.forEach((f) => lastRead.set(f.url, now));
   const results = await Promise.allSettled(feeds.map(readFeed));
   const items = [];
   const errors = [];

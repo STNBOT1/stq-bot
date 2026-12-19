@@ -55,6 +55,72 @@
     {
       "name": "DW Arabic",
       "url": "https://rss.dw.com/rdf/rss-ar-all"
+    },
+    {
+      "name": "Reuters (Google News)",
+      "url": "https://news.google.com/rss/search?q=site:reuters.com%20world+when:1h&hl=en-US&gl=US&ceid=US:en",
+      "google": true
+    },
+    {
+      "name": "AP (Google News)",
+      "url": "https://news.google.com/rss/search?q=site:apnews.com%20world+when:1h&hl=en-US&gl=US&ceid=US:en",
+      "google": true
+    },
+    {
+      "name": "Axios (Google News)",
+      "url": "https://news.google.com/rss/search?q=site:axios.com+when:1h&hl=en-US&gl=US&ceid=US:en",
+      "google": true
+    },
+    {
+      "name": "CNN (Google News)",
+      "url": "https://news.google.com/rss/search?q=site:cnn.com%20world+when:1h&hl=en-US&gl=US&ceid=US:en",
+      "google": true
+    },
+    {
+      "name": "Fox News",
+      "url": "https://moxie.foxnews.com/google-publisher/world.xml"
+    },
+    {
+      "name": "WSJ",
+      "url": "https://feeds.a.dj.com/rss/RSSWorldNews.xml"
+    },
+    {
+      "name": "New York Times",
+      "url": "https://rss.nytimes.com/services/xml/rss/nyt/MiddleEast.xml"
+    },
+    {
+      "name": "Trump statements (Google News)",
+      "url": "https://news.google.com/rss/search?q=Trump%20%28Iran%20OR%20Israel%20OR%20Gaza%20OR%20Saudi%20OR%20Syria%20OR%20Lebanon%20OR%20Yemen%20OR%20Russia%20OR%20Putin%20OR%20Ukraine%29+when:1h&hl=en-US&gl=US&ceid=US:en",
+      "google": true
+    },
+    {
+      "name": "تصريحات ترامب (Google News)",
+      "url": "https://news.google.com/rss/search?q=%D8%AA%D8%B1%D8%A7%D9%85%D8%A8%20%28%D8%A5%D9%8A%D8%B1%D8%A7%D9%86%20OR%20%D8%A5%D8%B3%D8%B1%D8%A7%D8%A6%D9%8A%D9%84%20OR%20%D8%BA%D8%B2%D8%A9%20OR%20%D8%A7%D9%84%D8%B3%D8%B9%D9%88%D8%AF%D9%8A%D8%A9%20OR%20%D8%B1%D9%88%D8%B3%D9%8A%D8%A7%20OR%20%D8%A8%D9%88%D8%AA%D9%8A%D9%86%20OR%20%D8%A3%D9%88%D9%83%D8%B1%D8%A7%D9%86%D9%8A%D8%A7%29+when:1h&hl=ar&gl=SA&ceid=SA:ar",
+      "google": true
+    },
+    {
+      "name": "الشرق للأخبار (Google News)",
+      "url": "https://news.google.com/rss/search?q=site:asharq.com+when:1h&hl=ar&gl=SA&ceid=SA:ar",
+      "google": true
+    },
+    {
+      "name": "CNN بالعربية (Google News)",
+      "url": "https://news.google.com/rss/search?q=site:arabic.cnn.com+when:1h&hl=ar&gl=SA&ceid=SA:ar",
+      "google": true
+    },
+    {
+      "name": "إندبندنت عربية (Google News)",
+      "url": "https://news.google.com/rss/search?q=site:independentarabia.com+when:1h&hl=ar&gl=SA&ceid=SA:ar",
+      "google": true
+    },
+    {
+      "name": "العين الإخبارية (Google News)",
+      "url": "https://news.google.com/rss/search?q=site:al-ain.com+when:1h&hl=ar&gl=SA&ceid=SA:ar",
+      "google": true
+    },
+    {
+      "name": "RT Arabic",
+      "url": "https://arabic.rt.com/rss/"
     }
   ]
 }
