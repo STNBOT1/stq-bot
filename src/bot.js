@@ -64,7 +64,9 @@ async function findClips(story, hours) {
   const all = found.length;
   // Short clips only (long ones are usually compilations), never ours, never Houthi or TV/agency accounts.
   found = found.filter((c) => c.username.toLowerCase() !== 'stq_sa' && !BAD_SOURCE.test(c.username + ' ' + c.name) && !isHouthiClaim(c.text)
-    && (!c.media.durationMs || c.media.durationMs <= 90000));
+    && (!c.media.durationMs || c.media.durationMs <= 90000)
+    // Posted after the first report of the event (minus 30 min): older posts are about something else.
+    && (!story._since || Date.parse(c.created_at) >= story._since - 30 * MIN));
   // Then Claude looks at frames of the best few: right event, no channel logo, not a compilation, no gore.
   const good = [];
   for (const c of found.slice(0, 5)) {
@@ -123,6 +125,7 @@ async function suggestClips(state, story, replyTo, hours = 6) {
 // One story from the editor: Houthi rule, verification, publish, clip suggestions. Returns true if posted.
 async function handleStory(state, s, its, opts = {}) {
   const now = Date.now();
+  s._since = Math.min(...its.map((i) => i.time || now));
   const allText = [s.tweet, s.reply, s.summary, s.card.headline, s.card.sub, ...its.map((i) => i.title + ' ' + i.summary)].join(' ');
 
   // The owner allowed statements from some official accounts (the coalition) to publish directly,
