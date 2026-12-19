@@ -1,7 +1,7 @@
 // Renders a story and posts it: first the tweet with the image (fast), then a reply with the video.
 const path = require('path');
 const fs = require('fs');
-const { renderImage, renderVideo, composeVideo } = require('./render');
+const { renderImage, renderVideo, renderOverlay, composeMedia } = require('./render');
 const X = require('./x');
 const { notify } = require('./notify');
 
@@ -32,18 +32,15 @@ async function download(u, file, maxBytes = 300 * 1024 * 1024) {
 async function publishWithMedia(story, dir, card, dryRun) {
   const m = story.media;
   fs.mkdirSync(dir, { recursive: true });
-  let file;
+  const overlay = await renderOverlay(card, dir);
   if (m.type === 'photo') {
     const photo = await download(m.url + (m.url.includes('?') ? '' : '?name=large'), path.join(dir, 'source.jpg'));
-    const image = await renderImage({ ...card, mediaFile: photo }, dir);
+    const image = composeMedia(overlay, photo, dir, { video: false });
     if (dryRun) return { image };
-    file = image;
-    return { tweetId: await X.postWithImage(story.tweet, file), image };
+    return { tweetId: await X.postWithImage(story.tweet, image), image };
   }
   const src = await download(m.url, path.join(dir, 'source.mp4'));
-  const poster = m.poster ? await download(m.poster, path.join(dir, 'poster.jpg')) : null;
-  const frame = await renderImage({ ...card, mediaFile: poster || undefined }, dir);
-  const video = composeVideo(frame, src, dir);
+  const video = composeMedia(overlay, src, dir, { video: true });
   if (dryRun) return { video };
   return { tweetId: await X.postWithVideo(story.tweet, video), video };
 }

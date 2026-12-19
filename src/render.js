@@ -157,9 +157,80 @@ function composeVideo(cardPng, sourceVideo, outDir, maxSeconds = 120) {
   return file;
 }
 
+// ---- Full-frame media: the source photo/video fills the card, our frame sits on top of it ----
+
+function overlayHtml(it) {
+  const u = !!it.urgent;
+  const najdi = `<svg width="1280" height="26"><defs><pattern id="nj" width="36" height="26" patternUnits="userSpaceOnUse"><path d="M0 26 L18 4 L36 26Z" fill="${P.ink}" opacity=".9"/><rect x="15" y="14" width="6" height="7" fill="${P.bg}"/></pattern></defs><rect width="1280" height="26" fill="${P.bg}"/><rect width="1280" height="26" fill="url(#nj)"/></svg>`;
+  const sadu = `<svg width="1280" height="40"><defs><pattern id="sd" width="40" height="40" patternUnits="userSpaceOnUse"><rect width="40" height="40" fill="${P.ink}"/><rect width="40" height="4" fill="${P.c4}"/><rect y="36" width="40" height="4" fill="${P.c4}"/><path d="M20 10 L27 20 L20 30 L13 20Z" fill="${P.bg}"/><path d="M20 15 L23 20 L20 25 L17 20Z" fill="${P.c1}"/></pattern></defs><rect width="1280" height="40" fill="url(#sd)"/></svg>`;
+  return `<!DOCTYPE html><html><head><meta charset="utf-8"><style>@font-face{font-family:Cairo;src:url(${url(FONT)});font-weight:200 1000}
+html,body{margin:0;background:transparent;font-family:Cairo}
+.c{width:1280px;height:720px;position:relative;overflow:hidden;direction:rtl;color:${P.ink}}
+.top{position:absolute;top:0;left:0;right:0;line-height:0}.bot{position:absolute;bottom:0;left:0;right:0;line-height:0}
+.head{position:absolute;top:44px;right:44px;display:flex;align-items:stretch;box-shadow:0 6px 18px rgba(0,0,0,.35)}
+.tag{padding:2px 24px;font-size:34px;font-weight:800;color:${P.bg};background:${u ? P.acc : P.ink}}
+.place{padding:2px 22px;font-size:30px;font-weight:700;background:${P.bg};display:flex;align-items:center}
+.panel{position:absolute;left:0;right:0;bottom:40px;height:168px;background:${P.bg};border-top:5px solid ${u ? P.acc : P.ink};display:flex;align-items:center;padding:0 44px;gap:34px}
+.txt{flex:1;min-width:0}
+h1{margin:0;font-size:44px;line-height:1.25;font-weight:900}
+p{margin:4px 0 0;font-size:24px;line-height:1.35;font-weight:600;color:${P.sub};white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.brand{display:flex;flex-direction:column;align-items:center;gap:6px;direction:ltr}
+.box{border:5px solid ${P.ink};padding:2px 12px 6px;font-size:40px;font-weight:900;line-height:.85}.h{font-size:20px;font-weight:700}.date{font-size:18px;font-weight:600;direction:rtl}
+.frame{position:absolute;inset:0;border:8px solid ${P.acc}}
+</style></head><body><div class="c" id="c"><div class="top">${najdi}</div>
+<div class="head"><div class="tag">${u ? 'عاجل' : 'خبر'}</div>${it.place ? `<div class="place">${esc(it.place)}</div>` : ''}</div>
+<div class="panel"><div class="txt"><h1>${esc(it.headline)}</h1>${it.sub ? `<p>${esc(it.sub)}</p>` : ''}</div>
+<div class="brand"><div class="box">ST<span style="color:${P.acc}">Q.</span></div><span class="h">@STQ_sa</span><span class="date"><bdi>${esc(it.date)}</bdi></span></div></div>
+<div class="bot">${sadu}</div>${u ? '<div class="frame"></div>' : ''}</div></body></html>`;
+}
+
+// Transparent PNG with our frame, to lay over a photo or video.
+async function renderOverlay(item, outDir) {
+  fs.mkdirSync(outDir, { recursive: true });
+  const hf = path.join(outDir, 'overlay.html');
+  fs.writeFileSync(hf, overlayHtml({ date: arDate(), ...item }));
+  const b = await getBrowser();
+  const pg = await b.newPage({ viewport: { width: 1280, height: 720 } });
+  try {
+    await pg.goto(url(hf));
+    await pg.evaluate(() => document.fonts.ready);
+    // shrink the headline to at most two lines
+    await pg.evaluate(() => {
+      const h = document.querySelector('h1');
+      let f = 44;
+      while (h.getBoundingClientRect().height > f * 1.25 * 2.1 && f > 26) { f -= 2; h.style.fontSize = f + 'px'; }
+    });
+    const file = path.join(outDir, 'overlay.png');
+    await (await pg.$('#c')).screenshot({ path: file, omitBackground: true });
+    return file;
+  } finally {
+    await pg.close();
+    fs.rmSync(hf, { force: true });
+  }
+}
+
+// Source fills 1280x720: a blurred copy as background (for vertical or odd sizes), the full picture on top, then our frame.
+const FILL = '[1:v]split[a][b];[a]scale=1280:720:force_original_aspect_ratio=increase,crop=1280:720,boxblur=20:2,eq=brightness=-0.08[bg];' +
+  '[b]scale=1280:720:force_original_aspect_ratio=decrease[fg];[bg][fg]overlay=(W-w)/2:(H-h)/2[base]';
+
+function composeMedia(overlayPng, source, outDir, { video, maxSeconds = 120 }) {
+  if (!video) {
+    const file = path.join(outDir, 'card.png');
+    execFileSync(ffmpeg, ['-loglevel', 'error', '-y', '-i', overlayPng, '-i', source,
+      '-filter_complex', `${FILL};[base][0:v]overlay=0:0[o]`, '-map', '[o]', '-frames:v', '1', file]);
+    return file;
+  }
+  const file = path.join(outDir, 'media.mp4');
+  execFileSync(ffmpeg, ['-loglevel', 'error', '-y', '-loop', '1', '-i', overlayPng, '-i', source,
+    '-filter_complex', `${FILL};[base][0:v]overlay=0:0:shortest=1,format=yuv420p[o]`,
+    '-map', '[o]', '-map', '1:a?', '-t', String(maxSeconds), '-r', '30',
+    '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '21', '-c:a', 'aac', '-b:a', '128k', '-movflags', '+faststart', file]);
+  return file;
+}
+
 async function closeBrowser() {
   if (browser) await browser.close().catch(() => {});
   browser = null;
 }
 
-module.exports = { renderImage, renderVideo, composeVideo, closeBrowser };
+module.exports = { renderImage, renderVideo, composeVideo, renderOverlay, composeMedia, closeBrowser };
