@@ -64,7 +64,14 @@ async function suggestClips(state, story, replyTo, hours = 6) {
   const all = found.length;
   found = found.filter((c) => c.username.toLowerCase() !== 'stq_sa' && !BAD_SOURCE.test(c.username + ' ' + c.name) && !isHouthiClaim(c.text)).slice(0, 3);
   console.log(`[clips] "${story.clip_query}": ${all} video(s), ${found.length} usable`);
-  if (!found.length) return;
+  if (!found.length) {
+    // Videos often appear a little later: look again after 15 and 45 minutes.
+    const tries = (story._clipTries || 0) + 1;
+    if (tries <= 2) {
+      state.clipRetry = (state.clipRetry || []).concat({ at: Date.now() + (tries === 1 ? 15 : 30) * MIN, story: { ...story, _clipTries: tries }, replyTo, hours });
+    }
+    return;
+  }
   state.clips = (state.clips || []).filter((c) => Date.now() - c.at < 12 * 3600 * 1000);
   for (const [i, c] of found.entries()) {
     const id = 'clip:' + crypto.randomBytes(3).toString('hex');
@@ -154,8 +161,16 @@ async function handleRedo(state) {
   await handleStory(state, s, its.length ? its : items, { redo: true, clipHours: 72 });
 }
 
+async function retryClips(state) {
+  const due = (state.clipRetry || []).filter((r) => r.at <= Date.now());
+  if (!due.length) return;
+  state.clipRetry = state.clipRetry.filter((r) => r.at > Date.now());
+  for (const r of due) await suggestClips(state, r.story, r.replyTo, r.hours);
+}
+
 async function tick(state) {
   await handleApprovals(state);
+  await retryClips(state).catch((e) => console.error('[clips] retry', e));
   await handleRedo(state).catch((e) => console.error('[redo]', e));
   const now = Date.now();
   const { items, errors } = await readAll(config.feeds);
