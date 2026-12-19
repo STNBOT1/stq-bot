@@ -7,6 +7,7 @@ const { readAll, readFeed } = require('./feeds');
 const { readXAccounts } = require('./xsources');
 const { decide } = require('./brain');
 const { publishStory, publishClip } = require('./publish');
+const { checkClip } = require('./clipcheck');
 const X = require('./x');
 const { notify, readApprovals } = require('./notify');
 const { isHouthiClaim, isVerified } = require('./rules');
@@ -61,10 +62,23 @@ async function findClips(story, hours) {
   let found = [];
   try { found = await X.searchClips(story.clip_query, { hours, max: 10 }); } catch (e) { console.warn('[clips] search failed:', e.message); return []; }
   const all = found.length;
-  found = found.filter((c) => c.username.toLowerCase() !== 'stq_sa' && !BAD_SOURCE.test(c.username + ' ' + c.name) && !isHouthiClaim(c.text));
-  if (config.autoClips) found = found.filter((c) => (!c.media.durationMs || c.media.durationMs <= 150000) && c.score >= (config.autoClipMinScore || 3));
-  console.log(`[clips] "${story.clip_query}": ${all} video(s), ${found.length} usable`);
-  return found.slice(0, 3);
+  // Short clips only (long ones are usually compilations), never ours, never Houthi or TV/agency accounts.
+  found = found.filter((c) => c.username.toLowerCase() !== 'stq_sa' && !BAD_SOURCE.test(c.username + ' ' + c.name) && !isHouthiClaim(c.text)
+    && (!c.media.durationMs || c.media.durationMs <= 90000));
+  // Then Claude looks at frames of the best few: right event, no channel logo, not a compilation, no gore.
+  const good = [];
+  for (const c of found.slice(0, 5)) {
+    if (good.length >= 3) break;
+    try {
+      const v = await checkClip(story, c, config.model);
+      console.log(`[clips] @${c.username}: ${v.ok ? 'OK' : 'rejected'} - ${v.reason}`);
+      if (v.ok) good.push({ ...c, why: v.reason });
+    } catch (e) {
+      console.warn('[clips] check failed:', e.message);
+    }
+  }
+  console.log(`[clips] "${story.clip_query}": ${all} video(s), ${found.length} passed filters, ${good.length} passed the look`);
+  return good;
 }
 
 function scheduleClipRetry(state, story, replyTo, hours) {
@@ -100,7 +114,7 @@ async function suggestClips(state, story, replyTo, hours = 6) {
     const id = 'clip:' + crypto.randomBytes(3).toString('hex');
     state.clips.push({ id, at: Date.now(), story, media: c.media, replyTo, src: c.tweetId });
     const link = `https://x.com/${c.username || 'i'}/status/${c.tweetId}`;
-    await notify(`🎥 مقطع مقترح ${i + 1}/${found.length} لخبر: ${story.summary}\nمن @${c.username} (${c.name})\n${c.text.replace(/https?:\/\/\S+/g, '').slice(0, 160)}\n\nاضغط الإشعار تشوف المقطع. تأكد إنه جديد ومن المكان، وإن ناشره ما يمانع. إذا ضغطت استخدمه: ينزل المقطع داخل إطارنا مقتبس للخبر (رتويت مع تعليق "مشاهد من...").`,
+    await notify(`🎥 مقطع مقترح ${i + 1}/${found.length} لخبر: ${story.summary}\nمن @${c.username} (${c.name})\n👁️ ${c.why || ''}\n${c.text.replace(/https?:\/\/\S+/g, '').slice(0, 160)}\n\nاضغط الإشعار تشوف المقطع. تأكد إنه جديد ومن المكان، وإن ناشره ما يمانع. إذا ضغطت استخدمه: ينزل المقطع داخل إطارنا مقتبس للخبر (رتويت مع تعليق "مشاهد من...").`,
       { title: 'STQ - مقطع مقترح', click: link, approveId: id, approveLabel: 'استخدمه', priority: 4 });
   }
   state.clips = state.clips.slice(-30);

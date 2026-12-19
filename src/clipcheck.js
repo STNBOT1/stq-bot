@@ -1,0 +1,75 @@
+// Looks at a candidate video before it reaches the owner: 4 frames go to Claude, which says whether it
+// really shows this event, and whether it has a channel logo/watermark, is a compilation, or shows gore.
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { execFileSync } = require('child_process');
+const ffmpeg = require('ffmpeg-static');
+const Anthropic = require('@anthropic-ai/sdk');
+
+const client = new Anthropic({ apiKey: (process.env.ANTHROPIC_API_KEY || '').trim() });
+
+const SCHEMA = {
+  type: 'object',
+  properties: {
+    shows_event: { type: 'boolean' },
+    logo_or_watermark: { type: 'boolean' },
+    compilation: { type: 'boolean' },
+    graphic: { type: 'boolean' },
+    reason: { type: 'string' },
+  },
+  required: ['shows_event', 'logo_or_watermark', 'compilation', 'graphic', 'reason'],
+  additionalProperties: false,
+};
+
+async function frames(url, durationMs) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'clip-'));
+  try {
+    const r = await fetch(url, { signal: AbortSignal.timeout(60000) });
+    if (!r.ok) throw new Error('download ' + r.status);
+    const buf = Buffer.from(await r.arrayBuffer());
+    if (buf.length > 80e6) throw new Error('too big');
+    const src = path.join(dir, 'v.mp4');
+    fs.writeFileSync(src, buf);
+    const d = Math.max(2, (durationMs || 20000) / 1000);
+    const out = [];
+    for (const [i, f] of [0.08, 0.35, 0.65, 0.92].entries()) {
+      const jpg = path.join(dir, `f${i}.jpg`);
+      execFileSync(ffmpeg, ['-loglevel', 'error', '-y', '-ss', String((d * f).toFixed(2)), '-i', src, '-frames:v', '1', '-vf', 'scale=640:-2', '-q:v', '5', jpg]);
+      if (fs.existsSync(jpg)) out.push(fs.readFileSync(jpg).toString('base64'));
+    }
+    return out;
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+// Returns { ok, reason }.
+async function checkClip(story, clip, model) {
+  const imgs = await frames(clip.media.url, clip.media.durationMs);
+  if (!imgs.length) return { ok: false, reason: 'no frames' };
+  const res = await client.messages.create({
+    model,
+    max_tokens: 2000,
+    output_config: { effort: 'low', format: { type: 'json_schema', schema: SCHEMA } },
+    messages: [{
+      role: 'user',
+      content: [
+        ...imgs.map((data) => ({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data } })),
+        { type: 'text', text: `These are 4 frames from a video posted on X by @${clip.username}, with the text: "${clip.text.slice(0, 300)}".
+News story: "${story.summary}" (place: ${story.card && (story.card.city || story.card.place)}).
+Answer strictly:
+- shows_event: do the frames plausibly show THIS event (the kind of scene described: e.g. strikes/fire/smoke at a port, a protest in a street)? false if they show something else (people talking, a studio, a map, a speech, unrelated scenes) or you cannot tell.
+- logo_or_watermark: any TV channel or news outlet logo, watermark or on-screen branding (e.g. "إيجاز", "الجزيرة", "RT", any corner logo or ticker)?
+- compilation: does it look like several different clips stitched together (different places, lighting or camera styles between frames, split screens, collage)?
+- graphic: dead or badly wounded people visible?
+- reason: one short Arabic line.` },
+      ],
+    }],
+  });
+  const j = JSON.parse(res.content.filter((b) => b.type === 'text').map((b) => b.text).join(''));
+  const ok = j.shows_event && !j.logo_or_watermark && !j.compilation && !j.graphic;
+  return { ok, reason: j.reason };
+}
+
+module.exports = { checkClip };
