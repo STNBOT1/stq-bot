@@ -61,6 +61,16 @@ const BAD_SOURCE = new RegExp([
 async function findClips(story, hours) {
   let found = [];
   try { found = await X.searchClips(story.clip_query, { hours, max: 10, photos: !!story.photos }); } catch (e) { console.warn('[clips] search failed:', e.message); return []; }
+  // Accounts the owner picked as clip sources (never news sources): searched too, their posts first.
+  const picks = (config.clipAccounts || []).filter(Boolean);
+  if (picks.length) {
+    try {
+      const from = picks.map((u) => 'from:' + u).join(' OR ');
+      const extra = await X.searchClips(`${story.clip_query}) (${from}`, { hours, max: 10, photos: !!story.photos });
+      const seen = new Set(found.map((c) => c.tweetId));
+      found = extra.filter((c) => !seen.has(c.tweetId)).map((c) => ({ ...c, picked: true })).concat(found);
+    } catch (e) { console.warn('[clips] picked accounts search failed:', e.message); }
+  }
   const all = found.length;
   // Short clips only (long ones are usually compilations), never ours, never Houthi or TV/agency accounts.
   found = found.filter((c) => c.username.toLowerCase() !== 'stq_sa' && !BAD_SOURCE.test(c.username + ' ' + c.name) && !isHouthiClaim(c.text)
@@ -127,7 +137,7 @@ async function suggestClips(state, story, replyTo, hours = 6) {
     const link = `https://x.com/${c.username || 'i'}/status/${c.tweetId}`;
     const nv = c.items.filter((m) => m.type === 'video').length, np = c.items.length - nv;
     const what = [nv ? `${nv} مقطع` : '', np ? `${np} صورة` : ''].filter(Boolean).join(' و');
-    await notify(`${nv ? '🎥' : '📸'} مقترح ${i + 1}/${found.length} (${what} سليمة، تنزل كلها في تغريدة وحدة) لخبر: ${story.summary}\nمن @${c.username} (${c.name})\n👁️ ${c.why || ''}\n${c.text.replace(/https?:\/\/\S+/g, '').slice(0, 160)}\n\nاضغط الإشعار تشوف المقطع. تأكد إنه جديد ومن المكان، وإن ناشره ما يمانع. إذا ضغطت استخدمه: ينزل المقطع داخل إطارنا مقتبس للخبر (رتويت مع تعليق "مشاهد من...").`,
+    await notify(`${nv ? '🎥' : '📸'} مقترح ${i + 1}/${found.length} (${what} سليمة، تنزل كلها في تغريدة وحدة) لخبر: ${story.summary}\nمن @${c.username} (${c.name})${c.picked ? ' ⭐ من حساباتك' : ''}\n👁️ ${c.why || ''}\n${c.text.replace(/https?:\/\/\S+/g, '').slice(0, 160)}\n\nاضغط الإشعار تشوف المقطع. تأكد إنه جديد ومن المكان، وإن ناشره ما يمانع. إذا ضغطت استخدمه: ينزل المقطع داخل إطارنا مقتبس للخبر (رتويت مع تعليق "مشاهد من...").`,
       { title: 'STQ - مقطع مقترح', click: link, approveId: id, approveLabel: 'استخدمه', priority: 4 });
   }
   // Several posts found: one more choice that puts them all (up to 4 videos/photos) in ONE quote post.

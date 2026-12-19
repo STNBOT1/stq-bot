@@ -180,5 +180,8 @@
   ],
   "clipSearch": true,
   "autoClips": false,
-  "autoClipMinScore": 3
+  "autoClipMinScore": 3,
+  "clipAccounts": [
+    "visegrad24"
+  ]
 }
