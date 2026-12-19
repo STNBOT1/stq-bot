@@ -10,7 +10,7 @@ const { publishStory, publishClip } = require('./publish');
 const { checkClip } = require('./clipcheck');
 const X = require('./x');
 const { notify, readApprovals } = require('./notify');
-const { isHouthiClaim, isVerified } = require('./rules');
+const { isHouthiClaim, isVerified, isSaudiSensitive } = require('./rules');
 const { closeBrowser } = require('./render');
 
 const DRY = String(process.env.DRY_RUN || 'true').toLowerCase() !== 'false';
@@ -134,6 +134,16 @@ async function handleStory(state, s, its, opts = {}) {
     state.held.push({ id, at: now, story: s, clipHours: opts.clipHours });
     state.held = state.held.slice(-50);
     await notify(`⏸️ ما نشرته (ادعاء حوثي): ${s.summary}\n\n${s.tweet}\n\nإذا تبيه ينزل اضغط "انشره" (رقمه ${id})`, { title: 'STQ - يحتاج إذنك', approveId: id, priority: 5 });
+    return false;
+  }
+  // The owner's Saudi rule: anything against or negative about Saudi Arabia waits for approval,
+  // unless it is an official Saudi or coalition statement.
+  const saudiOk = s.speaker === 'saudi_government' || s.speaker === 'coalition';
+  if (!saudiOk && (s.action === 'hold_saudi' || isSaudiSensitive(allText))) {
+    const id = crypto.randomBytes(3).toString('hex');
+    state.held.push({ id, at: now, story: s, clipHours: opts.clipHours });
+    state.held = state.held.slice(-50);
+    await notify(`⏸️ ما نشرته (خبر يمس السعودية): ${s.summary}\n\n${s.tweet}\n\nإذا تبيه ينزل اضغط "انشره" (رقمه ${id})`, { title: 'STQ - يحتاج إذنك', approveId: id, priority: 5 });
     return false;
   }
   if (!opts.skipVerify && !isVerified(its)) {

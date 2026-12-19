@@ -28,3 +28,9 @@ function isVerified(items) {
 }
 
 module.exports = { outlet, isHouthiClaim, isVerified };
+
+// Safety net for the owner's Saudi rule: Saudi Arabia mentioned together with a hostile or negative word.
+const SAUDI = /(السعودية|السعودي|المملكة العربية|الرياض|جدة|أرامكو|ارامكو|ولي العهد السعودي|saudi|riyadh|aramco|jeddah|\bmbs\b)/i;
+const NEGATIVE = /(يتهم|تتهم|تنتقد|تهدد|هدد|يهاجم|تهاجم|هاجم|اتهام|اتهمت|ينتقد|انتقاد|انتقدت|يدين|إدانة|تدين|هجوم على|استهداف|استهدف|قصف|ضرب|انتهاك|انتهاكات|عقوبات|فضيحة|تورط|قمع|إعدام|اعتقال|حصار|تهديد|يهدد|accus|criticiz|condemn|attack|strike|struck|sanction|violation|scandal|execut|threat)/i;
+const isSaudiSensitive = (text) => SAUDI.test(text) && NEGATIVE.test(text);
+module.exports.isSaudiSensitive = isSaudiSensitive;
