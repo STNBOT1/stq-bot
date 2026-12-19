@@ -147,6 +147,40 @@
       "username": "CENTCOM",
       "name": "القيادة المركزية الأمريكية",
       "official": true
+    },
+    {
+      "username": "modgovksa",
+      "name": "وزارة الدفاع السعودية",
+      "official": true
+    },
+    {
+      "username": "SaudiDCD",
+      "name": "الدفاع المدني السعودي",
+      "official": true
+    },
+    {
+      "username": "IDF",
+      "name": "الجيش الإسرائيلي",
+      "official": true,
+      "strict": true
+    },
+    {
+      "username": "AvichayAdraee",
+      "name": "المتحدث باسم الجيش الإسرائيلي",
+      "official": true,
+      "strict": true
+    },
+    {
+      "username": "DefenceU",
+      "name": "وزارة الدفاع الأوكرانية",
+      "official": true,
+      "strict": true
+    },
+    {
+      "username": "mod_russia",
+      "name": "وزارة الدفاع الروسية",
+      "official": true,
+      "strict": true
     }
   ],
   "clipSearch": true,

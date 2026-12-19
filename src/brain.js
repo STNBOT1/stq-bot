@@ -34,7 +34,8 @@ Rules:
 9. summary: one short Arabic line describing the event (used to avoid duplicates).
 10. clip_query: only for a visual event that just happened (strike, explosion, fire, interception, crash, protest, disaster), a short X search of 2-4 words joined by OR/space that eyewitness videos would use, mainly the exact place name in Arabic plus the local-language name (English for most countries, Hebrew for Israel, Persian for Iran) plus one event word each, e.g. "تل أبيب مظاهرات OR תל אביב הפגנה OR Tel Aviv protest", for example "رأس عيسى قصف". Otherwise "".
 11. speaker: whose statement or announcement the story relays: "houthi" (the Houthis, their spokesmen or media), "coalition" (the Arab Coalition / تحالف دعم الشرعية or its spokesman), "saudi_government", "other_government", or "media_report" (reported events, no single official speaker). Note: "مسيّرة / المسيرة" alone usually means a drone, not the Houthi channel Al-Masirah.
-12. Return at most the requested maximum number of stories, most important first. If nothing qualifies, return an empty list.`;
+12. Items marked "major only" come from busy official accounts of parties to a war (e.g. the Israeli, Russian or Ukrainian militaries): use them only for major events (a significant strike or operation, casualties, a big announcement); ignore their routine posts, and write their content as that party's claim ("الجيش الإسرائيلي يقول...", "روسيا تعلن...").
+13. Return at most the requested maximum number of stories, most important first. If nothing qualifies, return an empty list.`;
 
 const SCHEMA = {
   type: 'object',
@@ -91,7 +92,7 @@ const SCHEMA = {
 };
 
 const fmt = (it) =>
-  `[${it.id}] (${it.source}${it.official ? ', official' : ''}${it.houthiOk ? ', coalition statement' : ''}${it.time ? ', ' + new Date(it.time).toISOString().slice(11, 16) + ' UTC' : ''}) ${it.title}${it.summary ? ' — ' + it.summary.slice(0, 160) : ''}`;
+  `[${it.id}] (${it.source}${it.official ? ', official' : ''}${it.strict ? ', major only' : ''}${it.houthiOk ? ', coalition statement' : ''}${it.time ? ', ' + new Date(it.time).toISOString().slice(11, 16) + ' UTC' : ''}) ${it.title}${it.summary ? ' — ' + it.summary.slice(0, 160) : ''}`;
 
 async function decide({ newItems, pool, published, maxStories, model, focus }) {
   const user = [

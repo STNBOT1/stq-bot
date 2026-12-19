@@ -83,13 +83,14 @@ async function deleteTweet(id) {
 const userIds = new Map();
 async function accountPosts(username, sinceId) {
   const c = await x();
-  let id = userIds.get(username);
-  if (!id) {
-    const u = await c.v2.userByUsername(username);
+  let info = userIds.get(username);
+  if (!info) {
+    const u = await c.v2.userByUsername(username, { 'user.fields': ['verified_type'] });
     if (!u.data) throw new Error(`@${username} not found`);
-    id = u.data.id;
-    userIds.set(username, id);
+    info = { id: u.data.id, verifiedType: u.data.verified_type || 'none' }; // 'government' = grey check
+    userIds.set(username, info);
   }
+  const id = info.id;
   const opts = {
     max_results: 5, exclude: ['retweets', 'replies'], 'tweet.fields': ['created_at', 'attachments'],
     expansions: ['attachments.media_keys'], 'media.fields': ['type', 'url', 'preview_image_url', 'variants'],
@@ -108,6 +109,7 @@ async function accountPosts(username, sinceId) {
       if (best) p.media = { type: 'video', url: best.url, poster: m.preview_image_url };
     }
   }
+  posts.verifiedType = info.verifiedType;
   return posts;
 }
 
