@@ -127,6 +127,21 @@
       "name": "التحالف (المتحدث الرسمي)",
       "official": true,
       "houthiOk": true
+    },
+    {
+      "username": "SPAregions",
+      "name": "واس",
+      "official": true
+    },
+    {
+      "username": "spagov",
+      "name": "واس - الأخبار الملكية",
+      "official": true
+    },
+    {
+      "username": "KSAMOFA",
+      "name": "وزارة الخارجية السعودية",
+      "official": true
     }
   ]
 }
