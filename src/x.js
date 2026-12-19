@@ -43,10 +43,11 @@ async function postWithImage(text, imagePath) {
   return res.data.id;
 }
 
-async function postWithVideo(text, videoPath) {
+// quoteId: post it as a quote of one of our posts (the clip under the original news).
+async function postWithVideo(text, videoPath, quoteId) {
   const c = await x();
   const mediaId = await c.v2.uploadMedia(videoPath, { media_type: 'video/mp4', media_category: 'tweet_video' });
-  const res = await c.v2.tweet(text, { media: { media_ids: [mediaId] } });
+  const res = await c.v2.tweet(text, { media: { media_ids: [mediaId] }, ...(quoteId ? { quote_tweet_id: quoteId } : {}) });
   return res.data.id;
 }
 

@@ -113,8 +113,8 @@ async function publishStory(story, { dryRun, makeVideo }) {
   return { tweetId, url, dir, image };
 }
 
-// A video the owner picked from the suggestions: the card post is replaced by ONE post
-// with the same text and the video inside our frame.
+// A video the owner picked from the suggestions: a new post with the video inside our frame,
+// quoting the original news post (which stays as it is).
 async function publishClip(story, media, replyTo, { dryRun }) {
   const dir = path.join(OUT, 'clip-' + new Date().toISOString().replace(/[:.]/g, '-'));
   fs.mkdirSync(dir, { recursive: true });
@@ -122,17 +122,16 @@ async function publishClip(story, media, replyTo, { dryRun }) {
   const overlay = await renderOverlay(card, dir);
   const src = await download(media.url, path.join(dir, 'source.mp4'));
   const video = composeMedia(overlay, src, dir, { video: true });
+  const where = (story.card && (story.card.city || story.card.place)) || '';
+  const tags = story.tweet.split('\n').filter((l) => l.trim().startsWith('#')).pop() || '';
+  const text = `🎥 مشاهد${where ? ' من ' + where : ''}${tags ? '\n' + tags : ''}`;
   if (dryRun) {
-    await notify(`🧪 تجربة: جهزت الخبر مع المقطع داخل إطارنا (ما نشرته)\n${story.summary}\nالملف: ${video}`, { title: 'STQ - تجربة' });
+    await notify(`🧪 تجربة: جهزت المقطع داخل إطارنا (ما نشرته)\n${text}\nالملف: ${video}`, { title: 'STQ - تجربة' });
     return { video };
   }
-  const id = await X.postWithVideo(story.tweet, video);
+  const id = await X.postWithVideo(text, video, replyTo || undefined);
   const url = `https://x.com/STQ_sa/status/${id}`;
-  let note = '';
-  if (replyTo) {
-    try { await X.deleteTweet(replyTo); note = '\n(حذفت التغريدة القديمة اللي بدون مقطع)'; } catch (e) { note = `\n⚠️ ما قدرت أحذف التغريدة القديمة: ${e.message}`; }
-  }
-  await notify(`✅ نشرت الخبر مع المقطع: ${story.summary}\n${url}${note}`, { title: 'STQ', click: url });
+  await notify(`✅ نشرت المقطع (اقتباس للخبر): ${story.summary}\n${url}`, { title: 'STQ', click: url });
   return { video, url, tweetId: id };
 }
 
