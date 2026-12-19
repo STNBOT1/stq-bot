@@ -31,7 +31,7 @@ async function handleApprovals(state) {
       try {
         await publishClip(c.story, c.media, c.replyTo, { dryRun: DRY });
       } catch (e) {
-        await notify(`❌ فشل نشر المقطع: ${e.message}`, { title: 'STQ - خطأ' });
+        await notify(`❌ فشل نشر المقطع: ${e.message}`, { title: 'STQ - خطأ', priority: 4 });
       }
       continue;
     }
@@ -42,7 +42,7 @@ async function handleApprovals(state) {
       const r = await publishStory(h.story, { dryRun: DRY, makeVideo: config.makeVideo });
       state.published.push({ at: Date.now(), summary: h.story.summary, url: r.url });
     } catch (e) {
-      await notify(`❌ فشل نشر الخبر اللي وافقت عليه: ${e.message}`, { title: 'STQ - خطأ' });
+      await notify(`❌ فشل نشر الخبر اللي وافقت عليه: ${e.message}`, { title: 'STQ - خطأ', priority: 4 });
     }
   }
 }
@@ -62,7 +62,7 @@ async function suggestClips(state, story, replyTo) {
     state.clips.push({ id, at: Date.now(), story, media: c.media, replyTo, src: c.tweetId });
     const link = `https://x.com/${c.username || 'i'}/status/${c.tweetId}`;
     await notify(`🎥 مقطع مقترح ${i + 1}/${found.length} لخبر: ${story.summary}\nمن @${c.username} (${c.name})\n${c.text.replace(/https?:\/\/\S+/g, '').slice(0, 160)}\n\nاضغط الإشعار تشوف المقطع. تأكد إنه جديد ومن المكان، وإن ناشره ما يمانع.`,
-      { title: 'STQ - مقطع مقترح', click: link, approveId: id, approveLabel: 'استخدمه' });
+      { title: 'STQ - مقطع مقترح', click: link, approveId: id, approveLabel: 'استخدمه', priority: 4 });
   }
   state.clips = state.clips.slice(-30);
 }
@@ -123,7 +123,7 @@ async function tick(state) {
       const id = crypto.randomBytes(3).toString('hex');
       state.held.push({ id, at: now, story: s });
       state.held = state.held.slice(-50);
-      await notify(`⏸️ ما نشرته (ادعاء حوثي): ${s.summary}\n\n${s.tweet}\n\nإذا تبيه ينزل اضغط "انشره" (رقمه ${id})`, { title: 'STQ - يحتاج إذنك', approveId: id });
+      await notify(`⏸️ ما نشرته (ادعاء حوثي): ${s.summary}\n\n${s.tweet}\n\nإذا تبيه ينزل اضغط "انشره" (رقمه ${id})`, { title: 'STQ - يحتاج إذنك', approveId: id, priority: 5 });
       continue;
     }
     if (!isVerified(its)) {
@@ -142,7 +142,7 @@ async function tick(state) {
       posted++;
     } catch (e) {
       console.error('[bot] publish failed:', e);
-      await notify(`❌ فشل نشر خبر: ${s.summary}\nالسبب: ${e.message}`, { title: 'STQ - خطأ' });
+      await notify(`❌ فشل نشر خبر: ${s.summary}\nالسبب: ${e.message}`, { title: 'STQ - خطأ', priority: 4 });
     }
     store.save(state);
   }
@@ -162,7 +162,7 @@ async function main() {
     } catch (e) {
       console.error('[bot] error:', e);
       if (Date.now() - lastError > 30 * MIN) {
-        await notify(`⚠️ خطأ في البوت: ${e.message}`, { title: 'STQ - خطأ' });
+        await notify(`⚠️ خطأ في البوت: ${e.message}`, { title: 'STQ - خطأ', priority: 4 });
         lastError = Date.now();
       }
     }
