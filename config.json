@@ -7,13 +7,54 @@
   "poolHours": 3,
   "makeVideo": true,
   "feeds": [
-    { "name": "SPA واس", "url": "https://www.spa.gov.sa/rss", "official": true },
-    { "name": "Al Arabiya", "url": "https://www.alarabiya.net/feed/rss2/ar.xml" },
-    { "name": "Sky News Arabia", "url": "https://www.skynewsarabia.com/web/rss" },
-    { "name": "Al Jazeera", "url": "https://www.aljazeera.net/aljazeerarss/a7c186be-1baa-4bd4-9d80-a84db769f779/73d0e1b4-532f-45ef-b135-bfdff8b8cab9" },
-    { "name": "Asharq Al-Awsat", "url": "https://aawsat.com/feed" },
-    { "name": "BBC Arabic", "url": "https://feeds.bbci.co.uk/arabic/rss.xml" },
-    { "name": "France 24 Arabic", "url": "https://www.france24.com/ar/rss" },
-    { "name": "DW Arabic", "url": "https://rss.dw.com/rdf/rss-ar-all" }
+    {
+      "name": "واس (عبر Google News)",
+      "url": "https://news.google.com/rss/search?q=site:spa.gov.sa+when:1h&hl=ar&gl=SA&ceid=SA:ar",
+      "google": true,
+      "officialOnly": true
+    },
+    {
+      "name": "التحالف (عبر Google News)",
+      "url": "https://news.google.com/rss/search?q=%D8%AA%D8%AD%D8%A7%D9%84%D9%81+%D8%AF%D8%B9%D9%85+%D8%A7%D9%84%D8%B4%D8%B1%D8%B9%D9%8A%D8%A9+when:1h&hl=ar&gl=SA&ceid=SA:ar",
+      "google": true
+    },
+    {
+      "name": "الحدث والعربية (عبر Google News)",
+      "url": "https://news.google.com/rss/search?q=site:alhadath.net+OR+site:alarabiya.net+when:1h&hl=ar&gl=SA&ceid=SA:ar",
+      "google": true
+    },
+    {
+      "name": "الإخبارية (عبر Google News)",
+      "url": "https://news.google.com/rss/search?q=site:alekhbariya.net+when:1h&hl=ar&gl=SA&ceid=SA:ar",
+      "google": true
+    },
+    {
+      "name": "Al Arabiya",
+      "url": "https://www.alarabiya.net/feed/rss2/ar.xml"
+    },
+    {
+      "name": "Sky News Arabia",
+      "url": "https://www.skynewsarabia.com/web/rss"
+    },
+    {
+      "name": "Al Jazeera",
+      "url": "https://www.aljazeera.net/aljazeerarss/a7c186be-1baa-4bd4-9d80-a84db769f779/73d0e1b4-532f-45ef-b135-bfdff8b8cab9"
+    },
+    {
+      "name": "Asharq Al-Awsat",
+      "url": "https://aawsat.com/feed"
+    },
+    {
+      "name": "BBC Arabic",
+      "url": "https://feeds.bbci.co.uk/arabic/rss.xml"
+    },
+    {
+      "name": "France 24 Arabic",
+      "url": "https://www.france24.com/ar/rss"
+    },
+    {
+      "name": "DW Arabic",
+      "url": "https://rss.dw.com/rdf/rss-ar-all"
+    }
   ]
 }

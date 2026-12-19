@@ -8,10 +8,20 @@ function isHouthiClaim(text) {
   return HOUTHI.test(text) && CLAIM.test(text);
 }
 
-// A story is verified if it has 2+ different sources, or 1 official source.
+// The same outlet can arrive under different names (its own feed vs Google News).
+// Map known outlets to one key so it is counted once.
+const OUTLETS = [
+  [/sky|سكاي/i, 'sky'], [/hadath|الحدث/i, 'hadath'], [/arabiya|العربية/i, 'arabiya'],
+  [/jazeera|الجزيرة/i, 'jazeera'], [/aawsat|الشرق الأوسط/i, 'aawsat'], [/bbc/i, 'bbc'],
+  [/france ?24|فرانس/i, 'f24'], [/\bdw\b|دويتشه/i, 'dw'], [/واس|spa\b|saudi press/i, 'spa'],
+  [/ekhbariya|الإخبارية|الاخبارية/i, 'ekhbariya'],
+];
+const outlet = (name) => { for (const [re, k] of OUTLETS) if (re.test(name || '')) return k; return String(name || '').trim().toLowerCase(); };
+
+// A story is verified if it has 2+ different outlets, or 1 official source.
 function isVerified(items) {
-  const sources = new Set(items.map((i) => i.source));
+  const sources = new Set(items.map((i) => outlet(i.source)));
   return sources.size >= 2 || items.some((i) => i.official);
 }
 
-module.exports = { isHouthiClaim, isVerified };
+module.exports = { outlet, isHouthiClaim, isVerified };

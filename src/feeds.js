@@ -9,21 +9,39 @@ const parser = new Parser({
 
 const clean = (s) => String(s || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
 
+// Google News feeds end every title with " - <publisher>". Use that publisher as the source,
+// so one outlet seen through two feeds still counts as ONE source when verifying.
+const OFFICIAL_PUBLISHERS = /واس|وكالة الأنباء السعودية|Saudi Press Agency|SPA/i;
+function splitGoogle(title) {
+  const i = title.lastIndexOf(' - ');
+  if (i < 1) return { title, publisher: null };
+  return { title: title.slice(0, i).trim(), publisher: title.slice(i + 3).trim() };
+}
+
 async function readFeed(feed) {
   const out = await parser.parseURL(feed.url);
   return (out.items || []).map((it) => {
-    const title = clean(it.title);
+    let title = clean(it.title);
+    let source = feed.name;
+    let official = !!feed.official;
+    if (feed.google) {
+      const g = splitGoogle(title);
+      title = g.title;
+      if (g.publisher) source = g.publisher;
+      official = official || (g.publisher ? OFFICIAL_PUBLISHERS.test(g.publisher) : false);
+      if (feed.officialOnly && !official) return null;
+    }
     const when = Date.parse(it.isoDate || it.pubDate || '') || null;
     const key = it.guid || it.link || title;
     return {
       id: crypto.createHash('sha1').update(feed.url + '|' + key).digest('hex').slice(0, 12),
-      source: feed.name,
-      official: !!feed.official,
+      source,
+      official,
       title,
       summary: clean(it.contentSnippet || it.summary || it.content).slice(0, 280),
       time: when,
     };
-  }).filter((x) => x.title);
+  }).filter((x) => x && x.title);
 }
 
 async function readAll(feeds) {
