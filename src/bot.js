@@ -50,7 +50,12 @@ async function handleApprovals(state) {
 
 // After a news post: look for eyewitness videos on X and send the best few to the phone.
 // Nothing is posted until the owner taps "استخدمه" on one of them.
-const BAD_SOURCE = /houthi|ansar|masirah|الحوثي|أنصار الله|انصار الله|المسيرة|سبأ/i;
+// Houthi media and outlets aligned with them never; TV channels and agencies own their footage, so not theirs either.
+const BAD_SOURCE = new RegExp([
+  'houthi', 'ansar', 'masirah', 'الحوثي', 'أنصار الله', 'انصار الله', 'المسيرة', 'سبأ',
+  'mayadeen', 'الميادين', 'almanar', 'المنار', 'press ?tv', 'alalam', 'قناة العالم', 'tasnim', 'تسنيم', 'farsnews', 'وكالة فارس', 'saba',
+  'aljazeera', 'الجزيرة', 'alarabiya', 'العربية', 'alhadath', 'الحدث', 'skynews', 'سكاي نيوز', 'bbc', 'cnn', 'reuters', 'رويترز', 'afp', 'france ?24', 'rt_arabic', 'rtarabic', 'asharq', 'الشرق',
+].join('|'), 'i');
 async function suggestClips(state, story, replyTo, hours = 6) {
   if (!config.clipSearch || !story.clip_query) return;
   let found = [];
