@@ -1,0 +1,39 @@
+// Official X accounts as news sources (read through the X API, billed per post read).
+// config.xAccounts: [{ "username": "...", "name": "...", "official": true }]
+const crypto = require('crypto');
+const X = require('./x');
+
+let lastRun = 0;
+
+async function readXAccounts(accounts, state, everySeconds = 60) {
+  if (!accounts || !accounts.length) return { items: [], errors: [] };
+  const now = Date.now();
+  if (now - lastRun < everySeconds * 1000) return { items: [], errors: [] };
+  lastRun = now;
+  state.xSince = state.xSince || {};
+  const items = [];
+  const errors = [];
+  for (const acc of accounts) {
+    try {
+      const posts = await X.accountPosts(acc.username, state.xSince[acc.username]);
+      for (const p of posts) {
+        const text = String(p.text || '').replace(/https?:\/\/\S+/g, '').replace(/\s+/g, ' ').trim();
+        if (!text) continue;
+        items.push({
+          id: crypto.createHash('sha1').update('x:' + p.id).digest('hex').slice(0, 12),
+          source: acc.name || '@' + acc.username,
+          official: !!acc.official,
+          title: text.slice(0, 400),
+          summary: '',
+          time: Date.parse(p.created_at) || now,
+        });
+      }
+      if (posts.length) state.xSince[acc.username] = posts[0].id; // newest first
+    } catch (e) {
+      errors.push(`@${acc.username}: ${e.message}`);
+    }
+  }
+  return { items, errors };
+}
+
+module.exports = { readXAccounts };

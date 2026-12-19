@@ -20,6 +20,18 @@ const { readFeed } = require('./feeds');
   } catch (e) {
     console.log('FAIL ' + e.message);
   }
+  if ((config.xAccounts || []).length) {
+    console.log('\n== Official X accounts ==');
+    for (const a of config.xAccounts) {
+      try {
+        const posts = await require('./x').accountPosts(a.username);
+        const p = posts[0];
+        console.log(`OK   @${a.username} (${a.name}): ${p ? new Date(p.created_at).toLocaleString() + ' - ' + p.text.slice(0, 60).replace(/\s+/g, ' ') : 'no posts'}`);
+      } catch (e) {
+        console.log(`FAIL @${a.username}: ${e.message}`);
+      }
+    }
+  }
   console.log('\n== Claude ==');
   try {
     const Anthropic = require('@anthropic-ai/sdk');

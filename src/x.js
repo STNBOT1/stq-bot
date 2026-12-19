@@ -55,9 +55,26 @@ async function replyText(text, toTweetId) {
   return res.data.id;
 }
 
+// Read the newest posts of a public account (for official sources such as the coalition).
+const userIds = new Map();
+async function accountPosts(username, sinceId) {
+  const c = await x();
+  let id = userIds.get(username);
+  if (!id) {
+    const u = await c.v2.userByUsername(username);
+    if (!u.data) throw new Error(`@${username} not found`);
+    id = u.data.id;
+    userIds.set(username, id);
+  }
+  const opts = { max_results: 5, exclude: ['retweets', 'replies'], 'tweet.fields': ['created_at'] };
+  if (sinceId) opts.since_id = sinceId;
+  const tl = await c.v2.userTimeline(id, opts);
+  return (tl.data && tl.data.data) || [];
+}
+
 async function whoAmI() {
   const me = await (await x()).v2.me();
   return me.data.username;
 }
 
-module.exports = { postWithImage, replyWithVideo, replyText, whoAmI, appClient, saveTokens, SCOPES, REDIRECT, TOKEN_FILE };
+module.exports = { accountPosts, postWithImage, replyWithVideo, replyText, whoAmI, appClient, saveTokens, SCOPES, REDIRECT, TOKEN_FILE };

@@ -119,5 +119,7 @@
       "url": "https://news.google.com/rss/search?q=site:wsj.com%20world+when:1h&hl=en-US&gl=US&ceid=US:en",
       "google": true
     }
-  ]
+  ],
+  "xEverySeconds": 60,
+  "xAccounts": []
 }

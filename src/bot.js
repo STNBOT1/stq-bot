@@ -4,6 +4,7 @@ const crypto = require('crypto');
 const config = require('../config.json');
 const store = require('./store');
 const { readAll } = require('./feeds');
+const { readXAccounts } = require('./xsources');
 const { decide } = require('./brain');
 const { publishStory } = require('./publish');
 const { notify, readApprovals } = require('./notify');
@@ -38,6 +39,9 @@ async function tick(state) {
   await handleApprovals(state);
   const now = Date.now();
   const { items, errors } = await readAll(config.feeds);
+  const xs = await readXAccounts(config.xAccounts, state, config.xEverySeconds || 60);
+  items.unshift(...xs.items);
+  errors.push(...xs.errors);
   if (errors.length) console.warn('[feeds] failed:', errors.join(' | '));
 
   // Drop old pool entries; normalize missing times to "first seen".
