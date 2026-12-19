@@ -7,10 +7,11 @@ const { TwitterApi } = require('twitter-api-v2');
 
 const TOKEN_FILE = path.join(__dirname, '..', 'data', 'x-oauth2.json');
 const SCOPES = ['tweet.read', 'tweet.write', 'users.read', 'media.write', 'offline.access'];
-const REDIRECT = () => process.env.X_REDIRECT_URI || 'http://localhost:3000/callback';
+const REDIRECT = () => (process.env.X_REDIRECT_URI || 'http://localhost:3000/callback').trim();
 
 function appClient() {
-  const { X_CLIENT_ID, X_CLIENT_SECRET } = process.env;
+  const X_CLIENT_ID = (process.env.X_CLIENT_ID || '').trim();
+  const X_CLIENT_SECRET = (process.env.X_CLIENT_SECRET || '').trim();
   if (!X_CLIENT_ID || !X_CLIENT_SECRET) throw new Error('X_CLIENT_ID / X_CLIENT_SECRET are missing in .env');
   return new TwitterApi({ clientId: X_CLIENT_ID, clientSecret: X_CLIENT_SECRET });
 }
