@@ -47,4 +47,6 @@ const { readFeed } = require('./feeds');
   } catch (e) {
     console.log('FAIL ' + e.message);
   }
+  console.log('\n== Done ==');
+  process.exit(0); // do not wait for open connections
 })();
