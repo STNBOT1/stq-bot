@@ -134,17 +134,18 @@ async function handleRedo(state) {
   fs.rmSync(REDO, { force: true });
   const q = String(req.query || '').trim();
   if (!q) return;
-  const words = q.split(/\s+/);
-  const has = (it) => words.every((w) => `${it.title} ${it.summary || ''}`.includes(w));
+  // Any word matches (roughly: without "ال" and the last letters), the editor then picks the story the owner meant.
+  const stems = q.split(/\s+/).map((w) => w.replace(/^(ال|وال|بال)/, '')).map((w) => (w.length > 4 ? w.slice(0, -2) : w)).filter((w) => w.length >= 3);
+  const has = (it) => stems.some((w) => `${it.title} ${it.summary || ''}`.includes(w));
   const found = state.pool.filter(has);
   try {
-    const g = await readFeed({ name: 'إعادة', google: true, url: `https://news.google.com/rss/search?q=${encodeURIComponent(q)}+when:3d&hl=ar&gl=SA&ceid=SA:ar` });
+    const g = await readFeed({ name: 'إعادة', google: true, url: `https://news.google.com/rss/search?q=${encodeURIComponent(q)}+when:2d&hl=ar&gl=SA&ceid=SA:ar` });
     found.push(...g.filter(has));
   } catch (e) { console.warn('[redo] google:', e.message); }
-  const items = [...new Map(found.map((i) => [i.id, { ...i, time: i.time || Date.now() }])).values()].sort((a, b) => b.time - a.time).slice(0, 20);
+  const items = [...new Map(found.map((i) => [i.id, { ...i, time: i.time || Date.now() }])).values()].sort((a, b) => b.time - a.time).slice(0, 40);
   if (!items.length) { await notify(`⚠️ ما لقيت أخبار عن: ${q}`, { title: 'STQ' }); return; }
   console.log(`[redo] "${q}": ${items.length} item(s)`);
-  const stories = await decide({ newItems: items, pool: [], published: [], maxStories: 1, model: config.model });
+  const stories = await decide({ newItems: items, pool: [], published: [], maxStories: 1, model: config.model, focus: q });
   if (!stories.length) { await notify(`⚠️ المحرر ما شاف خبر يستاهل النشر عن: ${q}`, { title: 'STQ' }); return; }
   const byId = new Map(items.map((i) => [i.id, i]));
   const s = stories[0];

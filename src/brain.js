@@ -89,10 +89,11 @@ const SCHEMA = {
 const fmt = (it) =>
   `[${it.id}] (${it.source}${it.official ? ', official' : ''}${it.houthiOk ? ', coalition statement' : ''}${it.time ? ', ' + new Date(it.time).toISOString().slice(11, 16) + ' UTC' : ''}) ${it.title}${it.summary ? ' — ' + it.summary.slice(0, 160) : ''}`;
 
-async function decide({ newItems, pool, published, maxStories, model }) {
+async function decide({ newItems, pool, published, maxStories, model, focus }) {
   const user = [
     `Time now: ${new Date().toISOString()}`,
     `Maximum stories to return: ${maxStories}`,
+    ...(focus ? [`The owner asked for ONE specific story: "${focus}". Return only the story that matches this request (all of its words: place, people and event), or nothing if no item matches it.`] : []),
     '',
     'RECENTLY PUBLISHED:',
     published.length ? published.map((p) => `- ${p.summary}`).join('\n') : '(none)',
