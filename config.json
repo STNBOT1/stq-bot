@@ -3,7 +3,7 @@
   "checkEverySeconds": 60,
   "maxPerDay": 30,
   "maxPerRun": 3,
-  "freshMinutes": 60,
+  "freshMinutes": 30,
   "poolHours": 3,
   "makeVideo": true,
   "feeds": [

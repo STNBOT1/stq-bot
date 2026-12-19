@@ -43,6 +43,13 @@ async function postWithImage(text, imagePath) {
   return res.data.id;
 }
 
+async function postWithVideo(text, videoPath) {
+  const c = await x();
+  const mediaId = await c.v2.uploadMedia(videoPath, { media_type: 'video/mp4', media_category: 'tweet_video' });
+  const res = await c.v2.tweet(text, { media: { media_ids: [mediaId] } });
+  return res.data.id;
+}
+
 async function replyWithVideo(text, videoPath, toTweetId) {
   const c = await x();
   const mediaId = await c.v2.uploadMedia(videoPath, { media_type: 'video/mp4', media_category: 'tweet_video' });
@@ -66,10 +73,25 @@ async function accountPosts(username, sinceId) {
     id = u.data.id;
     userIds.set(username, id);
   }
-  const opts = { max_results: 5, exclude: ['retweets', 'replies'], 'tweet.fields': ['created_at'] };
+  const opts = {
+    max_results: 5, exclude: ['retweets', 'replies'], 'tweet.fields': ['created_at', 'attachments'],
+    expansions: ['attachments.media_keys'], 'media.fields': ['type', 'url', 'preview_image_url', 'variants'],
+  };
   if (sinceId) opts.since_id = sinceId;
   const tl = await c.v2.userTimeline(id, opts);
-  return (tl.data && tl.data.data) || [];
+  const posts = (tl.data && tl.data.data) || [];
+  const media = new Map((((tl.data && tl.data.includes) || {}).media || []).map((m) => [m.media_key, m]));
+  for (const p of posts) {
+    const keys = (p.attachments && p.attachments.media_keys) || [];
+    const m = keys.map((k) => media.get(k)).find(Boolean);
+    if (!m) continue;
+    if (m.type === 'photo' && m.url) p.media = { type: 'photo', url: m.url };
+    else if ((m.type === 'video' || m.type === 'animated_gif') && m.variants) {
+      const best = m.variants.filter((v) => v.content_type === 'video/mp4').sort((a, b) => (b.bit_rate || 0) - (a.bit_rate || 0))[0];
+      if (best) p.media = { type: 'video', url: best.url, poster: m.preview_image_url };
+    }
+  }
+  return posts;
 }
 
 async function whoAmI() {
@@ -77,4 +99,4 @@ async function whoAmI() {
   return me.data.username;
 }
 
-module.exports = { accountPosts, postWithImage, replyWithVideo, replyText, whoAmI, appClient, saveTokens, SCOPES, REDIRECT, TOKEN_FILE };
+module.exports = { accountPosts, postWithImage, postWithVideo, replyWithVideo, replyText, whoAmI, appClient, saveTokens, SCOPES, REDIRECT, TOKEN_FILE };

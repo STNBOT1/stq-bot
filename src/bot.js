@@ -97,6 +97,9 @@ async function tick(state) {
       console.log('[bot] not verified yet, waiting:', s.summary);
       continue;
     }
+    // Use the photo/video of an official account that reported the story (inside our frame).
+    const withMedia = its.find((i) => i.official && i.media);
+    if (withMedia) s.media = withMedia.media;
     try {
       const r = await publishStory(s, { dryRun: DRY, makeVideo: config.makeVideo });
       state.published.push({ at: now, summary: s.summary, url: r.url });

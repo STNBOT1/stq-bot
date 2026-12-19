@@ -1,6 +1,7 @@
 // Renders a story and posts it: first the tweet with the image (fast), then a reply with the video.
 const path = require('path');
-const { renderImage, renderVideo } = require('./render');
+const fs = require('fs');
+const { renderImage, renderVideo, composeVideo } = require('./render');
 const X = require('./x');
 const { notify } = require('./notify');
 
@@ -17,12 +18,58 @@ function cleanup() {
   } catch {}
 }
 
+async function download(u, file, maxBytes = 300 * 1024 * 1024) {
+  const r = await fetch(u, { signal: AbortSignal.timeout(120000) });
+  if (!r.ok) throw new Error('download ' + r.status);
+  const n = Number(r.headers.get('content-length') || 0);
+  if (n > maxBytes) throw new Error('file too big');
+  fs.writeFileSync(file, Buffer.from(await r.arrayBuffer()));
+  return file;
+}
+
+// A story whose official source posted a photo or video: put that media inside our frame
+// and post it as the main tweet. Returns null if anything fails (the normal card is used instead).
+async function publishWithMedia(story, dir, card, dryRun) {
+  const m = story.media;
+  fs.mkdirSync(dir, { recursive: true });
+  let file;
+  if (m.type === 'photo') {
+    const photo = await download(m.url + (m.url.includes('?') ? '' : '?name=large'), path.join(dir, 'source.jpg'));
+    const image = await renderImage({ ...card, mediaFile: photo }, dir);
+    if (dryRun) return { image };
+    file = image;
+    return { tweetId: await X.postWithImage(story.tweet, file), image };
+  }
+  const src = await download(m.url, path.join(dir, 'source.mp4'));
+  const poster = m.poster ? await download(m.poster, path.join(dir, 'poster.jpg')) : null;
+  const frame = await renderImage({ ...card, mediaFile: poster || undefined }, dir);
+  const video = composeVideo(frame, src, dir);
+  if (dryRun) return { video };
+  return { tweetId: await X.postWithVideo(story.tweet, video), video };
+}
+
 async function publishStory(story, { dryRun, makeVideo }) {
   cleanup();
   const stamp = new Date().toISOString().replace(/[:.]/g, '-');
   const dir = path.join(OUT, stamp);
   const card = { ...story.card, urgent: story.urgent };
   const firstLine = story.tweet.split('\n')[0];
+
+  if (story.media) {
+    try {
+      const r = await publishWithMedia(story, dir, card, dryRun);
+      if (dryRun) {
+        await notify(`🧪 تجربة (ما نشرت) مع ${story.media.type === 'video' ? 'الفيديو' : 'الصورة'} داخل إطارنا: ${firstLine}\n\n${story.tweet}\n\nالملفات: ${dir}`, { title: 'STQ - تجربة' });
+        return { tweetId: null, url: null, dir, ...r };
+      }
+      const url = `https://x.com/STQ_sa/status/${r.tweetId}`;
+      await notify(`✅ نشرت خبر مع ${story.media.type === 'video' ? 'فيديو' : 'صورة'}: ${firstLine}\n${url}`, { title: story.urgent ? 'STQ - عاجل' : 'STQ', priority: story.urgent ? 4 : 3, click: url });
+      if (story.reply) await X.replyText(story.reply, r.tweetId).catch(() => {});
+      return { tweetId: r.tweetId, url, dir };
+    } catch (e) {
+      console.warn('[publish] media failed, using the normal card:', e.message);
+    }
+  }
 
   const image = await renderImage(card, dir);
 

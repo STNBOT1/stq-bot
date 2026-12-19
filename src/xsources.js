@@ -27,6 +27,7 @@ async function readXAccounts(accounts, state, everySeconds = 60) {
           title: text.slice(0, 400),
           summary: '',
           time: Date.parse(p.created_at) || now,
+          media: p.media || null, // the account's own photo/video, used inside our frame
         });
       }
       if (posts.length) state.xSince[acc.username] = posts[0].id; // newest first

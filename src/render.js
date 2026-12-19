@@ -28,7 +28,8 @@ function buildHtml(it) {
   const num = iso ? countries.alpha2ToNumeric(iso.toUpperCase()) : null;
   const flagF = path.join(NM, 'flag-icons', 'flags', '4x3', iso + '.svg');
   const hasFlag = !!iso && fs.existsSync(flagF);
-  const vis = !!num;
+  const med = it.mediaFile && fs.existsSync(it.mediaFile) ? it.mediaFile : null; // photo or video poster
+  const vis = !!num && !med;
   const u = !!it.urgent;
   const hasPin = vis && it.lat != null && it.lon != null;
   const sadu = (w, h, id) => `<svg width="${w}" height="${h}"><defs><pattern id="${id}" width="46" height="46" patternUnits="userSpaceOnUse"><rect width="46" height="46" fill="${P.ink}"/><rect width="46" height="5" fill="${P.c4}"/><rect y="41" width="46" height="5" fill="${P.c4}"/><path d="M0 41 L11.5 23 L23 41Z M23 5 L34.5 23 L46 5Z" fill="${P.c1}"/><path d="M23 12 L30 23 L23 34 L16 23Z" fill="${P.bg}"/><path d="M23 18 L26 23 L23 28 L20 23Z" fill="${P.c1}"/></pattern></defs><rect width="${w}" height="${h}" fill="url(#${id})"/></svg>`;
@@ -45,9 +46,10 @@ body{margin:0;font-family:Cairo}.c{--p:1;--b:1;--pin:1;width:1280px;height:720px
 .tag{position:absolute;top:84px;right:80px;padding:2px 26px;font-size:38px;font-weight:800;color:${P.bg};background:${u ? P.acc : P.ink};opacity:${u ? 'var(--b)' : 'var(--p)'};box-shadow:${u ? '0 0 calc(var(--b)*28px) rgba(179,38,30,.8)' : 'none'}}
 .place{position:absolute;top:90px;right:250px;font-size:36px;font-weight:700;opacity:var(--p)}
 .rule{position:absolute;top:164px;right:80px;left:80px;height:3px;background:${P.ink};transform-origin:right;transform:scaleX(var(--p))}
-h1{margin:0;font-size:${vis ? 58 : 66}px;line-height:1.3;font-weight:900;opacity:var(--p);transform:translateY(calc((1 - var(--p))*30px))}
-p{margin:22px 0 0;font-size:33px;line-height:1.55;font-weight:500;color:${P.sub};opacity:calc(var(--p)*1.4 - .4)}
-.txt{position:absolute;top:190px;right:80px;left:${vis ? 540 : 80}px}
+h1{margin:0;font-size:${med ? 46 : vis ? 58 : 66}px;line-height:1.3;font-weight:900;opacity:var(--p);transform:translateY(calc((1 - var(--p))*30px))}
+p{margin:22px 0 0;font-size:${med ? 28 : 33}px;line-height:1.55;font-weight:500;color:${P.sub};opacity:calc(var(--p)*1.4 - .4)}
+.txt{position:absolute;top:190px;right:80px;left:${med ? 760 : vis ? 540 : 80}px}
+.media{position:absolute;left:80px;top:186px;width:640px;height:360px;border:4px solid ${P.ink};background:#000;overflow:hidden;opacity:var(--p)}.media img{width:100%;height:100%;object-fit:contain;display:block}
 .mapbox{position:absolute;left:80px;top:186px;width:${MW}px;height:${MH}px;border:4px solid ${P.ink};background:${P.sea};overflow:hidden;opacity:var(--p);transform:translateX(calc((var(--p) - 1)*60px));direction:ltr}
 .flag{position:absolute;left:10px;bottom:10px;width:92px;border:3px solid ${P.bg};box-shadow:0 4px 10px rgba(0,0,0,.25)}
 .pin{position:absolute;opacity:var(--pin);transform:translate(-50%,-100%) translateY(calc((1 - var(--pin))*-40px))}
@@ -57,7 +59,7 @@ p{margin:22px 0 0;font-size:33px;line-height:1.55;font-weight:500;color:${P.sub}
 .date{position:absolute;bottom:78px;left:${vis ? 520 : 80}px;font-size:26px;font-weight:600}.top{position:absolute;top:0;left:0;right:0;line-height:0}.bot{position:absolute;bottom:0;left:0;right:0;line-height:0}
 .frame{position:absolute;inset:0;border:8px solid ${P.acc}}</style></head><body><div class="c" id="c"><div class="pat">${'<span>STQ.</span>'.repeat(220)}</div><div class="side">STQ. · @STQ_sa · STQ.</div>
 <div class="top">${najdi(1280)}</div><div class="tag">${u ? 'عاجل' : 'خبر'}</div><div class="place">${esc(it.place)}</div><div class="rule"></div><div class="txt"><h1>${esc(it.headline)}</h1><p>${esc(it.sub)}</p></div>
-${vis ? `<div class="mapbox"><svg id="m" width="${MW}" height="${MH}"></svg>${hasPin ? `<div class="ring" id="ring"></div><svg class="pin" id="pin" width="34" height="46" viewBox="0 0 34 46"><path d="M17 45 C17 45 2 27 2 17 A15 15 0 1 1 32 17 C32 27 17 45 17 45Z" fill="${P.acc}" stroke="${P.bg}" stroke-width="3"/><circle cx="17" cy="17" r="6" fill="${P.bg}"/></svg><div class="lbl" id="lbl">${esc(it.city)}</div>` : ''}${hasFlag ? `<img class="flag" src="${url(flagF)}">` : ''}</div>` : ''}
+${med ? `<div class="media"><img src="${url(med)}"></div>` : ''}${vis ? `<div class="mapbox"><svg id="m" width="${MW}" height="${MH}"></svg>${hasPin ? `<div class="ring" id="ring"></div><svg class="pin" id="pin" width="34" height="46" viewBox="0 0 34 46"><path d="M17 45 C17 45 2 27 2 17 A15 15 0 1 1 32 17 C32 27 17 45 17 45Z" fill="${P.acc}" stroke="${P.bg}" stroke-width="3"/><circle cx="17" cy="17" r="6" fill="${P.bg}"/></svg><div class="lbl" id="lbl">${esc(it.city)}</div>` : ''}${hasFlag ? `<img class="flag" src="${url(flagF)}">` : ''}</div>` : ''}
 <div class="brand"><div class="box">ST<span style="color:${P.acc}">Q.</span></div><span class="h">@STQ_sa</span></div><div class="date"><bdi>${esc(it.date)}</bdi></div><div class="bot">${sadu(1280, 46, 'sd')}</div>${u ? '<div class="frame"></div>' : ''}</div>
 <script>window.TOPO=${vis ? topo() : 'null'};
 const W=${MW},H=${MH},NUM=${JSON.stringify(num)},LAT=${hasPin ? Number(it.lat) : 'null'},LON=${hasPin ? Number(it.lon) : 'null'};
@@ -142,9 +144,22 @@ async function renderVideo(item, outDir) {
   return file;
 }
 
+// Puts a source video inside the card's media box (same frame, text and brand around it).
+// The card image must have been rendered with mediaFile = the video's poster.
+const MEDIA_BOX = { x: 84, y: 190, w: 640, h: 360 };
+function composeVideo(cardPng, sourceVideo, outDir, maxSeconds = 120) {
+  const file = path.join(outDir, 'media.mp4');
+  const { x, y, w, h } = MEDIA_BOX;
+  execFileSync(ffmpeg, ['-loglevel', 'error', '-y', '-loop', '1', '-i', cardPng, '-i', sourceVideo,
+    '-filter_complex', `[1:v]scale=${w}:${h}:force_original_aspect_ratio=decrease,pad=${w}:${h}:(ow-iw)/2:(oh-ih)/2:black,setsar=1[v];[0:v][v]overlay=${x}:${y}:shortest=1,format=yuv420p[o]`,
+    '-map', '[o]', '-map', '1:a?', '-t', String(maxSeconds), '-r', '30',
+    '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '21', '-c:a', 'aac', '-b:a', '128k', '-movflags', '+faststart', file]);
+  return file;
+}
+
 async function closeBrowser() {
   if (browser) await browser.close().catch(() => {});
   browser = null;
 }
 
-module.exports = { renderImage, renderVideo, closeBrowser };
+module.exports = { renderImage, renderVideo, composeVideo, closeBrowser };
