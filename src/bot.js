@@ -1,0 +1,134 @@
+// STQ news bot - main loop.
+require('dotenv').config({ path: require('path').join(__dirname, '..', '.env') });
+const crypto = require('crypto');
+const config = require('../config.json');
+const store = require('./store');
+const { readAll } = require('./feeds');
+const { decide } = require('./brain');
+const { publishStory } = require('./publish');
+const { notify, readApprovals } = require('./notify');
+const { isHouthiClaim, isVerified } = require('./rules');
+const { closeBrowser } = require('./render');
+
+const DRY = String(process.env.DRY_RUN || 'true').toLowerCase() !== 'false';
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const MIN = 60 * 1000;
+
+// Publish held (Houthi) stories the owner approved from the phone notification.
+async function handleApprovals(state) {
+  const since = Math.floor((state.approveCheck || Date.now()) / 1000);
+  const checkedAt = Date.now();
+  let ids = [];
+  try { ids = await readApprovals(since); } catch (e) { console.warn('[approve] read failed:', e.message); return; }
+  state.approveCheck = checkedAt;
+  for (const id of ids) {
+    const h = state.held.find((x) => x.id === id);
+    if (!h) continue;
+    state.held = state.held.filter((x) => x.id !== id);
+    try {
+      const r = await publishStory(h.story, { dryRun: DRY, makeVideo: config.makeVideo });
+      state.published.push({ at: Date.now(), summary: h.story.summary, url: r.url });
+    } catch (e) {
+      await notify(`❌ فشل نشر الخبر اللي وافقت عليه: ${e.message}`, { title: 'STQ - خطأ' });
+    }
+  }
+}
+
+async function tick(state) {
+  await handleApprovals(state);
+  const now = Date.now();
+  const { items, errors } = await readAll(config.feeds);
+  if (errors.length) console.warn('[feeds] failed:', errors.join(' | '));
+
+  // Drop old pool entries; normalize missing times to "first seen".
+  state.pool = state.pool.filter((p) => now - p.firstSeen < config.poolHours * 60 * MIN);
+  const newItems = [];
+  for (const it of items) {
+    if (state.seen[it.id]) continue;
+    state.seen[it.id] = now;
+    const time = it.time || now;
+    if (now - time > config.poolHours * 60 * MIN) continue; // too old to matter
+    const rec = { ...it, time, firstSeen: now };
+    state.pool.push(rec);
+    if (now - time <= config.freshMinutes * MIN) newItems.push(rec);
+  }
+  // forget "seen" ids after 2 days
+  for (const [id, t] of Object.entries(state.seen)) if (now - t > 2 * 24 * 60 * MIN) delete state.seen[id];
+
+  if (!newItems.length) return;
+  console.log(`[bot] ${newItems.length} new item(s)`);
+
+  const day = store.today();
+  const doneToday = state.daily[day] || 0;
+  const left = Math.min(config.maxPerRun, config.maxPerDay - doneToday);
+  if (left <= 0) {
+    console.log('[bot] daily limit reached');
+    return;
+  }
+
+  const newIds = new Set(newItems.map((i) => i.id));
+  const pool = state.pool.filter((p) => !newIds.has(p.id)).slice(-150);
+  const published = state.published.slice(-40);
+  const stories = await decide({ newItems, pool, published, maxStories: left, model: config.model });
+
+  const byId = new Map(state.pool.map((p) => [p.id, p]));
+  let posted = 0;
+  for (const s of stories) {
+    if (posted >= left) break;
+    const its = s.item_ids.map((id) => byId.get(id)).filter(Boolean);
+    if (!its.length || !its.some((i) => newIds.has(i.id))) continue;
+    const allText = [s.tweet, s.reply, s.summary, s.card.headline, s.card.sub, ...its.map((i) => i.title + ' ' + i.summary)].join(' ');
+
+    if (s.action === 'hold_houthi' || isHouthiClaim(allText)) {
+      const id = crypto.randomBytes(3).toString('hex');
+      state.held.push({ id, at: now, story: s });
+      state.held = state.held.slice(-50);
+      await notify(`⏸️ ما نشرته (ادعاء حوثي): ${s.summary}\n\n${s.tweet}\n\nإذا تبيه ينزل اضغط "انشره" (رقمه ${id})`, { title: 'STQ - يحتاج إذنك', approveId: id });
+      continue;
+    }
+    if (!isVerified(its)) {
+      console.log('[bot] not verified yet, waiting:', s.summary);
+      continue;
+    }
+    try {
+      const r = await publishStory(s, { dryRun: DRY, makeVideo: config.makeVideo });
+      state.published.push({ at: now, summary: s.summary, url: r.url });
+      state.published = state.published.slice(-200);
+      if (!DRY) state.daily[day] = (state.daily[day] || 0) + 1;
+      posted++;
+    } catch (e) {
+      console.error('[bot] publish failed:', e);
+      await notify(`❌ فشل نشر خبر: ${s.summary}\nالسبب: ${e.message}`, { title: 'STQ - خطأ' });
+    }
+    store.save(state);
+  }
+}
+
+async function main() {
+  const state = store.load();
+  // On start, ignore anything that is no longer fresh (e.g. after the PC was off).
+  console.log(`[bot] starting, DRY_RUN=${DRY}, model=${config.model}`);
+  await notify(DRY ? '✅ البوت اشتغل (وضع التجربة - ما ينشر شي)' : '✅ البوت اشتغل وينشر الأخبار', { title: 'STQ' });
+
+  let lastError = 0;
+  for (;;) {
+    try {
+      await tick(state);
+      store.save(state);
+    } catch (e) {
+      console.error('[bot] error:', e);
+      if (Date.now() - lastError > 30 * MIN) {
+        await notify(`⚠️ خطأ في البوت: ${e.message}`, { title: 'STQ - خطأ' });
+        lastError = Date.now();
+      }
+    }
+    await sleep(config.checkEverySeconds * 1000);
+  }
+}
+
+module.exports = { tick };
+
+if (require.main === module) {
+  process.on('SIGINT', async () => { await closeBrowser(); process.exit(0); });
+  main();
+}

@@ -1,0 +1,19 @@
+{
+  "model": "claude-haiku-5-5",
+  "checkEverySeconds": 60,
+  "maxPerDay": 30,
+  "maxPerRun": 3,
+  "freshMinutes": 60,
+  "poolHours": 3,
+  "makeVideo": true,
+  "feeds": [
+    { "name": "SPA واس", "url": "https://www.spa.gov.sa/rss", "official": true },
+    { "name": "Al Arabiya", "url": "https://www.alarabiya.net/feed/rss2/ar.xml" },
+    { "name": "Sky News Arabia", "url": "https://www.skynewsarabia.com/web/rss" },
+    { "name": "Al Jazeera", "url": "https://www.aljazeera.net/aljazeerarss/a7c186be-1baa-4bd4-9d80-a84db769f779/73d0e1b4-532f-45ef-b135-bfdff8b8cab9" },
+    { "name": "Asharq Al-Awsat", "url": "https://aawsat.com/feed" },
+    { "name": "BBC Arabic", "url": "https://feeds.bbci.co.uk/arabic/rss.xml" },
+    { "name": "France 24 Arabic", "url": "https://www.france24.com/ar/rss" },
+    { "name": "DW Arabic", "url": "https://rss.dw.com/rdf/rss-ar-all" }
+  ]
+}

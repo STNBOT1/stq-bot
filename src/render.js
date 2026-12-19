@@ -1,0 +1,150 @@
+// Najdi-heritage news card: PNG (fast) and 8-second MP4 with map zoom.
+const fs = require('fs');
+const path = require('path');
+const { pathToFileURL } = require('url');
+const { execFileSync } = require('child_process');
+const { chromium } = require('playwright');
+const ffmpeg = require('ffmpeg-static');
+
+const ROOT = path.join(__dirname, '..');
+const NM = path.join(ROOT, 'node_modules');
+const FONT = path.join(ROOT, 'assets', 'Cairo.ttf');
+const url = (p) => pathToFileURL(p).href;
+const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const P = { bg: '#ecdcc3', ink: '#3b2a1e', acc: '#b3261e', sub: '#6e5844', c1: '#9a3324', c4: '#c8a06a', sea: '#b8c3bd', land: '#cbb28c' };
+
+let TOPO_JSON = null;
+const topo = () => TOPO_JSON || (TOPO_JSON = fs.readFileSync(path.join(NM, 'world-atlas', 'countries-50m.json'), 'utf8'));
+const countries = require('i18n-iso-countries');
+
+let browser = null;
+async function getBrowser() {
+  if (!browser || !browser.isConnected()) browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
+  return browser;
+}
+
+function buildHtml(it) {
+  const iso = (it.iso || '').toLowerCase();
+  const num = iso ? countries.alpha2ToNumeric(iso.toUpperCase()) : null;
+  const flagF = path.join(NM, 'flag-icons', 'flags', '4x3', iso + '.svg');
+  const hasFlag = !!iso && fs.existsSync(flagF);
+  const vis = !!num;
+  const u = !!it.urgent;
+  const hasPin = vis && it.lat != null && it.lon != null;
+  const sadu = (w, h, id) => `<svg width="${w}" height="${h}"><defs><pattern id="${id}" width="46" height="46" patternUnits="userSpaceOnUse"><rect width="46" height="46" fill="${P.ink}"/><rect width="46" height="5" fill="${P.c4}"/><rect y="41" width="46" height="5" fill="${P.c4}"/><path d="M0 41 L11.5 23 L23 41Z M23 5 L34.5 23 L46 5Z" fill="${P.c1}"/><path d="M23 12 L30 23 L23 34 L16 23Z" fill="${P.bg}"/><path d="M23 18 L26 23 L23 28 L20 23Z" fill="${P.c1}"/></pattern></defs><rect width="${w}" height="${h}" fill="url(#${id})"/></svg>`;
+  const najdi = (w) => `<svg width="${w}" height="26"><defs><pattern id="nj" width="36" height="26" patternUnits="userSpaceOnUse"><path d="M0 26 L18 4 L36 26Z" fill="${P.ink}" opacity=".85"/><rect x="15" y="14" width="6" height="7" fill="${P.bg}"/></pattern></defs><rect width="${w}" height="26" fill="url(#nj)"/></svg>`;
+  const MW = 400, MH = 400;
+  return `<!DOCTYPE html><html><head><meta charset="utf-8">
+<script src="${url(path.join(NM, 'd3-array', 'dist', 'd3-array.min.js'))}"></script>
+<script src="${url(path.join(NM, 'd3-geo', 'dist', 'd3-geo.min.js'))}"></script>
+<script src="${url(path.join(NM, 'topojson-client', 'dist', 'topojson-client.min.js'))}"></script>
+<style>@font-face{font-family:Cairo;src:url(${url(FONT)});font-weight:200 1000}
+body{margin:0;font-family:Cairo}.c{--p:1;--b:1;--pin:1;width:1280px;height:720px;position:relative;overflow:hidden;direction:rtl;background:${P.bg};color:${P.ink}}
+.pat{position:absolute;inset:-200px;display:flex;flex-wrap:wrap;gap:60px 110px;transform:rotate(-20deg);direction:ltr;align-content:flex-start}.pat span{font-weight:900;font-size:34px;color:${P.ink};opacity:.035;line-height:1}
+.side{position:absolute;left:22px;top:50%;transform:translateY(-50%) rotate(-90deg);transform-origin:left center;font-size:18px;font-weight:700;letter-spacing:8px;color:${P.sub};opacity:.7;direction:ltr;white-space:nowrap;margin-left:10px}
+.tag{position:absolute;top:84px;right:80px;padding:2px 26px;font-size:38px;font-weight:800;color:${P.bg};background:${u ? P.acc : P.ink};opacity:${u ? 'var(--b)' : 'var(--p)'};box-shadow:${u ? '0 0 calc(var(--b)*28px) rgba(179,38,30,.8)' : 'none'}}
+.place{position:absolute;top:90px;right:250px;font-size:36px;font-weight:700;opacity:var(--p)}
+.rule{position:absolute;top:164px;right:80px;left:80px;height:3px;background:${P.ink};transform-origin:right;transform:scaleX(var(--p))}
+h1{margin:0;font-size:${vis ? 58 : 66}px;line-height:1.3;font-weight:900;opacity:var(--p);transform:translateY(calc((1 - var(--p))*30px))}
+p{margin:22px 0 0;font-size:33px;line-height:1.55;font-weight:500;color:${P.sub};opacity:calc(var(--p)*1.4 - .4)}
+.txt{position:absolute;top:190px;right:80px;left:${vis ? 540 : 80}px}
+.mapbox{position:absolute;left:80px;top:186px;width:${MW}px;height:${MH}px;border:4px solid ${P.ink};background:${P.sea};overflow:hidden;opacity:var(--p);transform:translateX(calc((var(--p) - 1)*60px));direction:ltr}
+.flag{position:absolute;left:10px;bottom:10px;width:92px;border:3px solid ${P.bg};box-shadow:0 4px 10px rgba(0,0,0,.25)}
+.pin{position:absolute;opacity:var(--pin);transform:translate(-50%,-100%) translateY(calc((1 - var(--pin))*-40px))}
+.ring{position:absolute;width:20px;height:20px;border-radius:50%;border:3px solid ${P.acc};transform:translate(-50%,-50%) scale(var(--r,1));opacity:calc(var(--pin)*(1.6 - var(--r,1)*.5))}
+.lbl{position:absolute;transform:translate(-50%,8px);background:${P.bg};color:${P.ink};border:3px solid ${P.acc};font-weight:800;font-size:26px;padding:0 14px;white-space:nowrap;opacity:var(--pin)}
+.brand{position:absolute;bottom:72px;right:80px;display:flex;align-items:center;gap:16px;direction:ltr;flex-direction:row-reverse}.box{border:5px solid ${P.ink};padding:2px 12px 6px;font-size:42px;font-weight:900;line-height:.85}.h{font-size:24px;font-weight:700}
+.date{position:absolute;bottom:78px;left:${vis ? 520 : 80}px;font-size:26px;font-weight:600}.top{position:absolute;top:0;left:0;right:0;line-height:0}.bot{position:absolute;bottom:0;left:0;right:0;line-height:0}
+.frame{position:absolute;inset:0;border:8px solid ${P.acc}}</style></head><body><div class="c" id="c"><div class="pat">${'<span>STQ.</span>'.repeat(220)}</div><div class="side">STQ. · @STQ_sa · STQ.</div>
+<div class="top">${najdi(1280)}</div><div class="tag">${u ? 'عاجل' : 'خبر'}</div><div class="place">${esc(it.place)}</div><div class="rule"></div><div class="txt"><h1>${esc(it.headline)}</h1><p>${esc(it.sub)}</p></div>
+${vis ? `<div class="mapbox"><svg id="m" width="${MW}" height="${MH}"></svg>${hasPin ? `<div class="ring" id="ring"></div><svg class="pin" id="pin" width="34" height="46" viewBox="0 0 34 46"><path d="M17 45 C17 45 2 27 2 17 A15 15 0 1 1 32 17 C32 27 17 45 17 45Z" fill="${P.acc}" stroke="${P.bg}" stroke-width="3"/><circle cx="17" cy="17" r="6" fill="${P.bg}"/></svg><div class="lbl" id="lbl">${esc(it.city)}</div>` : ''}${hasFlag ? `<img class="flag" src="${url(flagF)}">` : ''}</div>` : ''}
+<div class="brand"><div class="box">ST<span style="color:${P.acc}">Q.</span></div><span class="h">@STQ_sa</span></div><div class="date"><bdi>${esc(it.date)}</bdi></div><div class="bot">${sadu(1280, 46, 'sd')}</div>${u ? '<div class="frame"></div>' : ''}</div>
+<script>window.TOPO=${vis ? topo() : 'null'};
+const W=${MW},H=${MH},NUM=${JSON.stringify(num)},LAT=${hasPin ? Number(it.lat) : 'null'},LON=${hasPin ? Number(it.lon) : 'null'};
+let feats,target,s0,c0,s1;
+if(TOPO){feats=topojson.feature(TOPO,TOPO.objects.countries).features;target=feats.find(f=>String(f.id)===String(NUM));
+ if(!target){TOPO=null;}else{
+ const pr=d3.geoMercator().fitExtent([[30,30],[W-30,H-30]],target);s0=pr.scale();c0=pr.invert([W/2,H/2]);
+ s1=LAT!=null?Math.max(s0*2.2,(W/(7*Math.PI/180))):s0;}}
+window.draw=function(z){if(!TOPO)return;const e=z*z*(3-2*z);const s=s0*Math.pow(s1/s0,e);
+ const cx=LAT!=null?[c0[0]+(LON-c0[0])*e,c0[1]+(LAT-c0[1])*e]:c0;
+ const pr=d3.geoMercator().scale(s).center(cx).translate([W/2,H/2]);const g=d3.geoPath(pr);
+ let h='';for(const f of feats){h+='<path d="'+g(f)+'" fill="'+(f===target?'${P.ink}':'${P.land}')+'" stroke="${P.bg}" stroke-width="1.2"/>';}
+ document.getElementById('m').innerHTML=h;
+ if(LAT!=null){const [x,y]=pr([LON,LAT]);for(const id of ['pin','ring','lbl']){const el=document.getElementById(id);el.style.left=x+'px';el.style.top=y+'px';}}};
+</script></body></html>`;
+}
+
+const AR_MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+const arDate = (d = new Date()) => `${d.getDate()} ${AR_MONTHS[d.getMonth()]} ${d.getFullYear()}`;
+
+async function openCard(item, outDir) {
+  fs.mkdirSync(outDir, { recursive: true });
+  const hf = path.join(outDir, 'card.html');
+  fs.writeFileSync(hf, buildHtml({ date: arDate(), ...item }));
+  const b = await getBrowser();
+  const pg = await b.newPage({ viewport: { width: 1280, height: 720 } });
+  await pg.goto(url(hf));
+  await pg.evaluate(() => document.fonts.ready);
+  fs.rmSync(hf, { force: true });
+  // shrink the headline until it fits
+  await pg.evaluate(() => {
+    const h = document.querySelector('h1');
+    let f = parseFloat(getComputedStyle(h).fontSize);
+    while (h.getBoundingClientRect().height > f * 1.3 * 3.05 && f > 40) { f -= 3; h.style.fontSize = f + 'px'; }
+    const t = document.querySelector('.txt');
+    while (t.getBoundingClientRect().bottom > 580 && f > 40) { f -= 3; h.style.fontSize = f + 'px'; }
+  });
+  return pg;
+}
+
+// Fast: still image only (a second or two).
+async function renderImage(item, outDir) {
+  const pg = await openCard(item, outDir);
+  try {
+    await pg.evaluate(() => { draw(1); document.getElementById('c').style.setProperty('--r', 1); });
+    const file = path.join(outDir, 'card.png');
+    await (await pg.$('#c')).screenshot({ path: file });
+    return file;
+  } finally {
+    await pg.close();
+  }
+}
+
+// Slower: 8-second animated video (map zoom, pin drop, blinking urgent badge).
+async function renderVideo(item, outDir) {
+  const pg = await openCard(item, outDir);
+  const fd = path.join(outDir, 'frames');
+  fs.mkdirSync(fd, { recursive: true });
+  try {
+    const c = await pg.$('#c');
+    const N = 240;
+    for (let i = 0; i < N; i++) {
+      const t = i / 30, x = Math.min(t / 1.2, 1), p = 1 - Math.pow(1 - x, 3);
+      const bl = t < 1.2 ? p : (Math.floor((t - 1.2) * 3) % 2 ? 0.15 : 1);
+      const z = Math.min(Math.max((t - 1.3) / 2.4, 0), 1);
+      const pin = Math.min(Math.max((t - 3.7) / 0.5, 0), 1);
+      const r = 1 + ((t - 4.2) > 0 ? ((t - 4.2) * 1.2) % 2.4 : 0);
+      await pg.evaluate(([p, bl, z, pin, r]) => {
+        draw(z);
+        const e = document.getElementById('c');
+        e.style.setProperty('--p', p); e.style.setProperty('--b', bl); e.style.setProperty('--pin', pin); e.style.setProperty('--r', r);
+      }, [p, bl, z, pin, r]);
+      await c.screenshot({ path: path.join(fd, 'f' + String(i).padStart(4, '0') + '.png') });
+    }
+  } finally {
+    await pg.close();
+  }
+  const file = path.join(outDir, 'card.mp4');
+  execFileSync(ffmpeg, ['-loglevel', 'error', '-y', '-framerate', '30', '-i', path.join(fd, 'f%04d.png'),
+    '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', file]);
+  fs.rmSync(fd, { recursive: true, force: true });
+  return file;
+}
+
+async function closeBrowser() {
+  if (browser) await browser.close().catch(() => {});
+  browser = null;
+}
+
+module.exports = { renderImage, renderVideo, closeBrowser };

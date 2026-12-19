@@ -1,0 +1,26 @@
+{
+  "name": "stq-bot",
+  "version": "1.0.0",
+  "private": true,
+  "description": "STQ news bot: watches news feeds, writes Arabic tweets with Claude, renders Najdi cards, posts to X.",
+  "main": "src/bot.js",
+  "scripts": {
+    "start": "node src/bot.js",
+    "test-feeds": "node src/test-feeds.js",
+    "approve": "node src/approve.js"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.23.0",
+    "d3-array": "^3.2.4",
+    "d3-geo": "^3.1.1",
+    "dotenv": "^16.4.5",
+    "ffmpeg-static": "^5.2.0",
+    "flag-icons": "^7.2.3",
+    "i18n-iso-countries": "^7.13.0",
+    "playwright": "^1.49.0",
+    "rss-parser": "^3.13.0",
+    "topojson-client": "^3.1.0",
+    "twitter-api-v2": "^1.31.0",
+    "world-atlas": "^2.0.2"
+  }
+}

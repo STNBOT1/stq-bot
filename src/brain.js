@@ -1,0 +1,107 @@
+// Asks Claude which new stories to publish and writes the Arabic tweet + card text.
+const Anthropic = require('@anthropic-ai/sdk');
+
+const client = new Anthropic(); // reads ANTHROPIC_API_KEY
+
+const SYSTEM = `You are the news editor of "STQ" (@STQ_sa), a Saudi Arabic-language breaking-news account on X. Slogan: "ما نجنبك شي."
+The account covers important world news: Saudi Arabia and the Gulf, the Middle East (Yemen, Iran, Iraq, Syria, Lebanon, Gaza/Israel, Egypt, Red Sea), and the world (USA, Russia, Ukraine, Europe, China...). Politics, diplomacy, elections, summits, big government decisions, major economy/oil news and conflicts all matter, not only military news.
+
+You receive: NEW feed items, the POOL of items from the last few hours (for cross-checking), and RECENTLY PUBLISHED stories.
+Decide which stories should be posted now. A story = one real-world event, possibly reported by several items.
+
+Rules:
+1. Only important, newsworthy events. Skip opinion pieces, features, analysis, sports, celebrity, weather, minor local news, and anything already covered in RECENTLY PUBLISHED (compare the actual event: who did what, where).
+2. A story qualifies only if at least two DIFFERENT sources report it (count items from NEW and POOL), or one item comes from an official source (marked official). List in item_ids every item id (from NEW or POOL) that reports the story. Only output stories that include at least one NEW item.
+3. HOUTHI RULE (the owner's strict order): any story that relays a claim, statement or announcement by the Houthi militia (الحوثي / الحوثيون / أنصار الله, their spokesmen such as Yahya Saree, or Houthi-run media like Al-Masirah) must get action "hold_houthi", never "publish", even if many outlets repeat it. News about the Houthis announced by another party (the coalition, Saudi Arabia, the Yemeni government, the US...) may be "publish", written from that party's side without repeating Houthi claims.
+4. Write claims by a party to a conflict as claims ("يعلن"، "يقول"، "يزعم"), never as fact. Do not invent details that are not in the items.
+5. urgent = true only for breaking high-impact news: new attacks or major military operations, attacks on Saudi Arabia or the Gulf, killing of leaders or mass-casualty events, war or ceasefire declarations, major shipping attacks, election results or a change of government in a major country, major summit outcomes or agreements, big sanctions, sudden economic shocks.
+6. tweet: Arabic, short and crisp, no source names, no links, no signature. Format:
+   urgent:  "🚨 عاجل | <المكان>\\n<one or two sentences>\\n<hashtags>"
+   regular: "🔴 <المكان> | <one or two sentences>\\n<hashtags>"
+   hashtags: 1-3 Arabic hashtags for the places/subjects, underscores for multi-word tags (e.g. "#تعز #اليمن", "#البحر_الأحمر").
+7. reply: one short Arabic line of extra detail or context for a follow-up post (no hashtags, no links, no source names).
+8. card: place = short Arabic place label (country/region); iso = ISO 3166-1 alpha-2 lowercase code of the main country ("" if none); city = Arabic name of the exact city/place ("" if none); lat/lon = accurate coordinates of that city (null if no city); headline = bold Arabic headline, max ~12 words; sub = one short Arabic context line.
+9. summary: one short Arabic line describing the event (used to avoid duplicates).
+10. Return at most the requested maximum number of stories, most important first. If nothing qualifies, return an empty list.`;
+
+const SCHEMA = {
+  type: 'object',
+  properties: {
+    stories: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          action: { type: 'string', enum: ['publish', 'hold_houthi'] },
+          item_ids: { type: 'array', items: { type: 'string' } },
+          summary: { type: 'string' },
+          urgent: { type: 'boolean' },
+          tweet: { type: 'string' },
+          reply: { type: 'string' },
+          card: {
+            type: 'object',
+            properties: {
+              place: { type: 'string' },
+              iso: { type: 'string' },
+              city: { type: 'string' },
+              lat: { type: ['number', 'null'] },
+              lon: { type: ['number', 'null'] },
+              headline: { type: 'string' },
+              sub: { type: 'string' },
+            },
+            required: ['place', 'iso', 'city', 'lat', 'lon', 'headline', 'sub'],
+            additionalProperties: false,
+          },
+        },
+        required: ['action', 'item_ids', 'summary', 'urgent', 'tweet', 'reply', 'card'],
+        additionalProperties: false,
+      },
+    },
+  },
+  required: ['stories'],
+  additionalProperties: false,
+};
+
+const fmt = (it) =>
+  `[${it.id}] (${it.source}${it.official ? ', official' : ''}${it.time ? ', ' + new Date(it.time).toISOString().slice(11, 16) + ' UTC' : ''}) ${it.title}${it.summary ? ' — ' + it.summary.slice(0, 160) : ''}`;
+
+async function decide({ newItems, pool, published, maxStories, model }) {
+  const user = [
+    `Time now: ${new Date().toISOString()}`,
+    `Maximum stories to return: ${maxStories}`,
+    '',
+    'RECENTLY PUBLISHED:',
+    published.length ? published.map((p) => `- ${p.summary}`).join('\n') : '(none)',
+    '',
+    'POOL (earlier items, last few hours):',
+    pool.length ? pool.map((it) => fmt({ ...it, summary: '' })).join('\n') : '(none)',
+    '',
+    'NEW items:',
+    newItems.map(fmt).join('\n'),
+  ].join('\n');
+
+  const response = await client.beta.messages.create({
+    model,
+    max_tokens: 16000,
+    betas: ['server-side-fallback-2026-07-01'],
+    fallbacks: 'default',
+    output_config: { effort: 'low', format: { type: 'json_schema', schema: SCHEMA } },
+    system: [{ type: 'text', text: SYSTEM, cache_control: { type: 'ephemeral' } }],
+    messages: [{ role: 'user', content: user }],
+  });
+
+  if (response.stop_reason === 'refusal') {
+    console.warn('[brain] refused:', response.stop_details && response.stop_details.category);
+    return [];
+  }
+  if (response.stop_reason === 'max_tokens') {
+    console.warn('[brain] output cut off (max_tokens)');
+    return [];
+  }
+  const text = response.content.filter((b) => b.type === 'text').map((b) => b.text).join('');
+  const u = response.usage || {};
+  console.log(`[brain] tokens in=${u.input_tokens} cached=${u.cache_read_input_tokens || 0} out=${u.output_tokens}`);
+  return JSON.parse(text).stories || [];
+}
+
+module.exports = { decide };
