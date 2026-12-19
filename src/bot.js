@@ -30,7 +30,7 @@ async function handleApprovals(state) {
       if (!c) continue;
       state.clips = state.clips.filter((x) => x.replyTo !== c.replyTo); // one video per story: drop the other suggestions
       try {
-        await publishClip(c.story, c.media, c.replyTo, { dryRun: DRY });
+        await publishClip(c.story, c.items || c.media, c.replyTo, { dryRun: DRY });
       } catch (e) {
         await notify(`❌ فشل نشر المقطع: ${e.message}`, { title: 'STQ - خطأ', priority: 4 });
       }
@@ -64,20 +64,29 @@ async function findClips(story, hours) {
   const all = found.length;
   // Short clips only (long ones are usually compilations), never ours, never Houthi or TV/agency accounts.
   found = found.filter((c) => c.username.toLowerCase() !== 'stq_sa' && !BAD_SOURCE.test(c.username + ' ' + c.name) && !isHouthiClaim(c.text)
-    && (c.media.type === 'photo' || !c.media.durationMs || c.media.durationMs <= 90000)
     // Posted after the first report of the event (minus 30 min): older posts are about something else.
     && (!story._since || Date.parse(c.created_at) >= story._since - 30 * MIN));
-  // Then Claude looks at frames of the best few: right event, no channel logo, not a compilation, no gore.
+  // Short clips only (long ones are usually compilations).
+  for (const c of found) c.items = (c.items || [c.media]).filter((m) => m.type === 'photo' || !m.durationMs || m.durationMs <= 90000);
+  found = found.filter((c) => c.items.length);
+  // Then Claude looks at every video/photo of the best few posts: right event, no channel logo, not a compilation, no gore.
   const good = [];
+  let checks = 0;
   for (const c of found.slice(0, 5)) {
-    if (good.length >= 3) break;
-    try {
-      const v = await checkClip(story, c, config.model);
-      console.log(`[clips] @${c.username}: ${v.ok ? 'OK' : 'rejected'} - ${v.reason}`);
-      if (v.ok) good.push({ ...c, why: v.reason });
-    } catch (e) {
-      console.warn('[clips] check failed:', e.message);
+    if (good.length >= 3 || checks >= 12) break;
+    const ok = [];
+    const why = [];
+    for (const m of c.items) {
+      if (checks++ >= 12) break;
+      try {
+        const v = await checkClip(story, { ...c, media: m }, config.model);
+        console.log(`[clips] @${c.username} ${m.type}: ${v.ok ? 'OK' : 'rejected'} - ${v.reason}`);
+        if (v.ok) { ok.push(m); why.push(v.reason); }
+      } catch (e) {
+        console.warn('[clips] check failed:', e.message);
+      }
     }
+    if (ok.length) good.push({ ...c, media: ok[0], items: ok, why: why[0] });
   }
   console.log(`[clips] "${story.clip_query}": ${all} video(s), ${found.length} passed filters, ${good.length} passed the look`);
   return good;
@@ -104,7 +113,7 @@ async function suggestClips(state, story, replyTo, hours = 6) {
   if (config.autoClips) {
     const c = found[0];
     try {
-      await publishClip(story, c.media, replyTo, { dryRun: DRY });
+      await publishClip(story, c.items || c.media, replyTo, { dryRun: DRY });
       await notify(`ℹ️ مصدر المقطع: @${c.username}\nhttps://x.com/${c.username || 'i'}/status/${c.tweetId}\nإذا فيه مشكلة احذفه من X.`, { title: 'STQ', priority: 2 });
     } catch (e) {
       await notify(`❌ فشل نشر المقطع: ${e.message}`, { title: 'STQ - خطأ', priority: 4 });
@@ -114,9 +123,11 @@ async function suggestClips(state, story, replyTo, hours = 6) {
   state.clips = (state.clips || []).filter((c) => Date.now() - c.at < 12 * 3600 * 1000);
   for (const [i, c] of found.entries()) {
     const id = 'clip:' + crypto.randomBytes(3).toString('hex');
-    state.clips.push({ id, at: Date.now(), story, media: c.media, replyTo, src: c.tweetId });
+    state.clips.push({ id, at: Date.now(), story, media: c.media, items: c.items, replyTo, src: c.tweetId });
     const link = `https://x.com/${c.username || 'i'}/status/${c.tweetId}`;
-    await notify(`${c.media.type === 'photo' ? '📸 صورة مقترحة' : '🎥 مقطع مقترح'} ${i + 1}/${found.length} لخبر: ${story.summary}\nمن @${c.username} (${c.name})\n👁️ ${c.why || ''}\n${c.text.replace(/https?:\/\/\S+/g, '').slice(0, 160)}\n\nاضغط الإشعار تشوف المقطع. تأكد إنه جديد ومن المكان، وإن ناشره ما يمانع. إذا ضغطت استخدمه: ينزل المقطع داخل إطارنا مقتبس للخبر (رتويت مع تعليق "مشاهد من...").`,
+    const nv = c.items.filter((m) => m.type === 'video').length, np = c.items.length - nv;
+    const what = [nv ? `${nv} مقطع` : '', np ? `${np} صورة` : ''].filter(Boolean).join(' و');
+    await notify(`${nv ? '🎥' : '📸'} مقترح ${i + 1}/${found.length} (${what} سليمة، تنزل كلها في تغريدة وحدة) لخبر: ${story.summary}\nمن @${c.username} (${c.name})\n👁️ ${c.why || ''}\n${c.text.replace(/https?:\/\/\S+/g, '').slice(0, 160)}\n\nاضغط الإشعار تشوف المقطع. تأكد إنه جديد ومن المكان، وإن ناشره ما يمانع. إذا ضغطت استخدمه: ينزل المقطع داخل إطارنا مقتبس للخبر (رتويت مع تعليق "مشاهد من...").`,
       { title: 'STQ - مقطع مقترح', click: link, approveId: id, approveLabel: 'استخدمه', priority: 4 });
   }
   state.clips = state.clips.slice(-30);

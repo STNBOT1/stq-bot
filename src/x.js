@@ -45,6 +45,19 @@ async function postWithImage(text, imagePath, altText, quoteId) {
   return res.data.id;
 }
 
+// Several photos/videos (up to 4) in one post. files: [{ path, type: 'photo'|'video' }].
+async function postWithMedia(text, files, quoteId) {
+  const c = await x();
+  const ids = [];
+  for (const f of files.slice(0, 4)) {
+    ids.push(await c.v2.uploadMedia(f.path, f.type === 'video'
+      ? { media_type: 'video/mp4', media_category: 'tweet_video' }
+      : { media_type: 'image/png', media_category: 'tweet_image' }));
+  }
+  const res = await c.v2.tweet(text, { media: { media_ids: ids }, ...(quoteId ? { quote_tweet_id: quoteId } : {}) });
+  return res.data.id;
+}
+
 // quoteId: post it as a quote of one of our posts (the clip under the original news).
 async function postWithVideo(text, videoPath, quoteId) {
   const c = await x();
@@ -135,16 +148,22 @@ async function searchClips(query, { hours = 6, max = 3, photos = false } = {}) {
   const out = [];
   for (const t of raw.data || []) {
     const ms = ((t.attachments && t.attachments.media_keys) || []).map((k) => media.get(k)).filter(Boolean);
-    const m = ms.find((v) => v.type === 'video' && v.variants) || (photos && ms.find((v) => v.type === 'photo' && v.url));
-    if (!m) continue;
-    const best = m.type === 'photo' ? null : m.variants.filter((v) => v.content_type === 'video/mp4').sort((a, b) => (b.bit_rate || 0) - (a.bit_rate || 0))[0];
-    if (m.type !== 'photo' && !best) continue;
+    // Every video and photo of the post (X allows 4 per post), in the order they appear.
+    const items = [];
+    for (const m of ms) {
+      if (m.type === 'photo' && m.url && photos) items.push({ type: 'photo', url: m.url + '?name=large' });
+      if ((m.type === 'video' || m.type === 'animated_gif') && m.variants) {
+        const best = m.variants.filter((v) => v.content_type === 'video/mp4').sort((a, b) => (b.bit_rate || 0) - (a.bit_rate || 0))[0];
+        if (best) items.push({ type: 'video', url: best.url, poster: m.preview_image_url, durationMs: m.duration_ms || 0 });
+      }
+    }
+    if (!items.length) continue;
     const u = users.get(t.author_id) || {};
     const pm = t.public_metrics || {};
     out.push({
       tweetId: t.id, username: u.username || '', name: u.name || '', text: t.text || '', created_at: t.created_at,
       score: (pm.like_count || 0) + 3 * (pm.retweet_count || 0) + (pm.quote_count || 0),
-      media: m.type === 'photo' ? { type: 'photo', url: m.url + '?name=large' } : { type: 'video', url: best.url, poster: m.preview_image_url, durationMs: m.duration_ms || 0 },
+      media: items.find((i) => i.type === 'video') || items[0], items: items.slice(0, 4),
     });
   }
   return out.sort((a, b) => b.score - a.score).slice(0, max);
@@ -155,4 +174,4 @@ async function whoAmI() {
   return me.data.username;
 }
 
-module.exports = { avatar, deleteTweet, getTweet, searchClips, accountPosts, postWithImage, postWithVideo, replyWithVideo, replyText, whoAmI, appClient, saveTokens, SCOPES, REDIRECT, TOKEN_FILE };
+module.exports = { postWithMedia, avatar, deleteTweet, getTweet, searchClips, accountPosts, postWithImage, postWithVideo, replyWithVideo, replyText, whoAmI, appClient, saveTokens, SCOPES, REDIRECT, TOKEN_FILE };

@@ -118,25 +118,42 @@ async function publishStory(story, { dryRun, makeVideo }) {
 
 // A video the owner picked from the suggestions: a new post with the video inside our frame,
 // quoting the original news post (which stays as it is).
+// media: one item or a list (up to 4 photos/videos from the same post): all go in ONE quote post.
 async function publishClip(story, media, replyTo, { dryRun }) {
+  const list = (Array.isArray(media) ? media : [media]).slice(0, 4);
   const dir = path.join(OUT, 'clip-' + new Date().toISOString().replace(/[:.]/g, '-'));
   fs.mkdirSync(dir, { recursive: true });
   const card = { ...story.card, urgent: story.urgent };
   const overlay = await renderOverlay(card, dir);
-  const isPhoto = media.type === 'photo';
-  const src = await download(media.url, path.join(dir, isPhoto ? 'source.jpg' : 'source.mp4'));
-  const video = composeMedia(overlay, src, dir, { video: !isPhoto });
+  const files = [];
+  for (const [i, m] of list.entries()) {
+    const isPhoto = m.type === 'photo';
+    const sub = path.join(dir, String(i));
+    fs.mkdirSync(sub, { recursive: true });
+    const src = await download(m.url, path.join(sub, isPhoto ? 'source.jpg' : 'source.mp4'));
+    files.push({ path: composeMedia(overlay, src, sub, { video: !isPhoto }), type: isPhoto ? 'photo' : 'video' });
+  }
+  const videos = files.filter((f) => f.type === 'video').length;
   const where = (story.card && (story.card.city || story.card.place)) || '';
   const tags = story.tweet.split('\n').filter((l) => l.trim().startsWith('#')).pop() || '';
-  const text = `${isPhoto ? '📸 صورة' : '🎥 مشاهد'}${where ? ' من ' + where : ''}${tags ? '\n' + tags : ''}`;
+  const label = videos ? '🎥 مشاهد' : (files.length > 1 ? '📸 صور' : '📸 صورة');
+  const text = `${label}${where ? ' من ' + where : ''}${tags ? '\n' + tags : ''}`;
   if (dryRun) {
-    await notify(`🧪 تجربة: جهزت المقطع داخل إطارنا (ما نشرته)\n${text}\nالملف: ${video}`, { title: 'STQ - تجربة' });
-    return { video };
+    await notify(`🧪 تجربة: جهزت ${files.length} داخل إطارنا (ما نشرته)\n${text}\n${files.map((f) => f.path).join('\n')}`, { title: 'STQ - تجربة' });
+    return { files };
   }
-  const id = isPhoto ? await X.postWithImage(text, video, '', replyTo || undefined) : await X.postWithVideo(text, video, replyTo || undefined);
+  let id;
+  try {
+    id = await X.postWithMedia(text, files, replyTo || undefined);
+  } catch (e) {
+    if (files.length < 2) throw e;
+    // X refused the mix: post the first one alone rather than nothing.
+    console.warn('[clip] several media refused, posting the first:', e.message);
+    id = await X.postWithMedia(text, files.slice(0, 1), replyTo || undefined);
+  }
   const url = `https://x.com/STQ_sa/status/${id}`;
-  await notify(`✅ نشرت المقطع (اقتباس للخبر): ${story.summary}\n${url}`, { title: 'STQ', click: url });
-  return { video, url, tweetId: id };
+  await notify(`✅ نشرت ${files.length > 1 ? files.length + ' مقاطع/صور' : 'المقطع'} (اقتباس للخبر): ${story.summary}\n${url}`, { title: 'STQ', click: url });
+  return { files, url, tweetId: id };
 }
 
 module.exports = { publishStory, publishClip };
