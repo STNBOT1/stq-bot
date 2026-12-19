@@ -18,6 +18,8 @@ Rules:
 6. tweet: Arabic (translate English items carefully; keep names and numbers exact), short and crisp, no source names, no links, no signature. Format:
    urgent:  "🚨 عاجل | <المكان>\\n<one or two sentences>\\n<hashtags>"
    regular: "🔴 <المكان> | <one or two sentences>\\n<hashtags>"
+   When the story is an official statement (speaker "coalition", "saudi_government" or "other_government"), the label after "|" is the SPEAKER, not the place, and the sentence starts with the news itself, for example:
+   "🚨 عاجل | التحالف\nاعتراض وتدمير صاروخ كروز ومسيّرة أُطلقت باتجاه الرياض.\n#التحالف #السعودية". Never put a Saudi city alone in the label of an attack or interception story; card.place follows the same rule.
    hashtags: 1-3 Arabic hashtags for the places/subjects, underscores for multi-word tags (e.g. "#تعز #اليمن", "#البحر_الأحمر").
 7. reply: one short Arabic line of extra detail for a follow-up post, taken ONLY from facts stated in the items (no outside knowledge, no guesses about names, titles or roles). If the items give no extra detail, return "". No hashtags, no links, no source names.
 8. card: place = short Arabic place label (country/region); iso = ISO 3166-1 alpha-2 lowercase code of the main country ("" if none); city = Arabic name of the exact city/place ("" if none); lat/lon = accurate coordinates of that city (null if no city); headline = bold Arabic headline, max ~12 words; sub = one short Arabic context line.
