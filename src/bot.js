@@ -77,6 +77,11 @@ function scheduleClipRetry(state, story, replyTo, hours) {
 async function suggestClips(state, story, replyTo, hours = 6) {
   if (!config.clipSearch) return;
   if (!story.clip_query) { console.log('[clips] no clip search for:', story.summary); return; }
+  // Attacks on or interceptions over Saudi Arabia: no clip search at all (old or enemy footage is too risky here).
+  if ((story.card && story.card.iso) === 'sa' || /السعودية|الرياض|جدة|أرامكو|ارامكو|aramco|saudi/i.test(story.tweet + ' ' + story.clip_query)) {
+    console.log('[clips] Saudi story, no clips:', story.summary);
+    return;
+  }
   const found = await findClips(story, hours);
   if (!found.length) return scheduleClipRetry(state, story, replyTo, hours);
   // The owner's choice: post the best video straight away (quoting our news post), no approval.

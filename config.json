@@ -150,6 +150,6 @@
     }
   ],
   "clipSearch": true,
-  "autoClips": true,
+  "autoClips": false,
   "autoClipMinScore": 3
 }
