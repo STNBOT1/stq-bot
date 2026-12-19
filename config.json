@@ -126,7 +126,8 @@
       "username": "CJFCSpox",
       "name": "التحالف (المتحدث الرسمي)",
       "official": true,
-      "houthiOk": true
+      "houthiOk": true,
+      "anyBadge": true
     },
     {
       "username": "SPAregions",
@@ -173,12 +174,6 @@
     {
       "username": "DefenceU",
       "name": "وزارة الدفاع الأوكرانية",
-      "official": true,
-      "strict": true
-    },
-    {
-      "username": "mod_russia",
-      "name": "وزارة الدفاع الروسية",
       "official": true,
       "strict": true
     }
