@@ -19,9 +19,28 @@ const countries = require('i18n-iso-countries');
 
 let browser = null;
 async function getBrowser() {
-  if (!browser || !browser.isConnected()) browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
+  if (!browser || !browser.isConnected()) {
+    // --disable-dev-shm-usage: small servers have a tiny /dev/shm, which crashes Chromium on big pages.
+    const opts = { args: ['--disable-dev-shm-usage', '--disable-gpu'] };
+    if (process.env.CHROMIUM_PATH) opts.executablePath = process.env.CHROMIUM_PATH;
+    browser = await chromium.launch(opts);
+    browser.on('disconnected', () => { browser = null; });
+  }
   return browser;
 }
+
+// If Chromium died mid-render, start a fresh one and try once more.
+const retryOnCrash = (fn) => async (...args) => {
+  try {
+    return await fn(...args);
+  } catch (e) {
+    if (!/closed|crash|Target|disconnected/i.test(String(e && e.message))) throw e;
+    console.warn('[render] browser crashed, restarting:', e.message);
+    try { if (browser) await browser.close(); } catch {}
+    browser = null;
+    return fn(...args);
+  }
+};
 
 function buildHtml(it) {
   const iso = (it.iso || '').toLowerCase();
@@ -233,4 +252,4 @@ async function closeBrowser() {
   browser = null;
 }
 
-module.exports = { renderImage, renderVideo, composeVideo, renderOverlay, composeMedia, closeBrowser };
+module.exports = { renderImage: retryOnCrash(renderImage), renderVideo: retryOnCrash(renderVideo), composeVideo, renderOverlay: retryOnCrash(renderOverlay), composeMedia, closeBrowser };
