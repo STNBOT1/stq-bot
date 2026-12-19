@@ -1,7 +1,7 @@
 // Hard safety checks in code, on top of what Claude decides.
 
 // HOUTHI RULE: hold any story that mentions the Houthis together with a claim/announcement word.
-const HOUTHI = /(الحوثي|الحوثيين|الحوثيون|حوثي|أنصار الله|انصار الله|يحيى سريع|المسيرة|houthi|ansar ?allah|yahya saree|al-?masirah)/i;
+const HOUTHI = /(الحوثي|الحوثيين|الحوثيون|حوثي|أنصار الله|انصار الله|يحيى سريع|قناة المسيرة|المسيرة نت|houthi|ansar ?allah|yahya saree|al-?masirah)/i;
 const CLAIM = /(يعلن|أعلن|اعلن|تعلن|أعلنت|يقول|قال|تقول|يتبنى|تبنى|تبنت|يزعم|زعم|استهداف|استهدف|استهدفت|بيان|متحدث|سريع|claim|announce|said|says|statement|spokes|target|attack|struck|strike|launched)/i;
 
 function isHouthiClaim(text) {

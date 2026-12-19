@@ -23,7 +23,8 @@ Rules:
 8. card: place = short Arabic place label (country/region); iso = ISO 3166-1 alpha-2 lowercase code of the main country ("" if none); city = Arabic name of the exact city/place ("" if none); lat/lon = accurate coordinates of that city (null if no city); headline = bold Arabic headline, max ~12 words; sub = one short Arabic context line.
 9. summary: one short Arabic line describing the event (used to avoid duplicates).
 10. clip_query: only for a visual event that just happened (strike, explosion, fire, interception, crash, protest, disaster), a short X search of 2-4 words joined by OR/space that eyewitness videos would use, mainly the exact place name in Arabic (and English if the place is outside the Arab world) plus one event word, for example "رأس عيسى قصف". Otherwise "".
-11. Return at most the requested maximum number of stories, most important first. If nothing qualifies, return an empty list.`;
+11. speaker: whose statement or announcement the story relays: "houthi" (the Houthis, their spokesmen or media), "coalition" (the Arab Coalition / تحالف دعم الشرعية or its spokesman), "saudi_government", "other_government", or "media_report" (reported events, no single official speaker). Note: "مسيّرة / المسيرة" alone usually means a drone, not the Houthi channel Al-Masirah.
+12. Return at most the requested maximum number of stories, most important first. If nothing qualifies, return an empty list.`;
 
 const SCHEMA = {
   type: 'object',
@@ -40,6 +41,7 @@ const SCHEMA = {
           tweet: { type: 'string' },
           reply: { type: 'string' },
           clip_query: { type: 'string' },
+          speaker: { type: 'string', enum: ['houthi', 'coalition', 'saudi_government', 'other_government', 'media_report'] },
           card: {
             type: 'object',
             properties: {
@@ -55,7 +57,7 @@ const SCHEMA = {
             additionalProperties: false,
           },
         },
-        required: ['action', 'item_ids', 'summary', 'urgent', 'tweet', 'reply', 'clip_query', 'card'],
+        required: ['action', 'item_ids', 'summary', 'urgent', 'tweet', 'reply', 'clip_query', 'speaker', 'card'],
         additionalProperties: false,
       },
     },

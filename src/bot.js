@@ -117,8 +117,9 @@ async function tick(state) {
 
     // The owner allowed statements from some official accounts (the coalition) to publish directly,
     // even when they mention the Houthis.
-    const trusted = its.some((i) => i.houthiOk);
-    if (!trusted && (s.action === 'hold_houthi' || isHouthiClaim(allText))) {
+    // The owner's decision: coalition announcements publish directly even when they mention the Houthis.
+    const trusted = s.speaker !== 'houthi' && (its.some((i) => i.houthiOk) || s.speaker === 'coalition');
+    if (s.speaker === 'houthi' || (!trusted && (s.action === 'hold_houthi' || isHouthiClaim(allText)))) {
       const id = crypto.randomBytes(3).toString('hex');
       state.held.push({ id, at: now, story: s });
       state.held = state.held.slice(-50);
