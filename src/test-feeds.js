@@ -14,6 +14,13 @@ const { readFeed } = require('./feeds');
       console.log(`FAIL ${f.name}: ${e.message}`);
     }
   }
+  console.log('\n== Leader photos (Wikipedia) ==');
+  try {
+    const m = await require('./portraits').portrait('Isaac Herzog');
+    console.log(m ? 'OK   photo found (' + m.credit + ')' : 'FAIL no free photo found');
+  } catch (e) {
+    console.log('FAIL ' + e.message);
+  }
   console.log('\n== X account ==');
   try {
     console.log('OK   logged in as @' + (await require('./x').whoAmI()));

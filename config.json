@@ -5,7 +5,7 @@
   "maxPerRun": 3,
   "freshMinutes": 30,
   "poolHours": 3,
-  "makeVideo": true,
+  "makeVideo": false,
   "feeds": [
     {
       "name": "واس (عبر Google News)",

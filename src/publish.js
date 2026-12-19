@@ -4,6 +4,7 @@ const fs = require('fs');
 const { renderImage, renderVideo, renderOverlay, composeMedia } = require('./render');
 const X = require('./x');
 const { notify } = require('./notify');
+const { portraits } = require('./portraits');
 
 const OUT = path.join(__dirname, '..', 'output');
 
@@ -68,6 +69,10 @@ async function publishStory(story, { dryRun, makeVideo }) {
     }
   }
 
+  if (card.visual === 'people') {
+    card.peopleImgs = await portraits(card.people).catch(() => []);
+    if (!card.peopleImgs.length) card.visual = 'flag'; // no free photo: flag instead of a map
+  }
   const image = await renderImage(card, dir);
 
   if (dryRun) {

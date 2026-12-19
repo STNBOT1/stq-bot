@@ -23,6 +23,12 @@ Rules:
    hashtags: 1-2 Arabic hashtags on the last line only, for PLACES (country, region, city, sea) or a major ongoing event (e.g. "#غزة #لبنان", "#البحر_الأحمر"). NEVER a person's name (no #نتنياهو, #ترامب, #بوتين), never an organization or party, never inside the sentence. Underscores for multi-word tags.
 7. reply: one short Arabic line of extra detail for a follow-up post, taken ONLY from facts stated in the items (no outside knowledge, no guesses about names, titles or roles). If the items give no extra detail, return "". No hashtags, no links, no source names.
 8. card: place = short Arabic place label (country/region); iso = ISO 3166-1 alpha-2 lowercase code of the main country ("" if none); city = Arabic name of the exact city/place ("" if none); lat/lon = accurate coordinates of that city (null if no city); headline = bold Arabic headline, max ~12 words; sub = one short Arabic context line.
+   visual = what the card shows next to the text:
+   - "map" ONLY when the location itself is the story: a strike, battle, interception, explosion, shipping attack, a strait or sea (Bab al-Mandab, Strait of Hormuz, Red Sea), a border, a disaster.
+   - "people" when the story is about what people said or did: a phone call, meeting, visit, statement, decision, election, appointment. Put the 1-2 main people in card.people (for a call or meeting: both sides).
+   - "flag" for anything else (the country flag only).
+   people = up to 2 persons NAMED in the items: name = their Arabic name as in the tweet (short, e.g. "محمد بن زايد"), wiki = the exact title of their English Wikipedia article (e.g. "Mohamed bin Zayed Al Nahyan", "Isaac Herzog"). Only people the items name; if you are not sure of the exact article, leave them out. [] when visual is not "people".
+   link = "call" for a phone call, "meeting" for a meeting or visit, "" otherwise.
 9. summary: one short Arabic line describing the event (used to avoid duplicates).
 10. clip_query: only for a visual event that just happened (strike, explosion, fire, interception, crash, protest, disaster), a short X search of 2-4 words joined by OR/space that eyewitness videos would use, mainly the exact place name in Arabic (and English if the place is outside the Arab world) plus one event word, for example "رأس عيسى قصف". Otherwise "".
 11. speaker: whose statement or announcement the story relays: "houthi" (the Houthis, their spokesmen or media), "coalition" (the Arab Coalition / تحالف دعم الشرعية or its spokesman), "saudi_government", "other_government", or "media_report" (reported events, no single official speaker). Note: "مسيّرة / المسيرة" alone usually means a drone, not the Houthi channel Al-Masirah.
@@ -54,8 +60,19 @@ const SCHEMA = {
               lon: { type: ['number', 'null'] },
               headline: { type: 'string' },
               sub: { type: 'string' },
+              visual: { type: 'string', enum: ['map', 'people', 'flag'] },
+              link: { type: 'string', enum: ['call', 'meeting', ''] },
+              people: {
+                type: 'array',
+                items: {
+                  type: 'object',
+                  properties: { name: { type: 'string' }, wiki: { type: 'string' } },
+                  required: ['name', 'wiki'],
+                  additionalProperties: false,
+                },
+              },
             },
-            required: ['place', 'iso', 'city', 'lat', 'lon', 'headline', 'sub'],
+            required: ['place', 'iso', 'city', 'lat', 'lon', 'headline', 'sub', 'visual', 'link', 'people'],
             additionalProperties: false,
           },
         },
