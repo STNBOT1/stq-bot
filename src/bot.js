@@ -83,7 +83,10 @@ async function tick(state) {
     if (!its.length || !its.some((i) => newIds.has(i.id))) continue;
     const allText = [s.tweet, s.reply, s.summary, s.card.headline, s.card.sub, ...its.map((i) => i.title + ' ' + i.summary)].join(' ');
 
-    if (s.action === 'hold_houthi' || isHouthiClaim(allText)) {
+    // The owner allowed statements from some official accounts (the coalition) to publish directly,
+    // even when they mention the Houthis.
+    const trusted = its.some((i) => i.houthiOk);
+    if (!trusted && (s.action === 'hold_houthi' || isHouthiClaim(allText))) {
       const id = crypto.randomBytes(3).toString('hex');
       state.held.push({ id, at: now, story: s });
       state.held = state.held.slice(-50);

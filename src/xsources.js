@@ -23,6 +23,7 @@ async function readXAccounts(accounts, state, everySeconds = 60) {
           id: crypto.createHash('sha1').update('x:' + p.id).digest('hex').slice(0, 12),
           source: acc.name || '@' + acc.username,
           official: !!acc.official,
+          houthiOk: !!acc.houthiOk, // the owner allowed this account's posts about the Houthis to publish directly
           title: text.slice(0, 400),
           summary: '',
           time: Date.parse(p.created_at) || now,

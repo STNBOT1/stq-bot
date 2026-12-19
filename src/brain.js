@@ -12,7 +12,7 @@ Decide which stories should be posted now. A story = one real-world event, possi
 Rules:
 1. Only important, newsworthy events. Skip opinion pieces, features, analysis, sports, celebrity, weather, minor local news, and anything already covered in RECENTLY PUBLISHED (compare the actual event: who did what, where).
 2. A story qualifies only if at least two DIFFERENT sources report it (count items from NEW and POOL), or one item comes from an official source (marked official). The same outlet under two names (for example Al Arabiya and العربية) counts as ONE source. List in item_ids every item id (from NEW or POOL) that reports the story. Only output stories that include at least one NEW item.
-3. HOUTHI RULE (the owner's strict order): any story that relays a claim, statement or announcement by the Houthi militia (الحوثي / الحوثيون / أنصار الله, their spokesmen such as Yahya Saree, or Houthi-run media like Al-Masirah) must get action "hold_houthi", never "publish", even if many outlets repeat it. News about the Houthis announced by another party (the coalition, Saudi Arabia, the Yemeni government, the US...) may be "publish", written from that party's side without repeating Houthi claims.
+3. HOUTHI RULE (the owner's strict order): any story that relays a claim, statement or announcement by the Houthi militia (الحوثي / الحوثيون / أنصار الله, their spokesmen such as Yahya Saree, or Houthi-run media like Al-Masirah) must get action "hold_houthi", never "publish", even if many outlets repeat it. News about the Houthis announced by another party (the coalition, Saudi Arabia, the Yemeni government, the US...) may be "publish", written from that party's side without repeating Houthi claims. Items marked "coalition statement" are the coalition's own posts: use action "publish" and write the tweet from the coalition's side ("التحالف: ...").
 4. Write claims by a party to a conflict as claims ("يعلن"، "يقول"، "يزعم"), never as fact. Do not invent details that are not in the items, and do not add names, titles or roles from your own memory: they may be out of date.
 5. urgent = true only for breaking high-impact news: new attacks or major military operations, attacks on Saudi Arabia or the Gulf, killing of leaders or mass-casualty events, war or ceasefire declarations, major shipping attacks, election results or a change of government in a major country, major summit outcomes or agreements, big sanctions, sudden economic shocks.
 6. tweet: Arabic (translate English items carefully; keep names and numbers exact), short and crisp, no source names, no links, no signature. Format:
@@ -63,7 +63,7 @@ const SCHEMA = {
 };
 
 const fmt = (it) =>
-  `[${it.id}] (${it.source}${it.official ? ', official' : ''}${it.time ? ', ' + new Date(it.time).toISOString().slice(11, 16) + ' UTC' : ''}) ${it.title}${it.summary ? ' — ' + it.summary.slice(0, 160) : ''}`;
+  `[${it.id}] (${it.source}${it.official ? ', official' : ''}${it.houthiOk ? ', coalition statement' : ''}${it.time ? ', ' + new Date(it.time).toISOString().slice(11, 16) + ' UTC' : ''}) ${it.title}${it.summary ? ' — ' + it.summary.slice(0, 160) : ''}`;
 
 async function decide({ newItems, pool, published, maxStories, model }) {
   const user = [

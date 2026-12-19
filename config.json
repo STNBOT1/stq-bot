@@ -121,5 +121,12 @@
     }
   ],
   "xEverySeconds": 60,
-  "xAccounts": []
+  "xAccounts": [
+    {
+      "username": "CJFCSpox",
+      "name": "التحالف (المتحدث الرسمي)",
+      "official": true,
+      "houthiOk": true
+    }
+  ]
 }
