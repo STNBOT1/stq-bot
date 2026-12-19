@@ -136,7 +136,7 @@ async function searchClips(query, { hours = 6, max = 3 } = {}) {
     out.push({
       tweetId: t.id, username: u.username || '', name: u.name || '', text: t.text || '', created_at: t.created_at,
       score: (pm.like_count || 0) + 3 * (pm.retweet_count || 0) + (pm.quote_count || 0),
-      media: { type: 'video', url: best.url, poster: m.preview_image_url },
+      media: { type: 'video', url: best.url, poster: m.preview_image_url, durationMs: m.duration_ms || 0 },
     });
   }
   return out.sort((a, b) => b.score - a.score).slice(0, max);

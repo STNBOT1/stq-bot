@@ -56,19 +56,37 @@ const BAD_SOURCE = new RegExp([
   'mayadeen', 'الميادين', 'almanar', 'المنار', 'press ?tv', 'alalam', 'قناة العالم', 'tasnim', 'تسنيم', 'farsnews', 'وكالة فارس', 'saba',
   'aljazeera', 'الجزيرة', 'alarabiya', 'العربية', 'alhadath', 'الحدث', 'skynews', 'سكاي نيوز', 'bbc', 'cnn', 'reuters', 'رويترز', 'afp', 'france ?24', 'rt_arabic', 'rtarabic', 'asharq', 'الشرق',
 ].join('|'), 'i');
+// Eyewitness videos for a story, safest first: not ours, not Houthi or TV/agency accounts, no Houthi claim.
+async function findClips(story, hours) {
+  let found = [];
+  try { found = await X.searchClips(story.clip_query, { hours, max: 10 }); } catch (e) { console.warn('[clips] search failed:', e.message); return []; }
+  const all = found.length;
+  found = found.filter((c) => c.username.toLowerCase() !== 'stq_sa' && !BAD_SOURCE.test(c.username + ' ' + c.name) && !isHouthiClaim(c.text));
+  if (config.autoClips) found = found.filter((c) => (!c.media.durationMs || c.media.durationMs <= 150000) && c.score >= (config.autoClipMinScore || 3));
+  console.log(`[clips] "${story.clip_query}": ${all} video(s), ${found.length} usable`);
+  return found.slice(0, 3);
+}
+
+function scheduleClipRetry(state, story, replyTo, hours) {
+  // Videos often appear a little later: look again after 15 and 45 minutes.
+  const tries = (story._clipTries || 0) + 1;
+  if (tries > 2) return;
+  state.clipRetry = (state.clipRetry || []).concat({ at: Date.now() + (tries === 1 ? 15 : 30) * MIN, story: { ...story, _clipTries: tries }, replyTo, hours });
+}
+
 async function suggestClips(state, story, replyTo, hours = 6) {
   if (!config.clipSearch) return;
   if (!story.clip_query) { console.log('[clips] no clip search for:', story.summary); return; }
-  let found = [];
-  try { found = await X.searchClips(story.clip_query, { hours, max: 10 }); } catch (e) { console.warn('[clips] search failed:', e.message); return; }
-  const all = found.length;
-  found = found.filter((c) => c.username.toLowerCase() !== 'stq_sa' && !BAD_SOURCE.test(c.username + ' ' + c.name) && !isHouthiClaim(c.text)).slice(0, 3);
-  console.log(`[clips] "${story.clip_query}": ${all} video(s), ${found.length} usable`);
-  if (!found.length) {
-    // Videos often appear a little later: look again after 15 and 45 minutes.
-    const tries = (story._clipTries || 0) + 1;
-    if (tries <= 2) {
-      state.clipRetry = (state.clipRetry || []).concat({ at: Date.now() + (tries === 1 ? 15 : 30) * MIN, story: { ...story, _clipTries: tries }, replyTo, hours });
+  const found = await findClips(story, hours);
+  if (!found.length) return scheduleClipRetry(state, story, replyTo, hours);
+  // The owner's choice: post the best video straight away (quoting our news post), no approval.
+  if (config.autoClips) {
+    const c = found[0];
+    try {
+      await publishClip(story, c.media, replyTo, { dryRun: DRY });
+      await notify(`ℹ️ مصدر المقطع: @${c.username}\nhttps://x.com/${c.username || 'i'}/status/${c.tweetId}\nإذا فيه مشكلة احذفه من X.`, { title: 'STQ', priority: 2 });
+    } catch (e) {
+      await notify(`❌ فشل نشر المقطع: ${e.message}`, { title: 'STQ - خطأ', priority: 4 });
     }
     return;
   }
@@ -107,6 +125,13 @@ async function handleStory(state, s, its, opts = {}) {
   // Use the photo/video of an official account that reported the story (inside our frame).
   const withMedia = its.find((i) => i.official && i.media);
   if (withMedia) s.media = withMedia.media;
+  // Auto clips: look for an eyewitness video first and post the story with it instead of the card.
+  let searched = false;
+  if (config.autoClips && config.clipSearch && !s.media && s.clip_query) {
+    searched = true;
+    const c = (await findClips(s, opts.clipHours || 3))[0];
+    if (c) { s.media = c.media; s.clipSource = `@${c.username} https://x.com/${c.username || 'i'}/status/${c.tweetId}`; }
+  }
   // Official statement without media: the account's logo on the card (unless the story is about named people).
   const GOV = ['coalition', 'saudi_government', 'other_government'];
   const fromAcc = its.find((i) => i.official && i.username);
@@ -120,7 +145,11 @@ async function handleStory(state, s, its, opts = {}) {
     const r = await publishStory(s, { dryRun: DRY, makeVideo: config.makeVideo });
     state.published.push({ at: now, summary: s.summary, url: r.url });
     state.published = state.published.slice(-200);
-    if (!s.media) await suggestClips(state, s, r.tweetId, opts.clipHours || 6);
+    if (s.clipSource) await notify(`ℹ️ مصدر المقطع: ${s.clipSource}\nإذا فيه مشكلة احذف الخبر من X.`, { title: 'STQ', priority: 2 });
+    if (!s.media) {
+      if (searched) scheduleClipRetry(state, s, r.tweetId, opts.clipHours || 6);
+      else await suggestClips(state, s, r.tweetId, opts.clipHours || 6);
+    }
     if (!DRY && opts.day) state.daily[opts.day] = (state.daily[opts.day] || 0) + 1;
     return true;
   } catch (e) {

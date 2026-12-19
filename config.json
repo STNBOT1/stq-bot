@@ -149,5 +149,7 @@
       "official": true
     }
   ],
-  "clipSearch": true
+  "clipSearch": true,
+  "autoClips": true,
+  "autoClipMinScore": 3
 }
