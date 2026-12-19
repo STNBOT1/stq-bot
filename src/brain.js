@@ -28,7 +28,8 @@ Rules:
    - "map" ONLY when the location itself is the story: a strike, battle, interception, explosion, shipping attack, a strait or sea (Bab al-Mandab, Strait of Hormuz, Red Sea), a border, a disaster.
    - "people" when the story is about what people said or did: a phone call, meeting, visit, statement, decision, election, appointment. Put the 1-2 main people in card.people (for a call or meeting: both sides).
    - "flag" for anything else (the country flag only).
-   people = up to 2 persons NAMED in the items: name = their Arabic name as in the tweet (short, e.g. "محمد بن زايد"), wiki = the exact title of their English Wikipedia article (e.g. "Mohamed bin Zayed Al Nahyan", "Isaac Herzog"). Only people the items name; if you are not sure of the exact article, leave them out. [] when visual is not "people".
+   people = up to 2 persons: name = their Arabic name as in the tweet (short, e.g. "محمد بن زايد"), wiki = the exact title of their English Wikipedia article (e.g. "Mohamed bin Zayed Al Nahyan", "Isaac Herzog") for people the items NAME (if unsure of the article, wiki = ""); role = "" for them.
+   When the items give only a TITLE of a country's leader with no name ("الرئيس السوري", "ملك الأردن", "رئيس الوزراء العراقي"): name = that Arabic title, wiki = "", role = "president", "monarch" (king, emir, sultan) or "prime_minister", as the title says, role_iso = ISO alpha-2 code of that country. Never guess who holds the office: the system looks it up. Other titles (ministers, envoys) without a name: leave them out. [] when visual is not "people".
    link = "call" for a phone call, "meeting" for a meeting or visit, "" otherwise.
 9. summary: one short Arabic line describing the event (used to avoid duplicates).
 10. clip_query: only for a visual event that just happened (strike, explosion, fire, interception, crash, protest, disaster), a short X search of 2-4 words joined by OR/space that eyewitness videos would use, mainly the exact place name in Arabic plus the local-language name (English for most countries, Hebrew for Israel, Persian for Iran) plus one event word each, e.g. "تل أبيب مظاهرات OR תל אביב הפגנה OR Tel Aviv protest", for example "رأس عيسى قصف". Otherwise "".
@@ -67,8 +68,11 @@ const SCHEMA = {
                 type: 'array',
                 items: {
                   type: 'object',
-                  properties: { name: { type: 'string' }, wiki: { type: 'string' } },
-                  required: ['name', 'wiki'],
+                  properties: {
+                    name: { type: 'string' }, wiki: { type: 'string' },
+                    role: { type: 'string', enum: ['', 'president', 'monarch', 'prime_minister'] }, role_iso: { type: 'string' },
+                  },
+                  required: ['name', 'wiki', 'role', 'role_iso'],
                   additionalProperties: false,
                 },
               },

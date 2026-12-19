@@ -11,7 +11,7 @@ const clean = (s) => String(s || '').replace(/<[^>]*>/g, '').replace(/\s+/g, ' '
 
 async function getJson(u, tries = 3) {
   for (let i = 1; ; i++) {
-    const r = await fetch(u, { headers: UA, signal: AbortSignal.timeout(15000) });
+    const r = await fetch(u, { headers: UA, signal: AbortSignal.timeout(30000) });
     if (r.ok) return r.json();
     if (r.status !== 429 || i >= tries) throw new Error(`${r.status} ${u.slice(0, 120)}`);
     await new Promise((ok) => setTimeout(ok, 1500 * i)); // rate limited: wait a moment and try again
@@ -47,15 +47,48 @@ async function portrait(title) {
   return save({ title, file, credit: `${artist ? artist + ' / ' : ''}${lic}` });
 }
 
-// people = [{ name, wiki }] from the editor. Returns those that have a free photo.
+// Who holds an office NOW, from Wikidata (not from the model's memory, which may be out of date).
+// role: president | monarch | prime_minister; iso: country code. The holder's Wikipedia description must
+// name the same office (e.g. Iran's head of state is the Supreme Leader, not the president), or no photo.
+const ROLES = {
+  president: { props: ['P35', 'P6'], word: /\bpresident\b/i },
+  monarch: { props: ['P35'], word: /\b(king|queen|emir|amir|sultan|monarch|grand duke)\b/i },
+  prime_minister: { props: ['P6'], word: /\b(prime minister|premier|chancellor)\b/i },
+};
+const holders = new Map(); // "role:iso" -> { title, at }, kept 6 hours
+async function currentHolder(role, iso) {
+  const key = `${role}:${iso}`;
+  const c = holders.get(key);
+  if (c && Date.now() - c.at < 6 * 3600e3) return c.title;
+  const title = await lookupHolder(role, iso);
+  holders.set(key, { title, at: Date.now() });
+  return title;
+}
+async function lookupHolder(role, iso) {
+  const R = ROLES[role];
+  if (!R || !/^[a-z]{2}$/i.test(iso || '')) return null;
+  for (const prop of R.props) {
+    const q = `SELECT DISTINCT ?title WHERE { ?c wdt:P297 "${iso.toUpperCase()}". ?c p:${prop} ?st. ?st ps:${prop} ?p; a wikibase:BestRank.
+      FILTER NOT EXISTS { ?st pq:P582 ?end } ?a schema:about ?p; schema:isPartOf <https://en.wikipedia.org/>; schema:name ?title. }`;
+    const j = await getJson('https://query.wikidata.org/sparql?format=json&query=' + encodeURIComponent(q));
+    const titles = [...new Set(j.results.bindings.map((b) => b.title.value))];
+    if (titles.length !== 1) continue;
+    const pg = (await getJson(`https://en.wikipedia.org/w/api.php?action=query&format=json&formatversion=2&prop=description&titles=${encodeURIComponent(titles[0])}`)).query.pages[0];
+    if (pg && R.word.test(pg.description || '')) return titles[0];
+  }
+  return null;
+}
+
+// people = [{ name, wiki, role, role_iso }] from the editor. Returns those that have a free photo.
 async function portraits(people = []) {
   const out = [];
   for (const p of people.slice(0, 2)) {
-    if (!p.wiki) continue;
     try {
-      const m = await portrait(p.wiki);
+      const wiki = p.wiki || (p.role ? await currentHolder(p.role, p.role_iso) : null);
+      if (!wiki) continue;
+      const m = await portrait(wiki);
       if (m) out.push({ name: p.name, file: m.file, credit: m.credit });
-      else console.log('[portraits] no free photo for', p.wiki);
+      else console.log('[portraits] no free photo for', wiki);
     } catch (e) {
       console.warn('[portraits]', p.wiki, e.message);
     }
@@ -63,7 +96,7 @@ async function portraits(people = []) {
   return out;
 }
 
-module.exports = { portraits, portrait };
+module.exports = { portraits, portrait, currentHolder };
 
 if (require.main === module) {
   portraits(process.argv.slice(2).map((w) => ({ name: w, wiki: w })))
