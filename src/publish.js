@@ -1,4 +1,4 @@
-// Renders a story and posts it: first the tweet with the image (fast), then a reply with the video.
+// Renders a story and posts it as ONE post: the text with our card (or the official photo/video inside our frame).
 const path = require('path');
 const fs = require('fs');
 const { renderImage, renderVideo, renderOverlay, composeMedia } = require('./render');
@@ -7,6 +7,7 @@ const { notify } = require('./notify');
 const { portraits } = require('./portraits');
 
 const OUT = path.join(__dirname, '..', 'output');
+const LOGOS = path.join(__dirname, '..', 'data', 'logos');
 
 // Keep the output folder small: delete renders older than 7 days.
 function cleanup() {
@@ -62,14 +63,29 @@ async function publishStory(story, { dryRun, makeVideo }) {
       }
       const url = `https://x.com/STQ_sa/status/${r.tweetId}`;
       await notify(`✅ نشرت خبر مع ${story.media.type === 'video' ? 'فيديو' : 'صورة'}: ${firstLine}\n${url}`, { title: story.urgent ? 'STQ - عاجل' : 'STQ', priority: story.urgent ? 4 : 3, click: url });
-      if (story.reply) await X.replyText(story.reply, r.tweetId).catch(() => {});
       return { tweetId: r.tweetId, url, dir };
     } catch (e) {
       console.warn('[publish] media failed, using the normal card:', e.message);
     }
   }
 
-  if (card.visual === 'people') {
+  // Statement of an official account (e.g. the coalition): its logo on the card.
+  if (story.logo) {
+    try {
+      const file = path.join(LOGOS, story.logo.username.replace(/\W/g, '') + '.jpg');
+      if (!fs.existsSync(file) || Date.now() - fs.statSync(file).mtimeMs > 7 * 86400e3) {
+        const a = await X.avatar(story.logo.username);
+        if (!a) throw new Error('no profile picture');
+        fs.mkdirSync(LOGOS, { recursive: true });
+        await download(a.url, file, 5e6);
+      }
+      card.visual = 'people'; card.link = '';
+      card.peopleImgs = [{ name: story.logo.name, file, credit: '', logo: true }];
+    } catch (e) {
+      console.warn('[publish] logo failed:', e.message);
+    }
+  }
+  if (card.visual === 'people' && !card.peopleImgs) {
     card.peopleImgs = await portraits(card.people).catch(() => []);
     if (!card.peopleImgs.length) card.visual = 'flag'; // no free photo: flag instead of a map
   }
@@ -78,7 +94,7 @@ async function publishStory(story, { dryRun, makeVideo }) {
   if (dryRun) {
     let video = null;
     if (makeVideo) video = await renderVideo(card, dir);
-    await notify(`🧪 تجربة (ما نشرت): ${firstLine}\n\n${story.tweet}\n\nالرد: ${story.reply}\n\nالملفات: ${dir}`, { title: 'STQ - تجربة' });
+    await notify(`🧪 تجربة (ما نشرت): ${firstLine}\n\n${story.tweet}\n\nالملفات: ${dir}`, { title: 'STQ - تجربة' });
     return { tweetId: null, url: null, dir, image, video };
   }
 
@@ -86,21 +102,19 @@ async function publishStory(story, { dryRun, makeVideo }) {
   const url = `https://x.com/STQ_sa/status/${tweetId}`;
   await notify(`✅ نشرت خبر: ${firstLine}\n${url}`, { title: story.urgent ? 'STQ - عاجل' : 'STQ', priority: story.urgent ? 4 : 3, click: url });
 
-  // The follow-up with the video; a failure here does not undo the main tweet.
-  try {
-    if (makeVideo) {
-      const video = await renderVideo(card, dir);
-      await X.replyWithVideo(story.reply, video, tweetId);
-    } else if (story.reply) {
-      await X.replyText(story.reply, tweetId);
+  // Optional animated version as a reply (config makeVideo); off by default: one post per story.
+  if (makeVideo) {
+    try {
+      await X.replyWithVideo('', await renderVideo(card, dir), tweetId);
+    } catch (e) {
+      await notify(`⚠️ الخبر نزل، بس الفيديو فشل: ${e.message}`);
     }
-  } catch (e) {
-    await notify(`⚠️ الخبر نزل، بس الرد بالفيديو فشل: ${e.message}`);
   }
   return { tweetId, url, dir, image };
 }
 
-// A video the owner picked from the suggestions: inside our frame, as a reply under our news post.
+// A video the owner picked from the suggestions: the card post is replaced by ONE post
+// with the same text and the video inside our frame.
 async function publishClip(story, media, replyTo, { dryRun }) {
   const dir = path.join(OUT, 'clip-' + new Date().toISOString().replace(/[:.]/g, '-'));
   fs.mkdirSync(dir, { recursive: true });
@@ -108,14 +122,18 @@ async function publishClip(story, media, replyTo, { dryRun }) {
   const overlay = await renderOverlay(card, dir);
   const src = await download(media.url, path.join(dir, 'source.mp4'));
   const video = composeMedia(overlay, src, dir, { video: true });
-  if (dryRun || !replyTo) {
-    await notify(`🧪 تجربة: جهزت المقطع داخل إطارنا (ما نشرته)\n${story.summary}\nالملف: ${video}`, { title: 'STQ - تجربة' });
+  if (dryRun) {
+    await notify(`🧪 تجربة: جهزت الخبر مع المقطع داخل إطارنا (ما نشرته)\n${story.summary}\nالملف: ${video}`, { title: 'STQ - تجربة' });
     return { video };
   }
-  const id = await X.replyWithVideo('🎥 مشاهد من الموقع', video, replyTo);
+  const id = await X.postWithVideo(story.tweet, video);
   const url = `https://x.com/STQ_sa/status/${id}`;
-  await notify(`✅ نشرت المقطع تحت الخبر: ${story.summary}\n${url}`, { title: 'STQ', click: url });
-  return { video, url };
+  let note = '';
+  if (replyTo) {
+    try { await X.deleteTweet(replyTo); note = '\n(حذفت التغريدة القديمة اللي بدون مقطع)'; } catch (e) { note = `\n⚠️ ما قدرت أحذف التغريدة القديمة: ${e.message}`; }
+  }
+  await notify(`✅ نشرت الخبر مع المقطع: ${story.summary}\n${url}${note}`, { title: 'STQ', click: url });
+  return { video, url, tweetId: id };
 }
 
 module.exports = { publishStory, publishClip };

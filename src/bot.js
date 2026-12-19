@@ -27,7 +27,7 @@ async function handleApprovals(state) {
     if (id.startsWith('clip:')) {
       const c = (state.clips || []).find((x) => x.id === id);
       if (!c) continue;
-      state.clips = state.clips.filter((x) => x.id !== id);
+      state.clips = state.clips.filter((x) => x.replyTo !== c.replyTo); // one video per story: drop the other suggestions
       try {
         await publishClip(c.story, c.media, c.replyTo, { dryRun: DRY });
       } catch (e) {
@@ -67,7 +67,7 @@ async function suggestClips(state, story, replyTo, hours = 6) {
     const id = 'clip:' + crypto.randomBytes(3).toString('hex');
     state.clips.push({ id, at: Date.now(), story, media: c.media, replyTo, src: c.tweetId });
     const link = `https://x.com/${c.username || 'i'}/status/${c.tweetId}`;
-    await notify(`🎥 مقطع مقترح ${i + 1}/${found.length} لخبر: ${story.summary}\nمن @${c.username} (${c.name})\n${c.text.replace(/https?:\/\/\S+/g, '').slice(0, 160)}\n\nاضغط الإشعار تشوف المقطع. تأكد إنه جديد ومن المكان، وإن ناشره ما يمانع.`,
+    await notify(`🎥 مقطع مقترح ${i + 1}/${found.length} لخبر: ${story.summary}\nمن @${c.username} (${c.name})\n${c.text.replace(/https?:\/\/\S+/g, '').slice(0, 160)}\n\nاضغط الإشعار تشوف المقطع. تأكد إنه جديد ومن المكان، وإن ناشره ما يمانع. إذا ضغطت استخدمه: ينزل الخبر من جديد مع المقطع في تغريدة وحدة وتنحذف القديمة.`,
       { title: 'STQ - مقطع مقترح', click: link, approveId: id, approveLabel: 'استخدمه', priority: 4 });
   }
   state.clips = state.clips.slice(-30);
@@ -97,6 +97,15 @@ async function handleStory(state, s, its, opts = {}) {
   // Use the photo/video of an official account that reported the story (inside our frame).
   const withMedia = its.find((i) => i.official && i.media);
   if (withMedia) s.media = withMedia.media;
+  // Official statement without media: the account's logo on the card (unless the story is about named people).
+  const GOV = ['coalition', 'saudi_government', 'other_government'];
+  const fromAcc = its.find((i) => i.official && i.username);
+  const logoUser = fromAcc ? fromAcc.username : s.speaker === 'coalition' ? 'CJFCSpox' : null;
+  const namedPeople = s.card.visual === 'people' && (s.card.people || []).length;
+  if (!s.media && logoUser && GOV.includes(s.speaker) && !namedPeople) {
+    const acc = (config.xAccounts || []).find((a) => a.username === logoUser);
+    s.logo = { username: logoUser, name: (acc && acc.name) || s.tweet.split('\n')[0].split('|').pop().trim() };
+  }
   try {
     const r = await publishStory(s, { dryRun: DRY, makeVideo: config.makeVideo });
     state.published.push({ at: now, summary: s.summary, url: r.url });

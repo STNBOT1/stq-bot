@@ -62,6 +62,20 @@ async function replyText(text, toTweetId) {
   return res.data.id;
 }
 
+// The profile picture (logo) of an official account, large size.
+const avatars = new Map();
+async function avatar(username) {
+  if (avatars.has(username)) return avatars.get(username);
+  const u = await (await x()).v2.userByUsername(username, { 'user.fields': ['profile_image_url', 'name'] });
+  const r = u.data && u.data.profile_image_url ? { url: u.data.profile_image_url.replace('_normal', '_400x400'), name: u.data.name } : null;
+  avatars.set(username, r);
+  return r;
+}
+
+async function deleteTweet(id) {
+  await (await x()).v2.deleteTweet(id);
+}
+
 // Read the newest posts of a public account (for official sources such as the coalition).
 const userIds = new Map();
 async function accountPosts(username, sinceId) {
@@ -130,4 +144,4 @@ async function whoAmI() {
   return me.data.username;
 }
 
-module.exports = { searchClips, accountPosts, postWithImage, postWithVideo, replyWithVideo, replyText, whoAmI, appClient, saveTokens, SCOPES, REDIRECT, TOKEN_FILE };
+module.exports = { avatar, deleteTweet, searchClips, accountPosts, postWithImage, postWithVideo, replyWithVideo, replyText, whoAmI, appClient, saveTokens, SCOPES, REDIRECT, TOKEN_FILE };
