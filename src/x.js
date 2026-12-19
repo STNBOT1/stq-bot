@@ -36,9 +36,11 @@ async function x() {
   return new TwitterApi(t.accessToken);
 }
 
-async function postWithImage(text, imagePath) {
+// altText: the image description on X (also where the photo credits go).
+async function postWithImage(text, imagePath, altText) {
   const c = await x();
   const mediaId = await c.v2.uploadMedia(imagePath, { media_type: 'image/png', media_category: 'tweet_image' });
+  if (altText) await c.v2.createMediaMetadata(mediaId, { alt_text: { text: altText.slice(0, 1000) } }).catch((e) => console.warn('[x] alt text:', e.message));
   const res = await c.v2.tweet(text, { media: { media_ids: [mediaId] } });
   return res.data.id;
 }

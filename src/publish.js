@@ -98,7 +98,10 @@ async function publishStory(story, { dryRun, makeVideo }) {
     return { tweetId: null, url: null, dir, image, video };
   }
 
-  const tweetId = await X.postWithImage(story.tweet, image);
+  // Photo credits (the licences require them) go in the image description, not on the card.
+  const credits = (card.peopleImgs || []).filter((p) => p.credit).map((p) => `${p.name}: ${p.credit}`).join(' · ');
+  const alt = `${card.headline || ''}${credits ? '\nالصور: ' + credits : ''}`;
+  const tweetId = await X.postWithImage(story.tweet, image, alt);
   const url = `https://x.com/STQ_sa/status/${tweetId}`;
   await notify(`✅ نشرت خبر: ${firstLine}\n${url}`, { title: story.urgent ? 'STQ - عاجل' : 'STQ', priority: story.urgent ? 4 : 3, click: url });
 
