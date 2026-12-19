@@ -23,7 +23,7 @@ const { readFeed } = require('./feeds');
   console.log('\n== Claude ==');
   try {
     const Anthropic = require('@anthropic-ai/sdk');
-    const r = await new Anthropic().messages.create({ model: config.model, max_tokens: 2000, output_config: { effort: 'low' }, messages: [{ role: 'user', content: 'Reply with: OK' }] });
+    const r = await new Anthropic({ apiKey: (process.env.ANTHROPIC_API_KEY || '').trim() }).messages.create({ model: config.model, max_tokens: 2000, output_config: { effort: 'low' }, messages: [{ role: 'user', content: 'Reply with: OK' }] });
     console.log('OK   ' + r.content.filter((b) => b.type === 'text').map((b) => b.text).join(''));
   } catch (e) {
     console.log('FAIL ' + e.message);

@@ -29,10 +29,6 @@
       "google": true
     },
     {
-      "name": "Al Arabiya",
-      "url": "https://www.alarabiya.net/feed/rss2/ar.xml"
-    },
-    {
       "name": "Sky News Arabia",
       "url": "https://www.skynewsarabia.com/web/rss"
     },
@@ -81,10 +77,6 @@
       "url": "https://moxie.foxnews.com/google-publisher/world.xml"
     },
     {
-      "name": "WSJ",
-      "url": "https://feeds.a.dj.com/rss/RSSWorldNews.xml"
-    },
-    {
       "name": "New York Times",
       "url": "https://rss.nytimes.com/services/xml/rss/nyt/MiddleEast.xml"
     },
@@ -121,6 +113,11 @@
     {
       "name": "RT Arabic",
       "url": "https://arabic.rt.com/rss/"
+    },
+    {
+      "name": "WSJ (Google News)",
+      "url": "https://news.google.com/rss/search?q=site:wsj.com%20world+when:1h&hl=en-US&gl=US&ceid=US:en",
+      "google": true
     }
   ]
 }

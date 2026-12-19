@@ -48,7 +48,9 @@ async function readFeed(feed) {
 const lastRead = new Map();
 function due(feed, now) {
   const every = feed.everySeconds || (feed.google ? 180 : 0);
-  const last = lastRead.get(feed.url) || 0;
+  // First time: spread Google feeds over the interval instead of all at once.
+  if (!lastRead.has(feed.url)) lastRead.set(feed.url, every ? now - Math.random() * every * 1000 : 0);
+  const last = lastRead.get(feed.url);
   return now - last >= every * 1000;
 }
 

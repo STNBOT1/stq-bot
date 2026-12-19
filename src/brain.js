@@ -1,7 +1,7 @@
 // Asks Claude which new stories to publish and writes the Arabic tweet + card text.
 const Anthropic = require('@anthropic-ai/sdk');
 
-const client = new Anthropic(); // reads ANTHROPIC_API_KEY
+const client = new Anthropic({ apiKey: (process.env.ANTHROPIC_API_KEY || '').trim() });
 
 const SYSTEM = `You are the news editor of "STQ" (@STQ_sa), a Saudi Arabic-language breaking-news account on X. Slogan: "ما نجنبك شي."
 The account covers important world news: Saudi Arabia and the Gulf, the Middle East (Yemen, Iran, Iraq, Syria, Lebanon, Gaza/Israel, Egypt, Red Sea), and the world (USA, Russia, Ukraine, Europe, China...). Politics, diplomacy, elections, summits, big government decisions, major economy/oil news and conflicts all matter, not only military news.
