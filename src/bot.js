@@ -10,7 +10,7 @@ const { publishStory, publishClip } = require('./publish');
 const { checkClip } = require('./clipcheck');
 const X = require('./x');
 const { notify, readApprovals } = require('./notify');
-const { isHouthiClaim, isVerified, isSaudiSensitive } = require('./rules');
+const { isHouthiClaim, isVerified, isSaudiSensitive, SAUDI_WORD } = require('./rules');
 const { closeBrowser } = require('./render');
 
 const DRY = String(process.env.DRY_RUN || 'true').toLowerCase() !== 'false';
@@ -142,7 +142,12 @@ async function handleStory(state, s, its, opts = {}) {
   // The owner's Saudi rule: anything against or negative about Saudi Arabia waits for approval,
   // unless it is an official Saudi or coalition statement.
   const saudiOk = s.speaker === 'saudi_government' || s.speaker === 'coalition';
-  if (!saudiOk && (s.action === 'hold_saudi' || isSaudiSensitive(allText))) {
+  // Only our own words count (tweet, card, summary): source text carries unrelated headlines
+  // and publisher names, which held a Turkey earthquake as a Saudi story.
+  const ownText = [s.tweet, s.summary, s.card.headline, s.card.sub, s.card.place].join(' ');
+  const srcTitles = its.map((i) => i.title).join(' ');
+  const saudiNamed = SAUDI_WORD.test(ownText) || SAUDI_WORD.test(srcTitles);
+  if (!saudiOk && ((s.action === 'hold_saudi' && saudiNamed) || isSaudiSensitive(ownText))) {
     const id = crypto.randomBytes(3).toString('hex');
     state.held.push({ id, at: now, story: s, clipHours: opts.clipHours });
     state.held = state.held.slice(-50);
