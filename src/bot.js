@@ -57,10 +57,13 @@ const BAD_SOURCE = new RegExp([
   'aljazeera', 'الجزيرة', 'alarabiya', 'العربية', 'alhadath', 'الحدث', 'skynews', 'سكاي نيوز', 'bbc', 'cnn', 'reuters', 'رويترز', 'afp', 'france ?24', 'rt_arabic', 'rtarabic', 'asharq', 'الشرق',
 ].join('|'), 'i');
 async function suggestClips(state, story, replyTo, hours = 6) {
-  if (!config.clipSearch || !story.clip_query) return;
+  if (!config.clipSearch) return;
+  if (!story.clip_query) { console.log('[clips] no clip search for:', story.summary); return; }
   let found = [];
-  try { found = await X.searchClips(story.clip_query, { hours }); } catch (e) { console.warn('[clips] search failed:', e.message); return; }
-  found = found.filter((c) => c.username.toLowerCase() !== 'stq_sa' && !BAD_SOURCE.test(c.username + ' ' + c.name) && !isHouthiClaim(c.text));
+  try { found = await X.searchClips(story.clip_query, { hours, max: 10 }); } catch (e) { console.warn('[clips] search failed:', e.message); return; }
+  const all = found.length;
+  found = found.filter((c) => c.username.toLowerCase() !== 'stq_sa' && !BAD_SOURCE.test(c.username + ' ' + c.name) && !isHouthiClaim(c.text)).slice(0, 3);
+  console.log(`[clips] "${story.clip_query}": ${all} video(s), ${found.length} usable`);
   if (!found.length) return;
   state.clips = (state.clips || []).filter((c) => Date.now() - c.at < 12 * 3600 * 1000);
   for (const [i, c] of found.entries()) {
