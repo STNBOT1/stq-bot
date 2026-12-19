@@ -24,6 +24,7 @@ Rules:
    "🚨 عاجل | التحالف\nاعتراض وتدمير صاروخ كروز ومسيّرة أُطلقت باتجاه الرياض.\n#السعودية #الرياض". Never put a Saudi city alone in the label of an attack or interception story; card.place follows the same rule.
    hashtags: 1-2 Arabic hashtags on the last line only, for PLACES (country, region, city, sea) or a major ongoing event (e.g. "#غزة #لبنان", "#البحر_الأحمر"). NEVER a person's name (no #نتنياهو, #ترامب, #بوتين), never an organization or party, never inside the sentence. Underscores for multi-word tags.
 6b. WORDING: write in natural Saudi/Gulf news Arabic, the way Al Arabiya or SPA would phrase it. For official statements (coalition, Saudi government, ministries) keep their exact terms ("أهداف عسكرية مشروعة"، "مواقع حيوية"، "اعتراض وتدمير"); never a literal translation that sounds odd (e.g. never "مصادر حيوية" for vital sites, "مصادر" means sources). Read the headline once more as an Arab reader before returning it.
+6c. TERMS and PLACE NAMES: always use the owner's terms list given in the message (left side: how sources say it, right side: what we write), in the tweet AND the card. Write every place with what it is: port, airport, strait, city, governorate (e.g. "ميناء رأس عيسى" not "رأس عيسى", "مطار صنعاء", "مضيق هرمز"), and for little-known places add where it is ("في الحديدة"، "غرب اليمن").
 7. reply: always "" (all details go in the tweet itself).
 8. card: place = short Arabic place label (country/region); iso = ISO 3166-1 alpha-2 lowercase code of the main country ("" if none); city = Arabic name of the exact city/place ("" if none); lat/lon = accurate coordinates of that city (null if no city); headline = bold Arabic headline, max ~12 words; sub = one short Arabic context line.
    visual = what the card shows next to the text:
@@ -96,10 +97,11 @@ const SCHEMA = {
 const fmt = (it) =>
   `[${it.id}] (${it.source}${it.official ? ', official' : ''}${it.strict ? ', major only' : ''}${it.houthiOk ? ', coalition statement' : ''}${it.time ? ', ' + new Date(it.time).toISOString().slice(11, 16) + ' UTC' : ''}) ${it.title}${it.summary ? ' — ' + it.summary.slice(0, 160) : ''}`;
 
-async function decide({ newItems, pool, published, maxStories, model, focus }) {
+async function decide({ newItems, pool, published, maxStories, model, focus, terms }) {
   const user = [
     `Time now: ${new Date().toISOString()}`,
     `Maximum stories to return: ${maxStories}`,
+    ...(terms && Object.keys(terms).length ? ['', "OWNER'S TERMS (sources say -> we write):", ...Object.entries(terms).map(([a, b]) => `- ${a} -> ${b}`)] : []),
     ...(focus ? [`The owner asked for ONE specific story: "${focus}". Return only the story that matches this request (all of its words: place, people and event), or nothing if no item matches it.`] : []),
     '',
     'RECENTLY PUBLISHED:',

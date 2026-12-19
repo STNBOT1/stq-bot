@@ -279,7 +279,7 @@ async function handleRedo(state) {
   const items = [...new Map(found.map((i) => [i.id, { ...i, time: i.time || Date.now() }])).values()].sort((a, b) => b.time - a.time).slice(0, 40);
   if (!items.length) { await notify(`⚠️ ما لقيت أخبار عن: ${q}`, { title: 'STQ' }); return; }
   console.log(`[redo] "${q}": ${items.length} item(s)`);
-  const stories = await decide({ newItems: items, pool: [], published: [], maxStories: 1, model: config.model, focus: q });
+  const stories = await decide({ newItems: items, pool: [], published: [], maxStories: 1, model: config.model, focus: q, terms: config.terms });
   if (!stories.length) { await notify(`⚠️ المحرر ما شاف خبر يستاهل النشر عن: ${q}`, { title: 'STQ' }); return; }
   const byId = new Map(items.map((i) => [i.id, i]));
   const s = stories[0];
@@ -344,7 +344,7 @@ async function tick(state) {
   const newIds = new Set(newItems.map((i) => i.id));
   const pool = state.pool.filter((p) => !newIds.has(p.id)).slice(-150);
   const published = state.published.slice(-40);
-  const stories = await decide({ newItems, pool, published, maxStories: left, model: config.model });
+  const stories = await decide({ newItems, pool, published, maxStories: left, model: config.model, terms: config.terms });
 
   const byId = new Map(state.pool.map((p) => [p.id, p]));
   let posted = 0;
