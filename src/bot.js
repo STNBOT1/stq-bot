@@ -3,7 +3,7 @@ require('dotenv').config({ path: require('path').join(__dirname, '..', '.env') }
 const crypto = require('crypto');
 const config = require('../config.json');
 const store = require('./store');
-const { readAll } = require('./feeds');
+const { readAll, readFeed } = require('./feeds');
 const { readXAccounts } = require('./xsources');
 const { decide } = require('./brain');
 const { publishStory, publishClip } = require('./publish');
@@ -41,6 +41,7 @@ async function handleApprovals(state) {
     try {
       const r = await publishStory(h.story, { dryRun: DRY, makeVideo: config.makeVideo });
       state.published.push({ at: Date.now(), summary: h.story.summary, url: r.url });
+      if (!h.story.media && r.tweetId) await suggestClips(state, h.story, r.tweetId, h.clipHours || 6);
     } catch (e) {
       await notify(`❌ فشل نشر الخبر اللي وافقت عليه: ${e.message}`, { title: 'STQ - خطأ', priority: 4 });
     }
@@ -50,10 +51,10 @@ async function handleApprovals(state) {
 // After a news post: look for eyewitness videos on X and send the best few to the phone.
 // Nothing is posted until the owner taps "استخدمه" on one of them.
 const BAD_SOURCE = /houthi|ansar|masirah|الحوثي|أنصار الله|انصار الله|المسيرة|سبأ/i;
-async function suggestClips(state, story, replyTo) {
+async function suggestClips(state, story, replyTo, hours = 6) {
   if (!config.clipSearch || !story.clip_query) return;
   let found = [];
-  try { found = await X.searchClips(story.clip_query); } catch (e) { console.warn('[clips] search failed:', e.message); return; }
+  try { found = await X.searchClips(story.clip_query, { hours }); } catch (e) { console.warn('[clips] search failed:', e.message); return; }
   found = found.filter((c) => c.username.toLowerCase() !== 'stq_sa' && !BAD_SOURCE.test(c.username + ' ' + c.name) && !isHouthiClaim(c.text));
   if (!found.length) return;
   state.clips = (state.clips || []).filter((c) => Date.now() - c.at < 12 * 3600 * 1000);
@@ -67,8 +68,77 @@ async function suggestClips(state, story, replyTo) {
   state.clips = state.clips.slice(-30);
 }
 
+// One story from the editor: Houthi rule, verification, publish, clip suggestions. Returns true if posted.
+async function handleStory(state, s, its, opts = {}) {
+  const now = Date.now();
+  const allText = [s.tweet, s.reply, s.summary, s.card.headline, s.card.sub, ...its.map((i) => i.title + ' ' + i.summary)].join(' ');
+
+  // The owner allowed statements from some official accounts (the coalition) to publish directly,
+  // even when they mention the Houthis.
+  // The owner's decision: coalition announcements publish directly even when they mention the Houthis.
+  const trusted = s.speaker !== 'houthi' && (its.some((i) => i.houthiOk) || s.speaker === 'coalition');
+  if (s.speaker === 'houthi' || (!trusted && (s.action === 'hold_houthi' || isHouthiClaim(allText)))) {
+    const id = crypto.randomBytes(3).toString('hex');
+    state.held.push({ id, at: now, story: s, clipHours: opts.clipHours });
+    state.held = state.held.slice(-50);
+    await notify(`⏸️ ما نشرته (ادعاء حوثي): ${s.summary}\n\n${s.tweet}\n\nإذا تبيه ينزل اضغط "انشره" (رقمه ${id})`, { title: 'STQ - يحتاج إذنك', approveId: id, priority: 5 });
+    return false;
+  }
+  if (!opts.skipVerify && !isVerified(its)) {
+    console.log('[bot] not verified yet, waiting:', s.summary);
+    if (opts.redo) await notify(`⚠️ ما لقيت مصدرين للخبر، ما نشرته: ${s.summary}`, { title: 'STQ' });
+    return false;
+  }
+  // Use the photo/video of an official account that reported the story (inside our frame).
+  const withMedia = its.find((i) => i.official && i.media);
+  if (withMedia) s.media = withMedia.media;
+  try {
+    const r = await publishStory(s, { dryRun: DRY, makeVideo: config.makeVideo });
+    state.published.push({ at: now, summary: s.summary, url: r.url });
+    state.published = state.published.slice(-200);
+    if (!s.media) await suggestClips(state, s, r.tweetId, opts.clipHours || 6);
+    if (!DRY && opts.day) state.daily[opts.day] = (state.daily[opts.day] || 0) + 1;
+    return true;
+  } catch (e) {
+    console.error('[bot] publish failed:', e);
+    await notify(`❌ فشل نشر خبر: ${s.summary}\nالسبب: ${e.message}`, { title: 'STQ - خطأ', priority: 4 });
+    return false;
+  }
+}
+
+// The owner asked to (re)publish a story: `node src/redo.js "words"` leaves data/redo.json for the running bot.
+// Items come from the pool and from a Google News search of the last 3 days; clips are searched over 3 days.
+const REDO = require('path').join(store.DIR, 'redo.json');
+async function handleRedo(state) {
+  const fs = require('fs');
+  if (!fs.existsSync(REDO)) return;
+  let req;
+  try { req = JSON.parse(fs.readFileSync(REDO, 'utf8')); } catch { req = {}; }
+  fs.rmSync(REDO, { force: true });
+  const q = String(req.query || '').trim();
+  if (!q) return;
+  const words = q.split(/\s+/);
+  const has = (it) => words.every((w) => `${it.title} ${it.summary || ''}`.includes(w));
+  const found = state.pool.filter(has);
+  try {
+    const g = await readFeed({ name: 'إعادة', google: true, url: `https://news.google.com/rss/search?q=${encodeURIComponent(q)}+when:3d&hl=ar&gl=SA&ceid=SA:ar` });
+    found.push(...g.filter(has));
+  } catch (e) { console.warn('[redo] google:', e.message); }
+  const items = [...new Map(found.map((i) => [i.id, { ...i, time: i.time || Date.now() }])).values()].sort((a, b) => b.time - a.time).slice(0, 20);
+  if (!items.length) { await notify(`⚠️ ما لقيت أخبار عن: ${q}`, { title: 'STQ' }); return; }
+  console.log(`[redo] "${q}": ${items.length} item(s)`);
+  const stories = await decide({ newItems: items, pool: [], published: [], maxStories: 1, model: config.model });
+  if (!stories.length) { await notify(`⚠️ المحرر ما شاف خبر يستاهل النشر عن: ${q}`, { title: 'STQ' }); return; }
+  const byId = new Map(items.map((i) => [i.id, i]));
+  const s = stories[0];
+  s.clip_query = req.clips ? s.clip_query || q : ''; // clips only when the owner asked for them
+  const its = s.item_ids.map((id) => byId.get(id)).filter(Boolean);
+  await handleStory(state, s, its.length ? its : items, { redo: true, clipHours: 72 });
+}
+
 async function tick(state) {
   await handleApprovals(state);
+  await handleRedo(state).catch((e) => console.error('[redo]', e));
   const now = Date.now();
   const { items, errors } = await readAll(config.feeds);
   const xs = await readXAccounts(config.xAccounts, state, config.xEverySeconds || 60);
@@ -113,37 +183,7 @@ async function tick(state) {
     if (posted >= left) break;
     const its = s.item_ids.map((id) => byId.get(id)).filter(Boolean);
     if (!its.length || !its.some((i) => newIds.has(i.id))) continue;
-    const allText = [s.tweet, s.reply, s.summary, s.card.headline, s.card.sub, ...its.map((i) => i.title + ' ' + i.summary)].join(' ');
-
-    // The owner allowed statements from some official accounts (the coalition) to publish directly,
-    // even when they mention the Houthis.
-    // The owner's decision: coalition announcements publish directly even when they mention the Houthis.
-    const trusted = s.speaker !== 'houthi' && (its.some((i) => i.houthiOk) || s.speaker === 'coalition');
-    if (s.speaker === 'houthi' || (!trusted && (s.action === 'hold_houthi' || isHouthiClaim(allText)))) {
-      const id = crypto.randomBytes(3).toString('hex');
-      state.held.push({ id, at: now, story: s });
-      state.held = state.held.slice(-50);
-      await notify(`⏸️ ما نشرته (ادعاء حوثي): ${s.summary}\n\n${s.tweet}\n\nإذا تبيه ينزل اضغط "انشره" (رقمه ${id})`, { title: 'STQ - يحتاج إذنك', approveId: id, priority: 5 });
-      continue;
-    }
-    if (!isVerified(its)) {
-      console.log('[bot] not verified yet, waiting:', s.summary);
-      continue;
-    }
-    // Use the photo/video of an official account that reported the story (inside our frame).
-    const withMedia = its.find((i) => i.official && i.media);
-    if (withMedia) s.media = withMedia.media;
-    try {
-      const r = await publishStory(s, { dryRun: DRY, makeVideo: config.makeVideo });
-      state.published.push({ at: now, summary: s.summary, url: r.url });
-      state.published = state.published.slice(-200);
-      if (!s.media) await suggestClips(state, s, r.tweetId);
-      if (!DRY) state.daily[day] = (state.daily[day] || 0) + 1;
-      posted++;
-    } catch (e) {
-      console.error('[bot] publish failed:', e);
-      await notify(`❌ فشل نشر خبر: ${s.summary}\nالسبب: ${e.message}`, { title: 'STQ - خطأ', priority: 4 });
-    }
+    if (await handleStory(state, s, its, { day })) posted++;
     store.save(state);
   }
 }
