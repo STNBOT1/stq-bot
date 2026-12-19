@@ -22,7 +22,8 @@ Rules:
 7. reply: one short Arabic line of extra detail for a follow-up post, taken ONLY from facts stated in the items (no outside knowledge, no guesses about names, titles or roles). If the items give no extra detail, return "". No hashtags, no links, no source names.
 8. card: place = short Arabic place label (country/region); iso = ISO 3166-1 alpha-2 lowercase code of the main country ("" if none); city = Arabic name of the exact city/place ("" if none); lat/lon = accurate coordinates of that city (null if no city); headline = bold Arabic headline, max ~12 words; sub = one short Arabic context line.
 9. summary: one short Arabic line describing the event (used to avoid duplicates).
-10. Return at most the requested maximum number of stories, most important first. If nothing qualifies, return an empty list.`;
+10. clip_query: only for a visual event that just happened (strike, explosion, fire, interception, crash, protest, disaster), a short X search of 2-4 words joined by OR/space that eyewitness videos would use, mainly the exact place name in Arabic (and English if the place is outside the Arab world) plus one event word, for example "رأس عيسى قصف". Otherwise "".
+11. Return at most the requested maximum number of stories, most important first. If nothing qualifies, return an empty list.`;
 
 const SCHEMA = {
   type: 'object',
@@ -38,6 +39,7 @@ const SCHEMA = {
           urgent: { type: 'boolean' },
           tweet: { type: 'string' },
           reply: { type: 'string' },
+          clip_query: { type: 'string' },
           card: {
             type: 'object',
             properties: {
@@ -53,7 +55,7 @@ const SCHEMA = {
             additionalProperties: false,
           },
         },
-        required: ['action', 'item_ids', 'summary', 'urgent', 'tweet', 'reply', 'card'],
+        required: ['action', 'item_ids', 'summary', 'urgent', 'tweet', 'reply', 'clip_query', 'card'],
         additionalProperties: false,
       },
     },

@@ -6,7 +6,8 @@ const store = require('./store');
 const { readAll } = require('./feeds');
 const { readXAccounts } = require('./xsources');
 const { decide } = require('./brain');
-const { publishStory } = require('./publish');
+const { publishStory, publishClip } = require('./publish');
+const X = require('./x');
 const { notify, readApprovals } = require('./notify');
 const { isHouthiClaim, isVerified } = require('./rules');
 const { closeBrowser } = require('./render');
@@ -23,6 +24,17 @@ async function handleApprovals(state) {
   try { ids = await readApprovals(since); } catch (e) { console.warn('[approve] read failed:', e.message); return; }
   state.approveCheck = checkedAt;
   for (const id of ids) {
+    if (id.startsWith('clip:')) {
+      const c = (state.clips || []).find((x) => x.id === id);
+      if (!c) continue;
+      state.clips = state.clips.filter((x) => x.id !== id);
+      try {
+        await publishClip(c.story, c.media, c.replyTo, { dryRun: DRY });
+      } catch (e) {
+        await notify(`❌ فشل نشر المقطع: ${e.message}`, { title: 'STQ - خطأ' });
+      }
+      continue;
+    }
     const h = state.held.find((x) => x.id === id);
     if (!h) continue;
     state.held = state.held.filter((x) => x.id !== id);
@@ -33,6 +45,26 @@ async function handleApprovals(state) {
       await notify(`❌ فشل نشر الخبر اللي وافقت عليه: ${e.message}`, { title: 'STQ - خطأ' });
     }
   }
+}
+
+// After a news post: look for eyewitness videos on X and send the best few to the phone.
+// Nothing is posted until the owner taps "استخدمه" on one of them.
+const BAD_SOURCE = /houthi|ansar|masirah|الحوثي|أنصار الله|انصار الله|المسيرة|سبأ/i;
+async function suggestClips(state, story, replyTo) {
+  if (!config.clipSearch || !story.clip_query) return;
+  let found = [];
+  try { found = await X.searchClips(story.clip_query); } catch (e) { console.warn('[clips] search failed:', e.message); return; }
+  found = found.filter((c) => c.username.toLowerCase() !== 'stq_sa' && !BAD_SOURCE.test(c.username + ' ' + c.name) && !isHouthiClaim(c.text));
+  if (!found.length) return;
+  state.clips = (state.clips || []).filter((c) => Date.now() - c.at < 12 * 3600 * 1000);
+  for (const [i, c] of found.entries()) {
+    const id = 'clip:' + crypto.randomBytes(3).toString('hex');
+    state.clips.push({ id, at: Date.now(), story, media: c.media, replyTo, src: c.tweetId });
+    const link = `https://x.com/${c.username || 'i'}/status/${c.tweetId}`;
+    await notify(`🎥 مقطع مقترح ${i + 1}/${found.length} لخبر: ${story.summary}\nمن @${c.username} (${c.name})\n${c.text.replace(/https?:\/\/\S+/g, '').slice(0, 160)}\n\nاضغط الإشعار تشوف المقطع. تأكد إنه جديد ومن المكان، وإن ناشره ما يمانع.`,
+      { title: 'STQ - مقطع مقترح', click: link, approveId: id, approveLabel: 'استخدمه' });
+  }
+  state.clips = state.clips.slice(-30);
 }
 
 async function tick(state) {
@@ -104,6 +136,7 @@ async function tick(state) {
       const r = await publishStory(s, { dryRun: DRY, makeVideo: config.makeVideo });
       state.published.push({ at: now, summary: s.summary, url: r.url });
       state.published = state.published.slice(-200);
+      if (!s.media) await suggestClips(state, s, r.tweetId);
       if (!DRY) state.daily[day] = (state.daily[day] || 0) + 1;
       posted++;
     } catch (e) {

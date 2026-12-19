@@ -3,14 +3,14 @@
 const topic = () => process.env.NTFY_TOPIC;
 const approveTopic = () => (topic() ? topic() + '-approve' : null);
 
-async function notify(message, { title = 'STQ', priority = 3, click, approveId } = {}) {
+async function notify(message, { title = 'STQ', priority = 3, click, approveId, approveLabel = 'انشره' } = {}) {
   console.log(`[notify] ${message}`);
   if (!topic()) return;
   const body = { topic: topic(), title, message, priority };
   if (click) body.click = click;
   if (approveId) {
     // One-tap "publish" button: sends the id to the approval topic, which the bot reads.
-    body.actions = [{ action: 'http', label: 'انشره', url: `https://ntfy.sh/${approveTopic()}`, method: 'POST', body: approveId, clear: true }];
+    body.actions = [{ action: 'http', label: approveLabel, url: `https://ntfy.sh/${approveTopic()}`, method: 'POST', body: approveId, clear: true }];
   }
   try {
     await fetch('https://ntfy.sh/', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });

@@ -95,4 +95,22 @@ async function publishStory(story, { dryRun, makeVideo }) {
   return { tweetId, url, dir, image };
 }
 
-module.exports = { publishStory };
+// A video the owner picked from the suggestions: inside our frame, as a reply under our news post.
+async function publishClip(story, media, replyTo, { dryRun }) {
+  const dir = path.join(OUT, 'clip-' + new Date().toISOString().replace(/[:.]/g, '-'));
+  fs.mkdirSync(dir, { recursive: true });
+  const card = { ...story.card, urgent: story.urgent };
+  const overlay = await renderOverlay(card, dir);
+  const src = await download(media.url, path.join(dir, 'source.mp4'));
+  const video = composeMedia(overlay, src, dir, { video: true });
+  if (dryRun || !replyTo) {
+    await notify(`🧪 تجربة: جهزت المقطع داخل إطارنا (ما نشرته)\n${story.summary}\nالملف: ${video}`, { title: 'STQ - تجربة' });
+    return { video };
+  }
+  const id = await X.replyWithVideo('🎥 مشاهد من الموقع', video, replyTo);
+  const url = `https://x.com/STQ_sa/status/${id}`;
+  await notify(`✅ نشرت المقطع تحت الخبر: ${story.summary}\n${url}`, { title: 'STQ', click: url });
+  return { video, url };
+}
+
+module.exports = { publishStory, publishClip };
