@@ -31,8 +31,13 @@ async function frames(url, durationMs) {
     if (buf.length > 80e6) throw new Error('too big');
     const src = path.join(dir, 'v.mp4');
     fs.writeFileSync(src, buf);
-    const d = Math.max(2, (durationMs || 20000) / 1000);
     const out = [];
+    if (durationMs === -1) { // a photo: one frame, resized
+      const jpg = path.join(dir, 'p.jpg');
+      execFileSync(ffmpeg, ['-loglevel', 'error', '-y', '-i', src, '-vf', 'scale=900:-2', '-q:v', '4', jpg]);
+      return [fs.readFileSync(jpg).toString('base64')];
+    }
+    const d = Math.max(2, (durationMs || 20000) / 1000);
     for (const [i, f] of [0.08, 0.35, 0.65, 0.92].entries()) {
       const jpg = path.join(dir, `f${i}.jpg`);
       execFileSync(ffmpeg, ['-loglevel', 'error', '-y', '-ss', String((d * f).toFixed(2)), '-i', src, '-frames:v', '1', '-vf', 'scale=640:-2', '-q:v', '5', jpg]);
@@ -46,7 +51,8 @@ async function frames(url, durationMs) {
 
 // Returns { ok, reason }.
 async function checkClip(story, clip, model) {
-  const imgs = await frames(clip.media.url, clip.media.durationMs);
+  const photo = clip.media.type === 'photo';
+  const imgs = await frames(clip.media.url, photo ? -1 : clip.media.durationMs);
   if (!imgs.length) return { ok: false, reason: 'no frames' };
   const res = await client.messages.create({
     model,
@@ -56,10 +62,10 @@ async function checkClip(story, clip, model) {
       role: 'user',
       content: [
         ...imgs.map((data) => ({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data } })),
-        { type: 'text', text: `These are 4 frames from a video posted on X by @${clip.username}, with the text: "${clip.text.slice(0, 300)}".
+        { type: 'text', text: `${photo ? 'This is a photo' : 'These are 4 frames from a video'} posted on X by @${clip.username}, with the text: "${clip.text.slice(0, 300)}".
 News story: "${story.summary}" (place: ${story.card && (story.card.city || story.card.place)}).
 Answer strictly:
-- shows_event: do the frames plausibly show THIS event (the kind of scene described: e.g. strikes/fire/smoke at a port, a protest in a street)? false if they show something else (people talking, a studio, a map, a speech, unrelated scenes) or you cannot tell.
+- shows_event: do the frames/photo plausibly show THIS event (the kind of scene described: e.g. strikes/fire/smoke at a port, a protest in a street)? false if they show something else (people talking, a studio, a map, a speech, unrelated scenes) or you cannot tell.
 - logo_or_watermark: any TV channel or news outlet logo, watermark or on-screen branding (e.g. "إيجاز", "الجزيرة", "RT", any corner logo or ticker)?
 - compilation: does it look like several different clips stitched together (different places, lighting or camera styles between frames, split screens, collage)?
 - graphic: dead or badly wounded people visible?

@@ -123,16 +123,17 @@ async function publishClip(story, media, replyTo, { dryRun }) {
   fs.mkdirSync(dir, { recursive: true });
   const card = { ...story.card, urgent: story.urgent };
   const overlay = await renderOverlay(card, dir);
-  const src = await download(media.url, path.join(dir, 'source.mp4'));
-  const video = composeMedia(overlay, src, dir, { video: true });
+  const isPhoto = media.type === 'photo';
+  const src = await download(media.url, path.join(dir, isPhoto ? 'source.jpg' : 'source.mp4'));
+  const video = composeMedia(overlay, src, dir, { video: !isPhoto });
   const where = (story.card && (story.card.city || story.card.place)) || '';
   const tags = story.tweet.split('\n').filter((l) => l.trim().startsWith('#')).pop() || '';
-  const text = `🎥 مشاهد${where ? ' من ' + where : ''}${tags ? '\n' + tags : ''}`;
+  const text = `${isPhoto ? '📸 صورة' : '🎥 مشاهد'}${where ? ' من ' + where : ''}${tags ? '\n' + tags : ''}`;
   if (dryRun) {
     await notify(`🧪 تجربة: جهزت المقطع داخل إطارنا (ما نشرته)\n${text}\nالملف: ${video}`, { title: 'STQ - تجربة' });
     return { video };
   }
-  const id = await X.postWithVideo(text, video, replyTo || undefined);
+  const id = isPhoto ? await X.postWithImage(text, video, '', replyTo || undefined) : await X.postWithVideo(text, video, replyTo || undefined);
   const url = `https://x.com/STQ_sa/status/${id}`;
   await notify(`✅ نشرت المقطع (اقتباس للخبر): ${story.summary}\n${url}`, { title: 'STQ', click: url });
   return { video, url, tweetId: id };

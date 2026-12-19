@@ -60,11 +60,11 @@ const BAD_SOURCE = new RegExp([
 // Eyewitness videos for a story, safest first: not ours, not Houthi or TV/agency accounts, no Houthi claim.
 async function findClips(story, hours) {
   let found = [];
-  try { found = await X.searchClips(story.clip_query, { hours, max: 10 }); } catch (e) { console.warn('[clips] search failed:', e.message); return []; }
+  try { found = await X.searchClips(story.clip_query, { hours, max: 10, photos: !!story.photos }); } catch (e) { console.warn('[clips] search failed:', e.message); return []; }
   const all = found.length;
   // Short clips only (long ones are usually compilations), never ours, never Houthi or TV/agency accounts.
   found = found.filter((c) => c.username.toLowerCase() !== 'stq_sa' && !BAD_SOURCE.test(c.username + ' ' + c.name) && !isHouthiClaim(c.text)
-    && (!c.media.durationMs || c.media.durationMs <= 90000)
+    && (c.media.type === 'photo' || !c.media.durationMs || c.media.durationMs <= 90000)
     // Posted after the first report of the event (minus 30 min): older posts are about something else.
     && (!story._since || Date.parse(c.created_at) >= story._since - 30 * MIN));
   // Then Claude looks at frames of the best few: right event, no channel logo, not a compilation, no gore.
@@ -116,7 +116,7 @@ async function suggestClips(state, story, replyTo, hours = 6) {
     const id = 'clip:' + crypto.randomBytes(3).toString('hex');
     state.clips.push({ id, at: Date.now(), story, media: c.media, replyTo, src: c.tweetId });
     const link = `https://x.com/${c.username || 'i'}/status/${c.tweetId}`;
-    await notify(`🎥 مقطع مقترح ${i + 1}/${found.length} لخبر: ${story.summary}\nمن @${c.username} (${c.name})\n👁️ ${c.why || ''}\n${c.text.replace(/https?:\/\/\S+/g, '').slice(0, 160)}\n\nاضغط الإشعار تشوف المقطع. تأكد إنه جديد ومن المكان، وإن ناشره ما يمانع. إذا ضغطت استخدمه: ينزل المقطع داخل إطارنا مقتبس للخبر (رتويت مع تعليق "مشاهد من...").`,
+    await notify(`${c.media.type === 'photo' ? '📸 صورة مقترحة' : '🎥 مقطع مقترح'} ${i + 1}/${found.length} لخبر: ${story.summary}\nمن @${c.username} (${c.name})\n👁️ ${c.why || ''}\n${c.text.replace(/https?:\/\/\S+/g, '').slice(0, 160)}\n\nاضغط الإشعار تشوف المقطع. تأكد إنه جديد ومن المكان، وإن ناشره ما يمانع. إذا ضغطت استخدمه: ينزل المقطع داخل إطارنا مقتبس للخبر (رتويت مع تعليق "مشاهد من...").`,
       { title: 'STQ - مقطع مقترح', click: link, approveId: id, approveLabel: 'استخدمه', priority: 4 });
   }
   state.clips = state.clips.slice(-30);
@@ -191,6 +191,36 @@ async function handleStory(state, s, its, opts = {}) {
   }
 }
 
+// The owner asked for videos/photos under one of our posts: `node src/clips.js <post link> "words"`.
+const CLIPREQ = require('path').join(store.DIR, 'clipreq.json');
+async function handleClipRequest(state) {
+  const fs = require('fs');
+  if (!fs.existsSync(CLIPREQ)) return;
+  let req;
+  try { req = JSON.parse(fs.readFileSync(CLIPREQ, 'utf8')); } catch { req = {}; }
+  fs.rmSync(CLIPREQ, { force: true });
+  if (!req.tweetId || !req.query) return;
+  const t = await X.getTweet(req.tweetId);
+  if (!t) { await notify('⚠️ ما لقيت التغريدة: ' + req.tweetId, { title: 'STQ' }); return; }
+  const lines = t.text.split('\n').map((l) => l.trim()).filter(Boolean);
+  const head = lines[0] || '';
+  const [label, rest] = head.includes('|') ? head.split('|').map((x) => x.replace(/[🔴🚨]/gu, '').replace('عاجل', '').trim()) : ['', head];
+  const body = [rest, ...lines.slice(1).filter((l) => !l.startsWith('#'))].join(' ').replace(/https?:\/\/\S+/g, '').trim();
+  const story = {
+    summary: body.slice(0, 120), tweet: t.text, urgent: head.includes('🚨'), clip_query: req.query, photos: true,
+    _since: Date.parse(t.created_at) - 6 * 3600e3,
+    card: { place: label, city: req.place || '', headline: body.split(/[.،,]/)[0].split(/\s+/).slice(0, 12).join(' '), sub: '' },
+  };
+  if (isSaudiSensitive(t.text) || /السعودية|الرياض|أرامكو/.test(t.text)) {
+    await notify('⚠️ خبر يخص السعودية: ما ندوّر له مقاطع.', { title: 'STQ' });
+    return;
+  }
+  console.log(`[clipreq] ${req.tweetId} "${req.query}"`);
+  const before = (state.clips || []).length;
+  await suggestClips(state, story, req.tweetId, 24);
+  if ((state.clips || []).length === before) await notify(`⚠️ ما لقيت مقاطع أو صور نظيفة لـ: ${req.query}\nبعيد البحث بعد 15 و45 دقيقة.`, { title: 'STQ' });
+}
+
 // The owner asked to (re)publish a story: `node src/redo.js "words"` leaves data/redo.json for the running bot.
 // Items come from the pool and from a Google News search of the last 3 days; clips are searched over 3 days.
 const REDO = require('path').join(store.DIR, 'redo.json');
@@ -225,6 +255,7 @@ async function handleRedo(state) {
     return;
   }
   s.clip_query = req.clips ? s.clip_query || q : ''; // clips only when the owner asked for them
+  s.photos = !!req.clips;
   const its = s.item_ids.map((id) => byId.get(id)).filter(Boolean);
   await handleStory(state, s, its.length ? its : items, { redo: true, clipHours: 150 });
 }
@@ -240,6 +271,7 @@ async function tick(state) {
   await handleApprovals(state);
   await retryClips(state).catch((e) => console.error('[clips] retry', e));
   await handleRedo(state).catch((e) => console.error('[redo]', e));
+  await handleClipRequest(state).catch((e) => console.error('[clipreq]', e));
   const now = Date.now();
   const { items, errors } = await readAll(config.feeds);
   const xs = await readXAccounts(config.xAccounts, state, config.xEverySeconds || 60);

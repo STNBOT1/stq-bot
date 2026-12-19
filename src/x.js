@@ -37,11 +37,11 @@ async function x() {
 }
 
 // altText: the image description on X (also where the photo credits go).
-async function postWithImage(text, imagePath, altText) {
+async function postWithImage(text, imagePath, altText, quoteId) {
   const c = await x();
   const mediaId = await c.v2.uploadMedia(imagePath, { media_type: 'image/png', media_category: 'tweet_image' });
   if (altText) await c.v2.createMediaMetadata(mediaId, { alt_text: { text: altText.slice(0, 1000) } }).catch((e) => console.warn('[x] alt text:', e.message));
-  const res = await c.v2.tweet(text, { media: { media_ids: [mediaId] } });
+  const res = await c.v2.tweet(text, { media: { media_ids: [mediaId] }, ...(quoteId ? { quote_tweet_id: quoteId } : {}) });
   return res.data.id;
 }
 
@@ -73,6 +73,11 @@ async function avatar(username) {
   const r = u.data && u.data.profile_image_url ? { url: u.data.profile_image_url.replace('_normal', '_400x400'), name: u.data.name } : null;
   avatars.set(username, r);
   return r;
+}
+
+async function getTweet(id) {
+  const r = await (await x()).v2.singleTweet(id, { 'tweet.fields': ['created_at', 'text'] });
+  return r.data;
 }
 
 async function deleteTweet(id) {
@@ -114,14 +119,14 @@ async function accountPosts(username, sinceId) {
 }
 
 // Search recent posts with videos for a story (the owner picks one by hand; nothing is posted from here).
-async function searchClips(query, { hours = 6, max = 3 } = {}) {
+async function searchClips(query, { hours = 6, max = 3, photos = false } = {}) {
   const c = await x();
-  const res = await c.v2.search(`(${query}) has:videos -is:retweet -is:reply`, {
+  const res = await c.v2.search(`(${query}) ${photos ? '(has:videos OR has:images)' : 'has:videos'} -is:retweet -is:reply`, {
     max_results: 10, sort_order: 'relevancy',
     start_time: new Date(Date.now() - hours * 3600 * 1000).toISOString(),
     'tweet.fields': ['created_at', 'public_metrics', 'attachments', 'author_id'],
     expansions: ['attachments.media_keys', 'author_id'],
-    'media.fields': ['type', 'variants', 'preview_image_url', 'duration_ms'],
+    'media.fields': ['type', 'url', 'variants', 'preview_image_url', 'duration_ms'],
     'user.fields': ['username', 'name'],
   });
   const raw = res.data || {};
@@ -129,16 +134,17 @@ async function searchClips(query, { hours = 6, max = 3 } = {}) {
   const users = new Map(((raw.includes || {}).users || []).map((u) => [u.id, u]));
   const out = [];
   for (const t of raw.data || []) {
-    const m = ((t.attachments && t.attachments.media_keys) || []).map((k) => media.get(k)).find((v) => v && v.type === 'video' && v.variants);
+    const ms = ((t.attachments && t.attachments.media_keys) || []).map((k) => media.get(k)).filter(Boolean);
+    const m = ms.find((v) => v.type === 'video' && v.variants) || (photos && ms.find((v) => v.type === 'photo' && v.url));
     if (!m) continue;
-    const best = m.variants.filter((v) => v.content_type === 'video/mp4').sort((a, b) => (b.bit_rate || 0) - (a.bit_rate || 0))[0];
-    if (!best) continue;
+    const best = m.type === 'photo' ? null : m.variants.filter((v) => v.content_type === 'video/mp4').sort((a, b) => (b.bit_rate || 0) - (a.bit_rate || 0))[0];
+    if (m.type !== 'photo' && !best) continue;
     const u = users.get(t.author_id) || {};
     const pm = t.public_metrics || {};
     out.push({
       tweetId: t.id, username: u.username || '', name: u.name || '', text: t.text || '', created_at: t.created_at,
       score: (pm.like_count || 0) + 3 * (pm.retweet_count || 0) + (pm.quote_count || 0),
-      media: { type: 'video', url: best.url, poster: m.preview_image_url, durationMs: m.duration_ms || 0 },
+      media: m.type === 'photo' ? { type: 'photo', url: m.url + '?name=large' } : { type: 'video', url: best.url, poster: m.preview_image_url, durationMs: m.duration_ms || 0 },
     });
   }
   return out.sort((a, b) => b.score - a.score).slice(0, max);
@@ -149,4 +155,4 @@ async function whoAmI() {
   return me.data.username;
 }
 
-module.exports = { avatar, deleteTweet, searchClips, accountPosts, postWithImage, postWithVideo, replyWithVideo, replyText, whoAmI, appClient, saveTokens, SCOPES, REDIRECT, TOKEN_FILE };
+module.exports = { avatar, deleteTweet, getTweet, searchClips, accountPosts, postWithImage, postWithVideo, replyWithVideo, replyText, whoAmI, appClient, saveTokens, SCOPES, REDIRECT, TOKEN_FILE };
