@@ -282,6 +282,6 @@ async function main() {
 module.exports = { tick };
 
 if (require.main === module) {
-  process.on('SIGINT', async () => { await closeBrowser(); process.exit(0); });
+  for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, async () => { await closeBrowser(); process.exit(0); }); // quick restarts on update
   main();
 }
