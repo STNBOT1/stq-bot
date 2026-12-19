@@ -156,6 +156,13 @@ async function handleRedo(state) {
   if (!stories.length) { await notify(`⚠️ المحرر ما شاف خبر يستاهل النشر عن: ${q}`, { title: 'STQ' }); return; }
   const byId = new Map(items.map((i) => [i.id, i]));
   const s = stories[0];
+  // Make sure it is the story the owner asked for: most of the request's words must be in it.
+  const storyText = [s.tweet, s.summary, s.card.headline, s.card.sub].join(' ');
+  const hits = stems.filter((w) => storyText.includes(w)).length;
+  if (hits < Math.ceil(stems.length / 2)) {
+    await notify(`⚠️ ما لقيت الخبر اللي طلبته (${q}). أقرب شي لقيته: ${s.summary}\nما نشرته.`, { title: 'STQ' });
+    return;
+  }
   s.clip_query = req.clips ? s.clip_query || q : ''; // clips only when the owner asked for them
   const its = s.item_ids.map((id) => byId.get(id)).filter(Boolean);
   await handleStory(state, s, its.length ? its : items, { redo: true, clipHours: 72 });
