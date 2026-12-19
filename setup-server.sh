@@ -47,22 +47,25 @@ npx playwright install --with-deps chromium
 echo "== 4/5 Keys =="
 if [ ! -f .env ]; then
   echo "Paste each key and press Enter (keys are not shown while typing)."
-  read -rsp "X API Key: " a; echo
-  read -rsp "X API Secret: " b; echo
-  read -rsp "X Access Token: " c; echo
-  read -rsp "X Access Token Secret: " d; echo
+  read -rsp "X Client ID: " a; echo
+  read -rsp "X Client Secret: " b; echo
   read -rsp "Claude API key: " e; echo
   read -rp  "ntfy topic name (same as in the phone app): " f
   cat > .env <<ENV
-X_API_KEY=$a
-X_API_SECRET=$b
-X_ACCESS_TOKEN=$c
-X_ACCESS_SECRET=$d
+X_CLIENT_ID=$a
+X_CLIENT_SECRET=$b
+X_REDIRECT_URI=http://localhost:3000/callback
 ANTHROPIC_API_KEY=$e
 NTFY_TOPIC=$f
 DRY_RUN=true
 ENV
   chmod 600 .env
+fi
+
+if [ ! -f data/x-oauth2.json ]; then
+  echo
+  echo "== Connect the X account (one time) =="
+  node src/x-login.js || echo "X login not finished - run: stq x-login"
 fi
 
 echo "== 5/5 Service (starts automatically, restarts if it stops) =="
@@ -101,8 +104,9 @@ case "$1" in
   dry)     sed -i 's/^DRY_RUN=.*/DRY_RUN=true/' .env && systemctl restart stq-bot && echo "TEST MODE: not posting" ;;
   update)  git pull --ff-only && npm install --omit=dev && systemctl restart stq-bot && echo updated ;;
   keys)    nano .env && systemctl restart stq-bot ;;
+  x-login) node src/x-login.js && systemctl restart stq-bot ;;
   config)  nano config.json && systemctl restart stq-bot ;;
-  *) echo "stq test | log | live | dry | restart | stop | start | update | keys | config" ;;
+  *) echo "stq test | log | x-login | live | dry | restart | stop | start | update | keys | config" ;;
 esac
 CMD
 chmod +x /usr/local/bin/stq
