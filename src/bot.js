@@ -143,14 +143,14 @@ async function suggestClips(state, story, replyTo, hours = 6) {
     await notify(`${nv ? '🎥' : '📸'} مقترح ${i + 1}/${found.length} (${what} سليمة، تنزل كلها في تغريدة وحدة) لخبر: ${story.summary}\nمن @${c.username} (${c.name})${c.picked ? ' ⭐ من حساباتك' : ''}\n👁️ ${c.why || ''}\n${c.text.replace(/https?:\/\/\S+/g, '').slice(0, 160)}\n\nاضغط الإشعار تشوف المقطع. تأكد إنه جديد ومن المكان، وإن ناشره ما يمانع. إذا ضغطت استخدمه: ينزل المقطع داخل إطارنا مقتبس للخبر (رتويت مع تعليق "مشاهد من...").`,
       { title: 'STQ - مقطع مقترح', click: link, approveId: id, approveLabel: 'استخدمه', priority: 4 });
   }
-  // Several posts found: one more choice that puts them all (up to 4 videos/photos) in ONE quote post.
+  // Several posts found: one more choice that puts them all (up to 4 videos/photos) in ONE standalone post.
   const all = found.flatMap((c) => c.items || [c.media]).slice(0, 4);
   if (found.length > 1 && all.length > 1) {
     const id = 'clip:' + crypto.randomBytes(3).toString('hex');
     state.clips.push({ id, at: Date.now(), story, media: all[0], items: all, replyTo, src: found.map((c) => c.tweetId).join(',') });
     const nv = all.filter((m) => m.type === 'video').length, np = all.length - nv;
     const what = [nv ? `${nv} مقطع` : '', np ? `${np} صورة` : ''].filter(Boolean).join(' و');
-    await notify(`📦 كلها مع بعض: ${what} من ${found.length} حسابات، في تغريدة وحدة (اقتباس للخبر): ${story.summary}\n\nشف المقترحات اللي فوق أول. إذا كلها سليمة اضغط "انشرها كلها".`,
+    await notify(`📦 كلها مع بعض: ${what} من ${found.length} حسابات، في تغريدة وحدة مستقلة: ${story.summary}\n\nشف المقترحات اللي فوق أول. إذا كلها سليمة اضغط "انشرها كلها".`,
       { title: 'STQ - كل المقاطع', approveId: id, approveLabel: 'انشرها كلها', priority: 4 });
   }
   state.clips = state.clips.slice(-30);

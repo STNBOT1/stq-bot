@@ -157,7 +157,7 @@ async function publishStory(story, { dryRun, makeVideo }) {
 
 // A video the owner picked from the suggestions: a new post with the video inside our frame,
 // quoting the original news post (which stays as it is).
-// media: one item or a list (up to 4 photos/videos from the same post): all go in ONE quote post.
+// media: one item or a list (up to 4 photos/videos from the same post): all go in ONE standalone post (owner's choice: no quote, X would show our card next to the clip).
 async function publishClip(story, media, replyTo, { dryRun }) {
   let list = (Array.isArray(media) ? media : [media]).slice(0, 4);
   // Last guard before posting: a photo that is a news card (often our own card reposted by someone) never goes out,
@@ -199,15 +199,15 @@ async function publishClip(story, media, replyTo, { dryRun }) {
   }
   let id;
   try {
-    id = await X.postWithMedia(text, files, replyTo || undefined);
+    id = await X.postWithMedia(text, files);
   } catch (e) {
     if (files.length < 2) throw e;
     // X refused the mix: post the first one alone rather than nothing.
     console.warn('[clip] several media refused, posting the first:', e.message);
-    id = await X.postWithMedia(text, files.slice(0, 1), replyTo || undefined);
+    id = await X.postWithMedia(text, files.slice(0, 1));
   }
   const url = `https://x.com/STQ_sa/status/${id}`;
-  await notify(`✅ نشرت ${files.length > 1 ? files.length + ' مقاطع/صور' : 'المقطع'} (اقتباس للخبر): ${story.summary}\n${url}`, { title: 'STQ', click: url });
+  await notify(`✅ نشرت ${files.length > 1 ? files.length + ' مقاطع/صور' : 'المقطع'} (تغريدة مستقلة): ${story.summary}\n${url}`, { title: 'STQ', click: url });
   return { files, url, tweetId: id };
 }
 
