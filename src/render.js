@@ -192,24 +192,49 @@ function composeVideo(cardPng, sourceVideo, outDir, maxSeconds = 120) {
 
 // ---- Full-frame media: the source photo/video fills the card, our frame sits on top of it ----
 
+// Clip/photo frames. it.style picks the design (config clipStyle): a, b, c, d, e.
 function overlayHtml(it) {
   const u = !!it.urgent;
+  const st = it.style || 'a';
   const najdi = `<svg width="1280" height="26"><defs><pattern id="nj" width="36" height="26" patternUnits="userSpaceOnUse"><path d="M0 26 L18 4 L36 26Z" fill="${P.ink}" opacity=".9"/><rect x="15" y="14" width="6" height="7" fill="${P.bg}"/></pattern></defs><rect width="1280" height="26" fill="${P.bg}"/><rect width="1280" height="26" fill="url(#nj)"/></svg>`;
-  const sadu = `<svg width="1280" height="40"><defs><pattern id="sd" width="40" height="40" patternUnits="userSpaceOnUse"><rect width="40" height="40" fill="${P.ink}"/><rect width="40" height="4" fill="${P.c4}"/><rect y="36" width="40" height="4" fill="${P.c4}"/><path d="M20 10 L27 20 L20 30 L13 20Z" fill="${P.bg}"/><path d="M20 15 L23 20 L20 25 L17 20Z" fill="${P.c1}"/></pattern></defs><rect width="1280" height="40" fill="url(#sd)"/></svg>`;
-  return `<!DOCTYPE html><html><head><meta charset="utf-8"><style>@font-face{font-family:Cairo;src:url(${url(FONT)});font-weight:200 1000}
+  const sadu = (w, h) => `<svg width="${w}" height="${h}"><defs><pattern id="sd" width="40" height="40" patternUnits="userSpaceOnUse"><rect width="40" height="40" fill="${P.ink}"/><rect width="40" height="4" fill="${P.c4}"/><rect y="36" width="40" height="4" fill="${P.c4}"/><path d="M20 10 L27 20 L20 30 L13 20Z" fill="${P.bg}"/><path d="M20 15 L23 20 L20 25 L17 20Z" fill="${P.c1}"/></pattern></defs><rect width="${w}" height="${h}" fill="url(#sd)"/></svg>`;
+  const saduV = `<svg width="40" height="720"><defs><pattern id="sv" width="40" height="40" patternUnits="userSpaceOnUse"><rect width="40" height="40" fill="${P.ink}"/><rect width="4" height="40" fill="${P.c4}"/><rect x="36" width="4" height="40" fill="${P.c4}"/><path d="M20 10 L27 20 L20 30 L13 20Z" fill="${P.bg}"/><path d="M20 15 L23 20 L20 25 L17 20Z" fill="${P.c1}"/></pattern></defs><rect width="40" height="720" fill="url(#sv)"/></svg>`;
+  const tag = `<div class="tag">${u ? 'عاجل' : 'خبر'}</div>${it.place ? `<div class="place">${esc(it.place)}</div>` : ''}`;
+  const logo = `<div class="box">ST<span style="color:${P.acc}">Q.</span></div>`;
+  const css = `@font-face{font-family:Cairo;src:url(${url(FONT)});font-weight:200 1000}
 html,body{margin:0;background:transparent;font-family:Cairo}
 .c{width:1280px;height:720px;position:relative;overflow:hidden;direction:rtl;color:${P.ink}}
 .top{position:absolute;top:0;left:0;right:0;line-height:0}.bot{position:absolute;bottom:0;left:0;right:0;line-height:0}
-.head{position:absolute;top:44px;right:44px;display:flex;align-items:stretch;box-shadow:0 6px 18px rgba(0,0,0,.35)}
+.head{position:absolute;display:flex;align-items:stretch;box-shadow:0 6px 18px rgba(0,0,0,.35)}
 .tag{padding:2px 24px;font-size:34px;font-weight:800;color:${P.bg};background:${u ? P.acc : P.ink}}
 .place{padding:2px 22px;font-size:30px;font-weight:700;background:${P.bg};display:flex;align-items:center}
-.brand{position:absolute;left:36px;bottom:62px;display:flex;align-items:center;gap:12px;direction:ltr;background:${P.bg};padding:8px 16px;box-shadow:0 6px 18px rgba(0,0,0,.35)}
+.brand{position:absolute;display:flex;align-items:center;gap:12px;direction:ltr;background:${P.bg};padding:8px 16px;box-shadow:0 6px 18px rgba(0,0,0,.35)}
 .box{border:4px solid ${P.ink};padding:0 10px 4px;font-size:34px;font-weight:900;line-height:.9}.h{font-size:22px;font-weight:700}
-.frame{position:absolute;inset:0;border:8px solid ${P.acc}}
-</style></head><body><div class="c" id="c"><div class="top">${najdi}</div>
-<div class="head"><div class="tag">${u ? 'عاجل' : 'خبر'}</div>${it.place ? `<div class="place">${esc(it.place)}</div>` : ''}</div>
-<div class="brand"><div class="box">ST<span style="color:${P.acc}">Q.</span></div><span class="h">@STQ_sa</span></div>
-<div class="bot">${sadu}</div>${u ? '<div class="frame"></div>' : ''}</div></body></html>`;
+.frame{position:absolute;inset:0;border:8px solid ${P.acc}}`;
+  let extra = '', body = '';
+  if (st === 'b') { // clean: thin beige frame, small badges, no strips
+    extra = `.edge{position:absolute;inset:0;border:10px solid ${u ? P.acc : P.bg}}.head{top:34px;right:34px}.brand{left:34px;bottom:34px;padding:6px 12px}`;
+    body = `<div class="edge"></div><div class="head">${tag}</div><div class="brand">${logo}<span class="h">@STQ_sa</span></div>`;
+  } else if (st === 'c') { // side band: vertical sadu on the right, logo on it
+    extra = `.side{position:absolute;top:0;bottom:0;right:0;width:96px;background:${P.bg};display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:26px 0;box-sizing:border-box;direction:ltr}
+.sv{position:absolute;top:0;right:96px;line-height:0}.vh{writing-mode:vertical-rl;transform:rotate(180deg);font-size:22px;font-weight:700;direction:ltr}
+.side .box{font-size:26px;padding:0 6px 3px;border-width:3px}.head{top:34px;right:166px}.vtag{font-size:24px;font-weight:800;padding:4px 10px;color:${P.bg};background:${u ? P.acc : P.ink}}`;
+    body = `<div class="sv">${saduV}</div><div class="side">${logo}<span class="vh">@STQ_sa</span><div class="vtag">${u ? 'عاجل' : 'خبر'}</div></div>${it.place ? `<div class="head"><div class="place">${esc(it.place)}</div></div>` : ''}`;
+  } else if (st === 'd') { // TV corner bug: logo top-left, label bottom-right, thin sadu at the bottom
+    extra = `.head{bottom:70px;right:34px}.brand{top:30px;left:30px;background:rgba(236,220,195,.92);padding:6px 12px}`;
+    body = `<div class="brand">${logo}<span class="h">@STQ_sa</span></div><div class="head">${tag}</div><div class="bot">${sadu(1280, 40)}</div>`;
+  } else if (st === 'e') { // cinematic: dark fades top and bottom, light text, no beige boxes
+    extra = `.fade{position:absolute;left:0;right:0;height:150px}.ft{top:0;background:linear-gradient(rgba(0,0,0,.6),transparent)}.fb{bottom:0;background:linear-gradient(transparent,rgba(0,0,0,.6))}
+.head{top:30px;right:34px;box-shadow:none}.place{background:transparent;color:#fff;font-size:32px}
+.brand{left:34px;bottom:26px;background:transparent;box-shadow:none;padding:0;color:#fff}.brand .box{border-color:#fff;color:#fff}.brand .box span{color:#ff6b5e!important}
+.line{position:absolute;left:34px;right:34px;bottom:96px;height:3px;background:${u ? P.acc : P.c4}}`;
+    body = `<div class="fade ft"></div><div class="fade fb"></div><div class="head">${tag}</div><div class="line"></div><div class="brand">${logo}<span class="h">@STQ_sa</span></div>`;
+  } else { // a: Najdi strip on top, Sadu at the bottom, small badges
+    extra = `.head{top:44px;right:44px}.brand{left:36px;bottom:62px}`;
+    body = `<div class="top">${najdi}</div><div class="head">${tag}</div><div class="brand">${logo}<span class="h">@STQ_sa</span></div><div class="bot">${sadu(1280, 40)}</div>`;
+  }
+  return `<!DOCTYPE html><html><head><meta charset="utf-8"><style>${css}
+${extra}</style></head><body><div class="c" id="c">${body}${u && st !== 'b' ? '<div class="frame"></div>' : ''}</div></body></html>`;
 }
 
 // Transparent PNG with our frame, to lay over a photo or video.

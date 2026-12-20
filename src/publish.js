@@ -5,6 +5,7 @@ const { renderImage, renderVideo, renderOverlay, composeMedia } = require('./ren
 const X = require('./x');
 const { notify } = require('./notify');
 const { portraits } = require('./portraits');
+const config = require('../config.json');
 
 const OUT = path.join(__dirname, '..', 'output');
 const LOGOS = path.join(__dirname, '..', 'data', 'logos');
@@ -34,7 +35,7 @@ async function download(u, file, maxBytes = 300 * 1024 * 1024) {
 async function publishWithMedia(story, dir, card, dryRun) {
   const m = story.media;
   fs.mkdirSync(dir, { recursive: true });
-  const overlay = await renderOverlay(card, dir);
+  const overlay = await renderOverlay({ ...card, style: config.clipStyle }, dir);
   if (m.type === 'photo') {
     const photo = await download(m.url + (m.url.includes('?') ? '' : '?name=large'), path.join(dir, 'source.jpg'));
     const image = composeMedia(overlay, photo, dir, { video: false });
@@ -123,7 +124,7 @@ async function publishClip(story, media, replyTo, { dryRun }) {
   const list = (Array.isArray(media) ? media : [media]).slice(0, 4);
   const dir = path.join(OUT, 'clip-' + new Date().toISOString().replace(/[:.]/g, '-'));
   fs.mkdirSync(dir, { recursive: true });
-  const card = { ...story.card, urgent: story.urgent };
+  const card = { ...story.card, urgent: story.urgent, style: config.clipStyle };
   const overlay = await renderOverlay(card, dir);
   const files = [];
   for (const [i, m] of list.entries()) {
