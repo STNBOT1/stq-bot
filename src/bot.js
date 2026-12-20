@@ -153,6 +153,19 @@ async function suggestClips(state, story, replyTo, hours = 6) {
   state.clips = state.clips.slice(-30);
 }
 
+// Rough "same story" test: share of meaningful Arabic/English words two texts have in common.
+const STOP = new Set(['في', 'من', 'على', 'إلى', 'الى', 'عن', 'مع', 'بعد', 'قبل', 'التي', 'الذي', 'أن', 'ان', 'لا', 'لها', 'له', 'the', 'and', 'of', 'to', 'in']);
+function words(t) {
+  return new Set(String(t || '').replace(/[^\p{L}\p{N}\s]/gu, ' ').split(/\s+/)
+    .map((w) => w.replace(/^(وال|بال|فال|لل|ال|و)/, '')).filter((w) => w.length > 2 && !STOP.has(w)));
+}
+function overlap(a, b) {
+  if (!a.size || !b.size) return 0;
+  let n = 0;
+  for (const w of a) if (b.has(w)) n++;
+  return n / Math.min(a.size, b.size);
+}
+
 // One story from the editor: Houthi rule, verification, publish, clip suggestions. Returns true if posted.
 async function handleStory(state, s, its, opts = {}) {
   const now = Date.now();
@@ -190,7 +203,15 @@ async function handleStory(state, s, its, opts = {}) {
     if (opts.redo) await notify(`⚠️ ما لقيت مصدرين للخبر، ما نشرته: ${s.summary}`, { title: 'STQ' });
     return false;
   }
-  // Use the photo/video of an official account that reported the story (inside our frame).
+  // Already published (the same statement reaches us again through SPA, regional accounts...): never twice.
+  // A post the owner deleted counts too, so a deleted story does not come back.
+  if (!opts.redo) {
+    const mine = words(s.summary + ' ' + s.card.headline);
+    const dup = state.published.find((p) => now - p.at < 18 * 3600e3 && overlap(mine, words(p.summary + ' ' + (p.headline || ''))) >= 0.5);
+    if (dup) { console.log('[bot] already published, skipped:', s.summary, '~', dup.summary); return false; }
+  }
+  // "التحالف | التحالف: ..." -> "التحالف | ..." (the statement title repeats the label).
+  s.tweet = s.tweet.replace(/^([^\n|]*?)([^\s|]+)\s*\|\s*\2\s*:\s*/u, '$1$2 | ');
   // Official statements: the label at the top of the card names who said it (e.g. "التحالف"), not the country.
   if (s.speaker === 'coalition' || s.speaker === 'saudi_government') {
     const head = (s.tweet.split('\n')[0] || '').split('|')[0].replace(/[🔴🚨]/gu, '').replace('عاجل', '').trim();
@@ -200,6 +221,13 @@ async function handleStory(state, s, its, opts = {}) {
   // The speaker's own media first: for a coalition statement, the coalition's post (its statement card),
   // not a news agency photo of the spokesman.
   const offMedia = its.filter((i) => i.official && i.media);
+  // The coalition's own post may not be among the editor's items (it picked SPA's copy): look for it in the pool.
+  if (s.speaker === 'coalition' && !offMedia.some((i) => i.houthiOk)) {
+    const mine = words(s.summary + ' ' + s.card.headline + ' ' + s.tweet);
+    const own = state.pool.filter((p) => p.houthiOk && p.media && now - p.time < 6 * 3600e3)
+      .map((p) => ({ p, o: overlap(mine, words(p.title)) })).filter((x) => x.o >= 0.2).sort((a, b) => b.o - a.o)[0];
+    if (own) offMedia.unshift(own.p);
+  }
   const withMedia = offMedia.find((i) => i.houthiOk && s.speaker === 'coalition') || offMedia.find((i) => i.houthiOk) || offMedia[0];
   if (withMedia) { s.media = withMedia.media; s.mediaFromSpeaker = !!withMedia.houthiOk; }
   // Auto clips: look for an eyewitness video first and post the story with it instead of the card.
@@ -220,7 +248,7 @@ async function handleStory(state, s, its, opts = {}) {
   }
   try {
     const r = await publishStory(s, { dryRun: DRY, makeVideo: config.makeVideo });
-    state.published.push({ at: now, summary: s.summary, url: r.url });
+    state.published.push({ at: now, summary: s.summary, headline: s.card.headline, url: r.url });
     state.published = state.published.slice(-200);
     if (s.clipSource) await notify(`ℹ️ مصدر المقطع: ${s.clipSource}\nإذا فيه مشكلة احذف الخبر من X.`, { title: 'STQ', priority: 2 });
     if (!s.media) {
