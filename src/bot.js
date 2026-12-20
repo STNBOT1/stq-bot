@@ -191,6 +191,12 @@ async function handleStory(state, s, its, opts = {}) {
     return false;
   }
   // Use the photo/video of an official account that reported the story (inside our frame).
+  // Official statements: the label at the top of the card names who said it (e.g. "التحالف"), not the country.
+  if (s.speaker === 'coalition' || s.speaker === 'saudi_government') {
+    const head = (s.tweet.split('\n')[0] || '').split('|')[0].replace(/[🔴🚨]/gu, '').replace('عاجل', '').trim();
+    if (head && head.length <= 24) s.card.place = head;
+    else if (s.speaker === 'coalition') s.card.place = 'التحالف';
+  }
   // The speaker's own media first: for a coalition statement, the coalition's post (its statement card),
   // not a news agency photo of the spokesman.
   const offMedia = its.filter((i) => i.official && i.media);
