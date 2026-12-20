@@ -228,6 +228,7 @@ async function handleStory(state, s, its, opts = {}) {
     const own = state.pool.filter((p) => p.houthiOk && p.media && now - p.time < 6 * 3600e3)
       .map((p) => ({ p, o: overlap(mine, words(p.title)) })).filter((x) => x.o >= 0.2).sort((a, b) => b.o - a.o)[0];
     if (own) offMedia.unshift(own.p);
+    console.log(`[bot] coalition media: ${own ? 'found @CJFCSpox post (' + own.o.toFixed(2) + ')' : 'none in the last 6h'}`);
   }
   const withMedia = offMedia.find((i) => i.houthiOk && s.speaker === 'coalition') || offMedia.find((i) => i.houthiOk) || offMedia[0];
   if (withMedia) { s.media = withMedia.media; s.mediaFromSpeaker = !!withMedia.houthiOk; }
@@ -240,8 +241,11 @@ async function handleStory(state, s, its, opts = {}) {
   }
   // Official statement without media: the account's logo on the card (unless the story is about named people).
   const GOV = ['coalition', 'saudi_government', 'other_government'];
-  const fromAcc = its.find((i) => i.official && i.username);
-  const logoUser = fromAcc ? fromAcc.username : s.speaker === 'coalition' ? 'CJFCSpox' : null;
+  // The speaker's logo, never a news agency's: a coalition statement always shows the coalition's logo,
+  // and accounts marked noMedia (SPA) never lend their logo.
+  const noLogo = new Set((config.xAccounts || []).filter((a) => a.noMedia).map((a) => a.username));
+  const fromAcc = its.find((i) => i.official && i.username && !noLogo.has(i.username));
+  const logoUser = s.speaker === 'coalition' ? 'CJFCSpox' : fromAcc ? fromAcc.username : null;
   const namedPeople = s.card.visual === 'people' && (s.card.people || []).length;
   if (!s.media && logoUser && GOV.includes(s.speaker) && !namedPeople) {
     const acc = (config.xAccounts || []).find((a) => a.username === logoUser);
