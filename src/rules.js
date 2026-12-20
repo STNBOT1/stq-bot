@@ -4,8 +4,22 @@
 const HOUTHI = /(الحوثي|الحوثيين|الحوثيون|حوثي|أنصار الله|انصار الله|يحيى سريع|قناة المسيرة|المسيرة نت|houthi|ansar ?allah|yahya saree|al-?masirah)/i;
 const CLAIM = /(يعلن|أعلن|اعلن|تعلن|أعلنت|يقول|قال|تقول|يتبنى|تبنى|تبنت|يزعم|زعم|استهداف|استهدف|استهدفت|بيان|متحدث|سريع|claim|announce|said|says|statement|spokes|target|attack|struck|strike|launched)/i;
 
+// The Houthis also call themselves "القوات المسلحة اليمنية": with these targets it is their claim.
+const YAF = /القوات المسلحة اليمنية|Yemeni armed forces/i;
+const HOUTHI_TARGETS = /(سفينة|سفن|البحر الأحمر|باب المندب|إسرائيل|الكيان|يافا|إيلات|أم الرشراش|حاملة|الأمريكي|الأمريكية|أمريكية|السعودية|السعودي|جازان|جيزان|نجران|الرياض|أبها|الإمارات|ship|israel|carrier|saudi)/i;
 function isHouthiClaim(text) {
-  return HOUTHI.test(text) && CLAIM.test(text);
+  return (HOUTHI.test(text) && CLAIM.test(text)) || (YAF.test(text) && HOUTHI_TARGETS.test(text) && CLAIM.test(text));
+}
+
+// "القوات المسلحة اليمنية" is the Yemeni government army's name AND the name the Houthis use for themselves.
+// The government side (YemenAFMedia, the national army) calls them "ميليشيا الحوثي"; the Houthis never do.
+// So: source text that names the Houthis as a militia, the target, with no Houthi media/spokesman and no
+// "the militia announces/claims" (a hostile outlet relaying a Houthi claim) = news AGAINST the Houthis, not theirs.
+const MILITIA = /(ميليشيا|مليشيا|الميليشيا|المليشيا|ميليشيات|مليشيات)\s*(الحوثي|الحوثية|الحوثيين)|(عناصر|مسلحي|قيادي|قياديين)\s*(حوثي|حوثيين|الحوثي)|houthi militia/i;
+const HOUTHI_VOICE = /(يحيى سريع|أنصار الله|انصار الله|المسيرة نت|قناة المسيرة|قوى العدوان|العدوان الأمريكي|العدوان السعودي|المرتزقة|yahya saree|ansar ?allah|al-?masirah)/i;
+const MILITIA_CLAIMS = /(ميليشيا|مليشيا|الميليشيا|المليشيا|الحوثي|الحوثيون|الحوثيين)[^.،\n]{0,25}(تعلن|يعلن|أعلنت|اعلنت|أعلن|تزعم|يزعم|زعمت|تدعي|يدعي|ادعت|تتبنى|يتبنى|تبنت|claims?|announce)/i;
+function isAgainstHouthi(sourceText) {
+  return MILITIA.test(sourceText) && !HOUTHI_VOICE.test(sourceText) && !MILITIA_CLAIMS.test(sourceText);
 }
 
 // The same outlet can arrive under different names (its own feed vs Google News).
@@ -27,7 +41,7 @@ function isVerified(items) {
   return sources.size >= 2 || items.some((i) => i.official || i.trusted);
 }
 
-module.exports = { outlet, isHouthiClaim, isVerified };
+module.exports = { outlet, isHouthiClaim, isVerified, isAgainstHouthi };
 
 // Safety net for the owner's Saudi rule: Saudi Arabia mentioned together with a hostile or negative word.
 const SAUDI = /(السعودية|السعودي|المملكة العربية|الرياض|جدة|أرامكو|ارامكو|ولي العهد السعودي|saudi|riyadh|aramco|jeddah|\bmbs\b)/i;

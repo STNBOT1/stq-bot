@@ -38,7 +38,7 @@ const { checkClip } = require('./clipcheck');
 const X = require('./x');
 const { notify, readApprovals } = require('./notify');
 const cost = require('./cost');
-const { isHouthiClaim, isVerified, isSaudiSensitive, SAUDI_WORD } = require('./rules');
+const { isHouthiClaim, isVerified, isSaudiSensitive, SAUDI_WORD, isAgainstHouthi } = require('./rules');
 const { closeBrowser } = require('./render');
 
 const DRY = String(process.env.DRY_RUN || 'true').toLowerCase() !== 'false';
@@ -224,7 +224,14 @@ async function handleStory(state, s, its, opts = {}) {
   // The owner allowed statements from some official accounts (the coalition) to publish directly,
   // even when they mention the Houthis.
   // The owner's decision: coalition announcements publish directly even when they mention the Houthis.
-  const trusted = s.speaker !== 'houthi' && (its.some((i) => i.houthiOk) || s.speaker === 'coalition');
+  // Yemeni government forces striking the Houthis (their sources call them "ميليشيا الحوثي") are not a Houthi claim,
+  // even when the name "القوات المسلحة اليمنية" made the editor think so. Judged on the sources, not on our tweet.
+  const srcText = its.map((i) => i.title + ' ' + (i.summary || '')).join(' ');
+  if (isAgainstHouthi(srcText) && (s.speaker === 'houthi' || s.action === 'hold_houthi')) {
+    console.log('[bot] not a Houthi claim (government side, against the militia):', s.summary);
+    s.speaker = 'other_government'; s.action = 'publish';
+  }
+  const trusted = s.speaker !== 'houthi' && (its.some((i) => i.houthiOk) || s.speaker === 'coalition' || isAgainstHouthi(srcText));
   if (s.speaker === 'houthi' || (!trusted && (s.action === 'hold_houthi' || isHouthiClaim(allText)))) {
     const id = crypto.randomBytes(3).toString('hex');
     state.held.push({ id, at: now, story: s, clipHours: opts.clipHours });
