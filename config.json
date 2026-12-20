@@ -229,7 +229,7 @@
     }
   ],
   "clipSearch": true,
-  "autoClips": false,
+  "autoClips": true,
   "autoClipMinScore": 3,
   "clipAccounts": [
     "visegrad24",
@@ -265,5 +265,6 @@
       "username": "KSRelief",
       "name": "مركز الملك سلمان للإغاثة"
     }
-  ]
+  ],
+  "clipBeforeNews": false
 }

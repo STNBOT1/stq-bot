@@ -125,10 +125,12 @@ async function suggestClips(state, story, replyTo, hours = 6) {
   if (!found.length) return scheduleClipRetry(state, story, replyTo, hours);
   // The owner's choice: post the best video straight away (quoting our news post), no approval.
   if (config.autoClips) {
-    const c = found[0];
+    // Every checked video/photo of the best posts (up to 4) in ONE standalone post.
+    const all = found.flatMap((c) => c.items || [c.media]).slice(0, 4);
+    const srcs = found.filter((c) => (c.items || [c.media]).some((m) => all.includes(m)));
     try {
-      await publishClip(story, c.items || c.media, replyTo, { dryRun: DRY });
-      await notify(`ℹ️ مصدر المقطع: @${c.username}\nhttps://x.com/${c.username || 'i'}/status/${c.tweetId}\nإذا فيه مشكلة احذفه من X.`, { title: 'STQ', priority: 2 });
+      const r = await publishClip(story, all, replyTo, { dryRun: DRY });
+      if (r && r.tweetId) await notify(`ℹ️ مصدر المقطع:\n${srcs.map((c) => `@${c.username} https://x.com/${c.username || 'i'}/status/${c.tweetId}`).join('\n')}\nإذا فيه مشكلة احذفه من X.`, { title: 'STQ', priority: 2 });
     } catch (e) {
       await notify(`❌ فشل نشر المقطع: ${e.message}`, { title: 'STQ - خطأ', priority: 4 });
     }
@@ -297,7 +299,8 @@ async function handleStory(state, s, its, opts = {}) {
   }
   // Auto clips: look for an eyewitness video first and post the story with it instead of the card.
   let searched = false;
-  if (config.autoClips && config.clipSearch && !s.media && s.clip_query) {
+  // Searching before the news post would hold the news up for minutes: off unless config clipBeforeNews.
+  if (config.clipBeforeNews && config.clipSearch && !s.media && s.clip_query) {
     searched = true;
     const c = (await findClips(s, opts.clipHours || 3))[0];
     if (c) { s.media = c.media; s.clipSource = `@${c.username} https://x.com/${c.username || 'i'}/status/${c.tweetId}`; }
