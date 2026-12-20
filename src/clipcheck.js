@@ -66,7 +66,7 @@ async function checkClip(story, clip, model) {
         { type: 'text', text: `${photo ? 'This is a photo' : 'These are 4 frames from a video'} posted on X by @${clip.username}, with the text: "${clip.text.slice(0, 300)}".
 News story: "${story.summary}" (place: ${story.card && (story.card.city || story.card.place)}).
 Answer strictly:
-- shows_event: do the frames/photo plausibly show THIS event (the kind of scene described: e.g. strikes/fire/smoke at a port, a protest in a street)? false if they show something else (people talking, a studio, a map, a speech, unrelated scenes) or you cannot tell.
+- shows_event: do the frames/photo plausibly show THIS event (the kind of scene described: e.g. strikes/fire/smoke at a port, a protest in a street)? Give the benefit of the doubt when the scene fits and the post text is about this event. false only if they clearly show something else (people talking, a studio, a map, a speech, unrelated scenes).
 - logo_or_watermark: any TV channel or news outlet logo, watermark or on-screen branding (e.g. "إيجاز", "الجزيرة", "RT", any corner logo or ticker)?
 - compilation: does it look like several different clips stitched together (different places, lighting or camera styles between frames, split screens, collage)?
 - graphic: dead or badly wounded people visible?

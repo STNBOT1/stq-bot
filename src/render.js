@@ -48,7 +48,11 @@ function buildHtml(it) {
   const flagF = path.join(NM, 'flag-icons', 'flags', '4x3', iso + '.svg');
   const hasFlag = !!iso && fs.existsSync(flagF);
   const med = it.mediaFile && fs.existsSync(it.mediaFile) ? it.mediaFile : null; // photo or video poster
-  const ppl = !med && it.visual === 'people' ? (it.peopleImgs || []).filter((x) => x.file && fs.existsSync(x.file)).slice(0, 2) : [];
+  const iso2 = (it.iso2 || '').toLowerCase();
+  const flag2F = path.join(NM, 'flag-icons', 'flags', '4x3', iso2 + '.svg');
+  const hasFlag2 = !!iso2 && iso2 !== iso && fs.existsSync(flag2F);
+  // "image": the thing the story is about (a logo, a railway, a passport...), shown like a person's photo.
+  const ppl = !med && (it.visual === 'people' || it.visual === 'image') ? (it.peopleImgs || []).filter((x) => x.file && fs.existsSync(x.file)).slice(0, 2) : [];
   // A map needs a country, or (for the sea, an ocean, a strait) just the coordinates of the spot.
   const atSea = !num && it.lat != null && it.lon != null;
   const vis = (!!num || atSea) && !med && !ppl.length && (it.visual || 'map') === 'map';
@@ -57,7 +61,8 @@ function buildHtml(it) {
   const u = !!it.urgent;
   const PH = { call: '<svg width="44" height="44" viewBox="0 0 24 24"><path fill="' + P.bg + '" d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 0 1 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1z"/></svg>',
     meeting: '<svg width="44" height="44" viewBox="0 0 24 24"><path fill="none" stroke="' + P.bg + '" stroke-width="2.4" stroke-linecap="round" d="M4 9h13l-3-3M20 15H7l3 3"/></svg>' };
-  const peopleHtml = !ppl.length ? '' : `<div class="ppl n${ppl.length}">${ppl.map((x) => `<figure><img src="${url(x.file)}"${x.logo ? ` style="object-fit:contain;background:${P.bg}"` : ""}><figcaption>${esc(x.name)}</figcaption></figure>`).join('')}${ppl.length === 2 && PH[it.link] ? `<div class="lnk">${PH[it.link]}</div>` : ''}</div>`;
+  const wide = it.visual === 'image' && ppl.length === 1 && !ppl[0].logo; // a photo of a thing: landscape
+  const peopleHtml = !ppl.length ? '' : `<div class="ppl n${ppl.length}${wide ? ' wide' : ''}">${ppl.map((x) => `<figure><img src="${url(x.file)}"${x.logo ? ` style="object-fit:contain;background:${P.bg}"` : ""}><figcaption>${esc(x.name)}</figcaption></figure>`).join('')}${ppl.length === 2 && PH[it.link] ? `<div class="lnk">${PH[it.link]}</div>` : ''}</div>`;
   const hasPin = vis && it.lat != null && it.lon != null;
   const sadu = (w, h, id) => `<svg width="${w}" height="${h}"><defs><pattern id="${id}" width="46" height="46" patternUnits="userSpaceOnUse"><rect width="46" height="46" fill="${P.ink}"/><rect width="46" height="5" fill="${P.c4}"/><rect y="41" width="46" height="5" fill="${P.c4}"/><path d="M0 41 L11.5 23 L23 41Z M23 5 L34.5 23 L46 5Z" fill="${P.c1}"/><path d="M23 12 L30 23 L23 34 L16 23Z" fill="${P.bg}"/><path d="M23 18 L26 23 L23 28 L20 23Z" fill="${P.c1}"/></pattern></defs><rect width="${w}" height="${h}" fill="url(#${id})"/></svg>`;
   const najdi = (w) => `<svg width="${w}" height="26"><defs><pattern id="nj" width="36" height="26" patternUnits="userSpaceOnUse"><path d="M0 26 L18 4 L36 26Z" fill="${P.ink}" opacity=".85"/><rect x="15" y="14" width="6" height="7" fill="${P.bg}"/></pattern></defs><rect width="${w}" height="26" fill="url(#nj)"/></svg>`;
@@ -87,6 +92,9 @@ p{margin:18px 0 0;font-size:${med ? 30 : 38}px;line-height:1.45;font-weight:700;
 .ppl .lnk{position:absolute;left:50%;top:150px;transform:translateX(-50%);width:68px;height:68px;border-radius:50%;background:${P.acc};border:4px solid ${P.bg};display:flex;align-items:center;justify-content:center;box-shadow:0 4px 12px rgba(0,0,0,.3)}
 .ppl .cr{position:absolute;left:0;right:0;top:368px;font-size:12px;line-height:1.2;color:${P.sub};opacity:.8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .flagbox{position:absolute;left:80px;top:226px;width:400px;height:300px;border:4px solid ${P.ink};overflow:hidden;opacity:var(--p);transform:translateX(calc((var(--p) - 1)*60px))}.flagbox img{width:100%;height:100%;object-fit:cover;display:block}
+.ppl.wide figure{width:392px;height:290px;top:30px}.ppl.wide img{object-position:50% 50%}
+.flags2{position:absolute;left:80px;top:250px;width:400px;display:flex;gap:20px;direction:ltr;opacity:var(--p)}.flags2 img{width:190px;height:142px;object-fit:cover;border:4px solid ${P.ink}}
+.badges{position:absolute;left:28px;bottom:28px;display:flex;gap:14px;direction:ltr;z-index:4}.badges img{width:132px;height:99px;object-fit:cover;border:4px solid ${P.bg};box-shadow:0 6px 16px rgba(0,0,0,.35)}
 .media{position:absolute;left:80px;top:186px;width:640px;height:360px;border:4px solid ${P.ink};background:#000;overflow:hidden;opacity:var(--p)}.media img{width:100%;height:100%;object-fit:contain;display:block}
 .mapbox{position:absolute;left:80px;top:186px;width:${MW}px;height:${MH}px;border:4px solid ${P.ink};background:${P.sea};overflow:hidden;opacity:var(--p);transform:translateX(calc((var(--p) - 1)*60px));direction:ltr}
 .flag{position:absolute;left:10px;bottom:10px;width:92px;border:3px solid ${P.bg};box-shadow:0 4px 10px rgba(0,0,0,.25)}
@@ -100,6 +108,8 @@ p{margin:18px 0 0;font-size:${med ? 30 : 38}px;line-height:1.45;font-weight:700;
 .mapbox{left:0;top:0;width:${MW}px;height:${MH}px;border:none}
 .flagbox{left:262px;top:120px;width:620px;height:465px;box-shadow:0 10px 30px rgba(0,0,0,.25)}
 .ppl{left:372px;top:150px;transform:scale(1.25);transform-origin:center top}
+.ppl.wide{left:212px;top:110px;width:720px;height:500px;transform:none}.ppl.wide figure{width:712px;height:492px;top:0;box-shadow:0 10px 30px rgba(0,0,0,.25)}.ppl.wide figcaption{font-size:36px}
+.flags2{left:80px;top:190px;width:auto;gap:60px}.flags2 img{width:460px;height:345px;box-shadow:0 10px 30px rgba(0,0,0,.25)}
 .pin{transform:translate(-50%,-100%) translateY(calc((1 - var(--pin))*-80px)) scale(1.6);transform-origin:50% 100%}.ring{width:34px;height:34px;border-width:4px}
 .vband{position:absolute;top:0;bottom:0;right:0;width:96px;background:${P.bg};display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:26px 0;box-sizing:border-box;direction:ltr;z-index:5}
 .vsadu{position:absolute;top:0;right:96px;line-height:0;z-index:5}.vh{writing-mode:vertical-rl;transform:rotate(180deg);font-size:22px;font-weight:700}
@@ -107,7 +117,7 @@ p{margin:18px 0 0;font-size:${med ? 30 : 38}px;line-height:1.45;font-weight:700;
 .vtag{font-size:24px;font-weight:800;padding:4px 10px;color:${P.bg};background:${u ? P.acc : P.ink}}
 .vplace{position:absolute;top:34px;right:166px;padding:2px 22px;font-size:30px;font-weight:700;background:${P.bg};box-shadow:0 6px 18px rgba(0,0,0,.35);z-index:5}` : ''}</style></head><body><div class="c" id="c"><div class="pat">${'<span>STQ.</span>'.repeat(220)}</div><div class="side">STQ. · @STQ_sa · STQ.</div>
 <div class="top">${najdi(1280)}</div><div class="tag">${u ? 'عاجل' : 'خبر'}</div><div class="place">${esc(it.place)}</div><div class="rule"></div><div class="txt"><h1>${esc(it.headline)}</h1><p>${esc(it.sub)}</p></div>
-${med ? `<div class="media"><img src="${url(med)}"></div>` : ''}${peopleHtml}${flagBox ? `<div class="flagbox"><img src="${url(flagF)}"></div>` : ''}${vis ? `<div class="mapbox"><svg id="m" width="${MW}" height="${MH}"></svg>${hasPin ? `<div class="ring" id="ring"></div><svg class="pin" id="pin" width="34" height="46" viewBox="0 0 34 46"><path d="M17 45 C17 45 2 27 2 17 A15 15 0 1 1 32 17 C32 27 17 45 17 45Z" fill="${P.acc}" stroke="${P.bg}" stroke-width="3"/><circle cx="17" cy="17" r="6" fill="${P.bg}"/></svg><div class="lbl" id="lbl">${esc(it.city)}</div>` : ''}${hasFlag ? `<img class="flag" src="${url(flagF)}">` : ''}</div>` : ''}
+${med ? `<div class="media"><img src="${url(med)}"></div>` : ''}${peopleHtml}${flagBox && !hasFlag2 ? `<div class="flagbox"><img src="${url(flagF)}"></div>` : ''}${flagBox && hasFlag2 ? `<div class="flags2"><img src="${url(flagF)}"><img src="${url(flag2F)}"></div>` : ''}${!flagBox && hasFlag2 && V && hasFlag ? `<div class="badges"><img src="${url(flagF)}"><img src="${url(flag2F)}"></div>` : ''}${vis ? `<div class="mapbox"><svg id="m" width="${MW}" height="${MH}"></svg>${hasPin ? `<div class="ring" id="ring"></div><svg class="pin" id="pin" width="34" height="46" viewBox="0 0 34 46"><path d="M17 45 C17 45 2 27 2 17 A15 15 0 1 1 32 17 C32 27 17 45 17 45Z" fill="${P.acc}" stroke="${P.bg}" stroke-width="3"/><circle cx="17" cy="17" r="6" fill="${P.bg}"/></svg><div class="lbl" id="lbl">${esc(it.city)}</div>` : ''}${hasFlag ? `<img class="flag" src="${url(flagF)}">` : ''}</div>` : ''}
 ${V && !box ? `<div style="position:absolute;left:0;right:136px;top:0;bottom:0;display:flex;align-items:center;justify-content:center"><div class="box" style="font-size:150px;border-width:12px;padding:6px 34px 18px;direction:ltr">ST<span style="color:${P.acc}">Q.</span></div></div>` : ''}${V ? `<svg class="vsadu" width="40" height="720"><defs><pattern id="sv" width="40" height="40" patternUnits="userSpaceOnUse"><rect width="40" height="40" fill="${P.ink}"/><rect width="4" height="40" fill="${P.c4}"/><rect x="36" width="4" height="40" fill="${P.c4}"/><path d="M20 10 L27 20 L20 30 L13 20Z" fill="${P.bg}"/><path d="M20 15 L23 20 L20 25 L17 20Z" fill="${P.c1}"/></pattern></defs><rect width="40" height="720" fill="url(#sv)"/></svg><div class="vband"><div class="vbox">ST<span style="color:${P.acc}">Q.</span></div><span class="vh">@STQ_sa</span><div class="vtag">${u ? 'عاجل' : 'خبر'}</div></div>${it.place ? `<div class="vplace">${esc(it.place)}</div>` : ''}` : ''}
 <div class="brand"><div class="box">ST<span style="color:${P.acc}">Q.</span></div><span class="h">@STQ_sa</span></div><div class="date"><bdi>${esc(it.date)}</bdi></div><div class="bot">${sadu(1280, 46, 'sd')}</div>${u ? '<div class="frame"></div>' : ''}</div>
 <script>window.TOPO=${vis ? topo() : 'null'};

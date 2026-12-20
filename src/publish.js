@@ -5,6 +5,7 @@ const { renderImage, renderVideo, renderOverlay, composeMedia } = require('./ren
 const X = require('./x');
 const { notify } = require('./notify');
 const { portraits } = require('./portraits');
+const { topicImage } = require('./images');
 const config = require('../config.json');
 
 const OUT = path.join(__dirname, '..', 'output');
@@ -114,6 +115,15 @@ async function publishStory(story, { dryRun, makeVideo }) {
     } catch (e) {
       console.warn('[publish] logo failed:', e.message);
     }
+  }
+  // A Saudi official statement with nothing to show: the first design, with the statement's headline.
+  if (story.statementCard) card.layout = '';
+  // The thing the story is about (an organisation's logo, a railway, a passport...), looked up like a person would.
+  if (card.visual === 'image' && !card.peopleImgs) {
+    const im = card.image || {};
+    const got = await topicImage(im).catch((e) => { console.warn('[publish] topic image failed:', e.message); return null; });
+    if (got) card.peopleImgs = [{ name: im.label || card.place || '', file: got.file, credit: got.credit, logo: got.logo }];
+    else card.visual = 'flag';
   }
   if (card.visual === 'people' && !card.peopleImgs) {
     card.peopleImgs = await portraits(card.people).catch(() => []);

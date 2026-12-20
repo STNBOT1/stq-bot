@@ -85,12 +85,12 @@ async function findClips(story, hours) {
   // Then Claude looks at every video/photo of the best few posts: right event, no channel logo, not a compilation, no gore.
   const good = [];
   let checks = 0;
-  for (const c of found.slice(0, 5)) {
-    if (good.length >= 3 || checks >= 12) break;
+  for (const c of found.slice(0, 8)) {
+    if (good.length >= 3 || checks >= 16) break;
     const ok = [];
     const why = [];
     for (const m of c.items) {
-      if (checks++ >= 12) break;
+      if (checks++ >= 16) break;
       try {
         const v = await checkClip(story, { ...c, media: m }, config.model);
         console.log(`[clips] @${c.username} ${m.type}: ${v.ok ? 'OK' : 'rejected'} - ${v.reason}`);
@@ -210,7 +210,11 @@ async function handleStory(state, s, its, opts = {}) {
   // A post the owner deleted counts too, so a deleted story does not come back.
   if (!opts.redo) {
     const mine = words(s.summary + ' ' + s.card.headline);
-    const dup = state.published.find((p) => now - p.at < 18 * 3600e3 && overlap(mine, words(p.summary + ' ' + (p.headline || ''))) >= 0.5);
+    // An all-clear is never a duplicate of the warning before it (same words, opposite news).
+    const ALLCLEAR = /زوال|انتهاء|رفع (?:الإنذار|التحذير|الحظر)|عودة الوضع|إعادة فتح|استئناف/;
+    const clear = ALLCLEAR.test(s.summary + ' ' + s.card.headline + ' ' + s.tweet);
+    const dup = state.published.find((p) => now - p.at < 18 * 3600e3 && overlap(mine, words(p.summary + ' ' + (p.headline || ''))) >= 0.5
+      && clear === ALLCLEAR.test(p.summary + ' ' + (p.headline || '')));
     if (dup) { console.log('[bot] already published, skipped:', s.summary, '~', dup.summary); return false; }
   }
   // "التحالف | التحالف: ..." -> "التحالف | ..." (the statement title repeats the label).
@@ -220,6 +224,10 @@ async function handleStory(state, s, its, opts = {}) {
     const head = (s.tweet.split('\n')[0] || '').split('|')[0].replace(/[🔴🚨]/gu, '').replace('عاجل', '').trim();
     if (head && head.length <= 24) s.card.place = head;
     else if (s.speaker === 'coalition') s.card.place = 'التحالف';
+    // The account's own name when the story comes from it (e.g. "الدفاع المدني السعودي", not "السعودية").
+    const accs = config.xAccounts || [];
+    const own = its.map((i) => i.official && accs.find((a) => a.username === i.username && !a.noMedia)).find(Boolean);
+    if (own && own.name) s.card.place = own.name;
   }
   // The speaker's own media first: for a coalition statement, the coalition's post (its statement card),
   // not a news agency photo of the spokesman.
@@ -252,7 +260,9 @@ async function handleStory(state, s, its, opts = {}) {
   if (withMedia) {
     s.media = withMedia.media; s.mediaFromSpeaker = !!withMedia.houthiOk;
     // The coalition's post goes out as it was posted: all its pictures/videos, untouched, with our text.
-    if (withMedia.houthiOk && (withMedia.mediaAll || []).length) s.mediaRaw = withMedia.mediaAll;
+    // So do Saudi official accounts' own posts (e.g. the civil defence's instructions picture).
+    const rawOk = withMedia.houthiOk || (s.speaker === 'saudi_government' && withMedia.official && withMedia.username);
+    if (rawOk && (withMedia.mediaAll || []).length) s.mediaRaw = withMedia.mediaAll;
   }
   // Auto clips: look for an eyewitness video first and post the story with it instead of the card.
   let searched = false;
@@ -273,6 +283,9 @@ async function handleStory(state, s, its, opts = {}) {
     const acc = (config.xAccounts || []).find((a) => a.username === logoUser);
     s.logo = { username: logoUser, name: (acc && acc.name) || s.tweet.split('\n')[0].split('|').pop().trim() };
   }
+  // A Saudi official statement with no picture of its own and nothing better to show (SPA): the card shows
+  // what the statement says (the first design, with the headline), not just a flag.
+  if (!s.media && !s.logo && s.speaker === 'saudi_government' && (s.card.visual || 'flag') === 'flag' && !s.card.iso2) s.statementCard = true;
   // The editor sometimes leaves the text empty: build it from the card headline rather than post nothing.
   if (!String(s.tweet || '').replace(/#\S+/g, '').trim() && s.card.headline) {
     const tags = String(s.tweet || '').match(/#\S+/g) || [];

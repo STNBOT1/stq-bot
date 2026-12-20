@@ -32,10 +32,14 @@ Rules:
    visual = what the card shows next to the text:
    - "map" ONLY when the location itself is the story: a strike, battle, interception, explosion, shipping attack, a strait or sea (Bab al-Mandab, Strait of Hormuz, Red Sea), a border, a disaster.
    - "people" when the story is about what people said or did: a phone call, meeting, visit, statement, decision, election, appointment. Put the 1-2 main people in card.people (for a call or meeting: both sides).
-   - "flag" for anything else (the country flag only).
+   - "image" when the story is about an organisation, project or thing that has its own recognisable picture, the way a person writing the post would look one up: an aid agency or organisation (its logo, e.g. KSrelief), a railway, metro, port, airport, stadium or other project (its photo), visas or passports (a passport/visa photo), a product, a ship, an aircraft type. Fill card.image.
+   - "flag" for anything else (the country flag only). Avoid flags when a better picture exists: a feed full of flags is dull.
+   image = { wiki: the exact English Wikipedia article title of the organisation/project/place (e.g. "King Salman Humanitarian Aid and Relief Centre", "Riyadh Metro"), "" if none or unsure; query: 2-4 English words to search free photos when there is no article or as a backup (e.g. "Saudi passport", "visa stamp passport", "Saudi Arabia railway train"); logo: true for an organisation (show its logo), false for a project/object (show a photo); label: short Arabic name shown under the picture (e.g. "مركز الملك سلمان للإغاثة", "تأشيرة") }. All "" / false when visual is not "image".
+   iso2 = ISO alpha-2 lowercase code of a SECOND country when the story is between two countries (an agreement, visa exemption, visit, call between Saudi Arabia and Serbia: iso "sa", iso2 "rs"); "" otherwise. Both flags are shown.
    people = up to 2 persons: name = their Arabic name as in the tweet (short, e.g. "محمد بن زايد"), wiki = the exact title of their English Wikipedia article (e.g. "Mohamed bin Zayed Al Nahyan", "Isaac Herzog") for people the items NAME (if unsure of the article, wiki = ""); role = "" for them.
    When the items give only a TITLE of a country's leader with no name ("الرئيس السوري", "ملك الأردن", "رئيس الوزراء العراقي"): name = that Arabic title, wiki = "", role = "president", "monarch" (king, emir, sultan) or "prime_minister", as the title says, role_iso = ISO alpha-2 code of that country. Never guess who holds the office: the system looks it up. Other titles (ministers, envoys) without a name: leave them out. [] when visual is not "people".
    link = "call" for a phone call, "meeting" for a meeting or visit, "" otherwise.
+8b. ALERTS: an official all-clear after a warning (الدفاع المدني: زوال الخطر / انتهاء الإنذار / رفع التحذير / عودة الوضع لطبيعته) is ALWAYS its own story and is published, even if the warning was already published: followers need to know the danger is over. Its summary must contain "زوال الخطر" (or the word the account used). Same for a lifted ban, a reopened airport or road.
 9. summary: one short Arabic line describing the event (used to avoid duplicates).
 10. clip_query: only for a visual event that just happened (strike, explosion, fire, interception, crash, protest, disaster), a short X search of 2-4 words joined by OR/space that eyewitness videos would use, mainly the exact place name in Arabic plus the local-language name (English for most countries, Hebrew for Israel, Persian for Iran) plus one event word each, plus ALWAYS an English part (place + event word, e.g. "Ras Isa strike"), plus the hashtags people use for it (e.g. #باريس #مظاهرات_فرنسا), e.g. "تل أبيب مظاهرات OR #تل_أبيب OR תל אביב הפגנה OR Tel Aviv protest", for example "رأس عيسى قصف OR #الحديدة OR Ras Isa strike OR Hodeidah port". Otherwise "".
 11. speaker: whose statement or announcement the story relays: "houthi" (the Houthis, their spokesmen or media), "coalition" (the Arab Coalition / تحالف دعم الشرعية or its spokesman), "saudi_government", "other_government", or "media_report" (reported events, no single official speaker). Note: "مسيّرة / المسيرة" alone usually means a drone, not the Houthi channel Al-Masirah.
@@ -68,7 +72,14 @@ const SCHEMA = {
               lon: { type: ['number', 'null'] },
               headline: { type: 'string' },
               sub: { type: 'string' },
-              visual: { type: 'string', enum: ['map', 'people', 'flag'] },
+              visual: { type: 'string', enum: ['map', 'people', 'flag', 'image'] },
+              iso2: { type: 'string' },
+              image: {
+                type: 'object',
+                properties: { wiki: { type: 'string' }, query: { type: 'string' }, logo: { type: 'boolean' }, label: { type: 'string' } },
+                required: ['wiki', 'query', 'logo', 'label'],
+                additionalProperties: false,
+              },
               link: { type: 'string', enum: ['call', 'meeting', ''] },
               people: {
                 type: 'array',
@@ -83,7 +94,7 @@ const SCHEMA = {
                 },
               },
             },
-            required: ['place', 'iso', 'city', 'lat', 'lon', 'headline', 'sub', 'visual', 'link', 'people'],
+            required: ['place', 'iso', 'iso2', 'city', 'lat', 'lon', 'headline', 'sub', 'visual', 'image', 'link', 'people'],
             additionalProperties: false,
           },
         },
