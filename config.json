@@ -220,6 +220,12 @@
       "name": "أخبار السعودية",
       "trusted": true,
       "noMedia": true
+    },
+    {
+      "username": "ALyemennow",
+      "name": "اليمن الآن",
+      "trusted": true,
+      "noMedia": true
     }
   ],
   "clipSearch": true,
