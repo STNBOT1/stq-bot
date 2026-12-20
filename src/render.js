@@ -266,8 +266,10 @@ html,body{margin:0;background:transparent;font-family:Cairo}
   } else if (st === 'c') { // side band: vertical sadu on the right, logo on it
     extra = `.side{position:absolute;top:0;bottom:0;right:0;width:96px;background:${P.bg};display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:26px 0;box-sizing:border-box;direction:ltr}
 .sv{position:absolute;top:0;right:96px;line-height:0}.vh{writing-mode:vertical-rl;transform:rotate(180deg);font-size:22px;font-weight:700;direction:ltr}
-.side .box{font-size:26px;padding:0 6px 3px;border-width:3px}.head{top:34px;right:166px}.vtag{font-size:24px;font-weight:800;padding:4px 10px;color:${P.bg};background:${u ? P.acc : P.ink}}`;
-    body = `<div class="sv">${saduV}</div><div class="side">${logo}<span class="vh">@STQ_sa</span><div class="vtag">${u ? 'عاجل' : 'خبر'}</div></div>${it.place ? `<div class="head"><div class="place">${esc(it.place)}</div></div>` : ''}`;
+.side .box{font-size:26px;padding:0 6px 3px;border-width:3px}.head{top:34px;right:136px}.tag{position:relative;z-index:2}
+.side{justify-content:flex-start;gap:40px}`;
+    // The owner's choice: "عاجل" (or "خبر") at the top right, the name comes out of it (animated in videos).
+    body = `<div class="sv">${saduV}</div><div class="side">${logo}<span class="vh">@STQ_sa</span></div><div class="head">${tag}</div>`;
   } else if (st === 'd') { // TV corner bug: logo top-left, label bottom-right, thin sadu at the bottom
     extra = `.head{bottom:70px;right:34px}.brand{top:30px;left:30px;background:rgba(236,220,195,.92);padding:6px 12px}`;
     body = `<div class="brand">${logo}<span class="h">@STQ_sa</span></div><div class="head">${tag}</div><div class="bot">${sadu(1280, 40)}</div>`;
@@ -304,6 +306,21 @@ async function renderOverlay(item, outDir) {
     });
     const file = path.join(outDir, 'overlay.png');
     await (await pg.$('#c')).screenshot({ path: file, omitBackground: true });
+    // For videos: the same frame without the name, plus the name alone, so it can slide out of the "عاجل" tag.
+    const pos = await pg.evaluate(() => {
+      const t = document.querySelector('.head .tag'), p = document.querySelector('.head .place');
+      if (!t || !p) return null;
+      const r = p.getBoundingClientRect(), tr = t.getBoundingClientRect();
+      return { x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height), tagLeft: Math.round(tr.left) };
+    });
+    if (pos) {
+      const placeFile = path.join(outDir, 'overlay-place.png');
+      await (await pg.$('.head .place')).screenshot({ path: placeFile, omitBackground: true });
+      await pg.evaluate(() => { document.querySelector('.head .place').style.visibility = 'hidden'; document.querySelector('.head').style.boxShadow = 'none'; document.querySelector('.head .tag').style.boxShadow = '0 6px 18px rgba(0,0,0,.35)'; });
+      const anim = path.join(outDir, 'overlay-anim.png');
+      await (await pg.$('#c')).screenshot({ path: anim, omitBackground: true });
+      fs.writeFileSync(path.join(outDir, 'overlay.json'), JSON.stringify({ anim, placeFile, ...pos }));
+    }
     return file;
   } finally {
     await pg.close();
@@ -323,6 +340,18 @@ function composeMedia(overlayPng, source, outDir, { video, maxSeconds = 120 }) {
     return file;
   }
   const file = path.join(outDir, 'media.mp4');
+  // The name slides out of the "عاجل" tag (behind it), then stays.
+  let meta = null;
+  try { meta = JSON.parse(fs.readFileSync(path.join(path.dirname(overlayPng), 'overlay.json'), 'utf8')); } catch {}
+  if (meta && fs.existsSync(meta.anim) && fs.existsSync(meta.placeFile)) {
+    const D = 0.5, T = 0.7, x0 = meta.tagLeft, xf = meta.x;
+    const xe = `if(lt(t\\,${D})\\,${x0}\\,if(lt(t\\,${D + T})\\,${x0}+(${xf - x0})*(1-pow(1-(t-${D})/${T}\\,3))\\,${xf}))`;
+    execFileSync(ffmpeg, ['-loglevel', 'error', '-y', '-loop', '1', '-i', meta.anim, '-i', source, '-loop', '1', '-i', meta.placeFile,
+      '-filter_complex', `${FILL};[base][2:v]overlay=x='${xe}':y=${meta.y}:shortest=1[p];[p][0:v]overlay=0:0:shortest=1,format=yuv420p[o]`,
+      '-map', '[o]', '-map', '1:a?', '-t', String(maxSeconds), '-r', '30',
+      '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '21', '-c:a', 'aac', '-b:a', '128k', '-movflags', '+faststart', file]);
+    return file;
+  }
   execFileSync(ffmpeg, ['-loglevel', 'error', '-y', '-loop', '1', '-i', overlayPng, '-i', source,
     '-filter_complex', `${FILL};[base][0:v]overlay=0:0:shortest=1,format=yuv420p[o]`,
     '-map', '[o]', '-map', '1:a?', '-t', String(maxSeconds), '-r', '30',
