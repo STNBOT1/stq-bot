@@ -181,13 +181,13 @@
     },
     {
       "username": "NewsNow4world1",
-      "name": "الأحداث العالمية",
+      "name": "قناة الأحداث العالمية",
       "trusted": true,
       "noMedia": true
     },
     {
       "username": "spokespersonyem",
-      "name": "متحدث يمني",
+      "name": "الناطق الرسمي للقوات المسلحة اليمنية",
       "trusted": true,
       "noMedia": true
     },
@@ -205,13 +205,13 @@
     },
     {
       "username": "YemenAFMedia",
-      "name": "إعلام القوات المسلحة اليمنية",
+      "name": "المركز الإعلامي للقوات المسلحة اليمنية",
       "trusted": true,
       "noMedia": true
     },
     {
       "username": "mosha3324",
-      "name": "mosha3324",
+      "name": "موشي جرادي",
       "trusted": true,
       "noMedia": true
     },
