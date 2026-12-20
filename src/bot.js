@@ -2,6 +2,31 @@
 require('dotenv').config({ path: require('path').join(__dirname, '..', '.env') });
 const crypto = require('crypto');
 const config = require('../config.json');
+
+// Yemeni cities/governorates: a story about one gets its hashtag (the owner's choice), coalition posts too.
+// [hashtag, words that name it in the text]. Ambiguous names (البيضاء, الجوف, إب) only with "محافظة".
+const YEMEN_PLACES = [
+  ['#تعز', ['تعز']], ['#الحديدة', ['الحديدة', 'رأس عيسى', 'راس عيسى', 'الصليف', 'الخوخة', 'الدريهمي', 'زبيد']],
+  ['#مأرب', ['مأرب', 'مارب']], ['#صنعاء', ['صنعاء']], ['#عدن', ['عدن']], ['#حضرموت', ['حضرموت', 'المكلا', 'سيئون']],
+  ['#شبوة', ['شبوة', 'عتق']], ['#صعدة', ['صعدة']], ['#حجة', ['حجة', 'ميدي', 'حرض']], ['#الضالع', ['الضالع']],
+  ['#لحج', ['لحج']], ['#أبين', ['أبين', 'ابين']], ['#ذمار', ['ذمار']], ['#عمران', ['عمران']], ['#المهرة', ['المهرة']],
+  ['#سقطرى', ['سقطرى']], ['#المخا', ['المخا']], ['#البيضاء', ['محافظة البيضاء']], ['#الجوف', ['محافظة الجوف']], ['#إب', ['محافظة إب']],
+];
+const YEMEN_TAGS = new Set(YEMEN_PLACES.map(([t]) => t));
+function addYemenTags(tweet) {
+  const lines = tweet.split('\n');
+  const tagLine = /^\s*(#\S+\s*)+$/.test(lines[lines.length - 1] || '') ? lines.pop() : '';
+  const text = lines.join('\n');
+  if (/السعودية|المملكة|سعودي/.test(text.split('\n')[0] || '') && !/اليمن|يمني/.test(text)) return tweet;
+  const have = new Set(tagLine.split(/\s+/).filter(Boolean));
+  for (const [tag, names] of YEMEN_PLACES) {
+    if (have.size >= 3 || have.has(tag)) continue;
+    const re = new RegExp(`(^|[\\s،,.:|(«"])(?:[وبل]|لل|في\\s)?(?:${names.join('|')})(?=$|[\\s،,.:|)»"])`, 'u');
+    if (re.test(text)) have.add(tag);
+  }
+  const tags = [...have].join(' ');
+  return tags ? `${text}\n${tags}` : text;
+}
 const store = require('./store');
 const { readAll, readFeed } = require('./feeds');
 const { readXAccounts } = require('./xsources');
@@ -248,7 +273,10 @@ async function handleStory(state, s, its, opts = {}) {
   // The owner's choice: coalition posts carry no hashtags (no #السعودية / #الرياض), the label says it.
   // Never a Saudi hashtag (the owner's choice): drop #السعودية, #الرياض and other Saudi places, keep the rest.
   s.tweet = s.tweet.replace(/#(?:ال)?(?:سعودية|السعودية|المملكة\S*|رياض|الرياض|جدة|مكة\S*|المدينة_المنورة|الدمام|الشرقية|جازان|جيزان|نجران|أبها|ابها|عسير|تبوك|الطائف|القصيم|حائل|الخبر|الظهران|ينبع|الجوف|الباحة)(?=\s|$)/gu, '').replace(/[ \t]+$/gm, '').replace(/\n+$/, '');
-  if (s.speaker === 'coalition') s.tweet = s.tweet.split('\n').filter((l) => !/^\s*(#\S+\s*)+$/.test(l)).join('\n').trim();
+  // Coalition posts: only Yemeni place hashtags stay (the owner's choice: #تعز, #الحديدة...), nothing else.
+  if (s.speaker === 'coalition') s.tweet = s.tweet.split('\n').map((l) => (/^\s*(#\S+\s*)+$/.test(l)
+    ? l.split(/\s+/).filter((t) => YEMEN_TAGS.has(t)).join(' ') : l)).filter((l) => l.trim()).join('\n').trim();
+  s.tweet = addYemenTags(s.tweet);
   // "التحالف | التحالف: ..." -> "التحالف | ..." (the statement title repeats the label).
   // "إيران | إسلام آباد تعلن ..." -> "إسلام آباد | تعلن ...": the one who announces is the label.
   s.tweet = s.tweet.replace(/^((?:🚨\s*عاجل|🔴)\s*\|?\s*)([^\n|]+?)\s*(\|\s*|\n)(\S+(?:\s(?!ت|ي)\S+)?)\s+((?:ت|ي)(?:علن|ؤكد|قول|نفي|دين|حذر|كشف|طالب|رفض|توعد|ستدعي|عتزم|دشن|دشّن|طلق|وقع|وقّع|قدم|قدّم|وزع|وزّع|ستقبل|ودع))/u,
