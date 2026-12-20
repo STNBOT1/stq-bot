@@ -2,6 +2,7 @@
 // JSON publishing keeps Arabic titles and buttons intact.
 const topic = () => process.env.NTFY_TOPIC;
 const approveTopic = () => (topic() ? topic() + '-approve' : null);
+const approveUrl = (id) => `https://ntfy.sh/${approveTopic()}/publish?message=${encodeURIComponent(id)}`;
 
 async function notify(message, { title = 'STQ', priority = 3, click, approveId, approveLabel = '✅' } = {}) {
   console.log(`[notify] ${message}`);
@@ -10,7 +11,12 @@ async function notify(message, { title = 'STQ', priority = 3, click, approveId, 
   if (click) body.click = click;
   if (approveId) {
     // One-tap "publish" button: sends the id to the approval topic, which the bot reads.
-    body.actions = [{ action: 'http', label: approveLabel, url: `https://ntfy.sh/${approveTopic()}`, method: 'POST', body: approveId, clear: true }];
+    // A "view" link to ntfy's GET publish: works on every phone (the app's background POST failed silently on iOS,
+    // so the button neither published nor cleared). Tapping opens ntfy's short reply page; the bot picks the id up.
+    // NTFY_APPROVE_ACTION=http goes back to the old background button.
+    body.actions = process.env.NTFY_APPROVE_ACTION === 'http'
+      ? [{ action: 'http', label: approveLabel, url: `https://ntfy.sh/${approveTopic()}`, method: 'POST', body: approveId, clear: true }]
+      : [{ action: 'view', label: approveLabel, url: approveUrl(approveId), clear: true }];
   }
   try {
     await fetch('https://ntfy.sh/', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
