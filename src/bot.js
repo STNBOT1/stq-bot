@@ -232,9 +232,14 @@ async function handleStory(state, s, its, opts = {}) {
       // Not in the pool: read the coalition's latest posts directly and take the matching one.
       try {
         const posts = await X.accountPosts('CJFCSpox');
-        const best = posts.filter((p) => p.media && now - Date.parse(p.created_at) < 12 * 3600e3)
-          .map((p) => ({ p, o: overlap(mine, words(p.text)) })).filter((x) => x.o >= 0.2).sort((a, b) => b.o - a.o)[0];
-        console.log(`[bot] coalition media from X: ${posts.length} post(s), ${posts.filter((p) => p.media).length} with media, match ${best ? best.o.toFixed(2) : 'none'}`);
+        const cands = posts.filter((p) => p.media && now - Date.parse(p.created_at) < 12 * 3600e3)
+          .map((p) => ({ p, o: overlap(mine, words(p.text)), d: Math.abs(Date.parse(p.created_at) - (s._since || now)) }));
+        for (const c of cands) console.log(`[bot]   @CJFCSpox ${c.p.created_at} match ${c.o.toFixed(2)}: ${String(c.p.text).replace(/\s+/g, ' ').slice(0, 90)}`);
+        // Same words first; otherwise (the coalition often posts the statement as a picture with little text)
+        // the post closest in time to the first report of the story, if within 2 hours of it.
+        let best = cands.filter((x) => x.o >= 0.2).sort((a, b) => b.o - a.o)[0];
+        if (!best) best = cands.filter((x) => x.d < 2 * 3600e3).sort((a, b) => a.d - b.d)[0];
+        console.log(`[bot] coalition media from X: ${posts.length} post(s), ${cands.length} with media, picked ${best ? best.p.created_at + ' (' + best.o.toFixed(2) + ')' : 'none'}`);
         if (best) offMedia.unshift({ official: true, houthiOk: true, media: best.p.media, username: 'CJFCSpox' });
       } catch (e) { console.warn('[bot] coalition media from X failed:', e.message); }
     }
