@@ -191,4 +191,4 @@ async function whoAmI() {
   return me.data.username;
 }
 
-module.exports = { userInfo, postWithMedia, avatar, deleteTweet, getTweet, searchClips, accountPosts, postWithImage, postWithVideo, replyWithVideo, replyText, whoAmI, appClient, saveTokens, SCOPES, REDIRECT, TOKEN_FILE };
+module.exports = { _client: x, userInfo, postWithMedia, avatar, deleteTweet, getTweet, searchClips, accountPosts, postWithImage, postWithVideo, replyWithVideo, replyText, whoAmI, appClient, saveTokens, SCOPES, REDIRECT, TOKEN_FILE };
