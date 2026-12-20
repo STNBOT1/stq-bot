@@ -266,5 +266,6 @@
       "name": "مركز الملك سلمان للإغاثة"
     }
   ],
-  "clipBeforeNews": false
+  "clipBeforeNews": false,
+  "watermark": "bug"
 }
