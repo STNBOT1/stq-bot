@@ -111,7 +111,7 @@ async function accountPosts(username, sinceId) {
   const id = info.id;
   const opts = {
     max_results: 5, exclude: ['retweets', 'replies'], 'tweet.fields': ['created_at', 'attachments'],
-    expansions: ['attachments.media_keys'], 'media.fields': ['type', 'url', 'preview_image_url', 'variants'],
+    expansions: ['attachments.media_keys'], 'media.fields': ['type', 'url', 'preview_image_url', 'variants', 'width', 'height'],
   };
   if (sinceId) opts.since_id = sinceId;
   const tl = await c.v2.userTimeline(id, opts);
@@ -119,7 +119,11 @@ async function accountPosts(username, sinceId) {
   const media = new Map((((tl.data && tl.data.includes) || {}).media || []).map((m) => [m.media_key, m]));
   for (const p of posts) {
     const keys = (p.attachments && p.attachments.media_keys) || [];
-    const m = keys.map((k) => media.get(k)).find(Boolean);
+    const all = keys.map((k) => media.get(k)).filter(Boolean);
+    // Several pictures (e.g. the coalition: a logo cover + the statement page): take the tallest,
+    // the statement page; a video comes first if there is one.
+    const m = all.find((v) => v.type === 'video') || all.filter((v) => v.type === 'photo')
+      .sort((a, b) => (b.height || 0) / (b.width || 1) - (a.height || 0) / (a.width || 1))[0] || all[0];
     if (!m) continue;
     if (m.type === 'photo' && m.url) p.media = { type: 'photo', url: m.url };
     else if ((m.type === 'video' || m.type === 'animated_gif') && m.variants) {
