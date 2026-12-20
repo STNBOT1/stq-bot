@@ -31,6 +31,7 @@ async function readXAccounts(accounts, state, everySeconds = 60) {
           title: text.slice(0, 400),
           summary: '',
           time: Date.parse(p.created_at) || now,
+          mediaAll: acc.noMedia ? null : p.mediaAll || null,
           media: acc.noMedia ? null : p.media || null, // noMedia: the account's pictures carry its own logo (SPA) // the account's own photo/video, used inside our frame
         });
       }

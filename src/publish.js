@@ -46,6 +46,16 @@ function isTall(file) {
 async function publishWithMedia(story, dir, card, dryRun) {
   const m = story.media;
   fs.mkdirSync(dir, { recursive: true });
+  if (story.mediaRaw && story.mediaRaw.length) {
+    const files = [];
+    for (const [i, x] of story.mediaRaw.entries()) {
+      const f = path.join(dir, `raw${i}.${x.type === 'video' ? 'mp4' : 'jpg'}`);
+      await download(x.type === 'photo' ? x.url + (x.url.includes('?') ? '' : '?name=large') : x.url, f);
+      files.push({ path: f, type: x.type });
+    }
+    if (dryRun) return { files };
+    return { tweetId: await X.postWithMedia(story.tweet, files), files };
+  }
   const overlay = await renderOverlay({ ...card, style: config.clipStyle }, dir);
   if (m.type === 'photo') {
     const photo = await download(m.url + (m.url.includes('?') ? '' : '?name=large'), path.join(dir, 'source.jpg'));

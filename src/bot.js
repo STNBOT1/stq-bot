@@ -240,13 +240,17 @@ async function handleStory(state, s, its, opts = {}) {
         let best = cands.filter((x) => x.o >= 0.2).sort((a, b) => b.o - a.o)[0];
         if (!best) best = cands.filter((x) => x.d < 2 * 3600e3).sort((a, b) => a.d - b.d)[0];
         console.log(`[bot] coalition media from X: ${posts.length} post(s), ${cands.length} with media, picked ${best ? best.p.created_at + ' (' + best.o.toFixed(2) + ')' : 'none'}`);
-        if (best) offMedia.unshift({ official: true, houthiOk: true, media: best.p.media, username: 'CJFCSpox' });
+        if (best) offMedia.unshift({ official: true, houthiOk: true, media: best.p.media, mediaAll: best.p.mediaAll, username: 'CJFCSpox' });
       } catch (e) { console.warn('[bot] coalition media from X failed:', e.message); }
     }
     console.log(`[bot] coalition media: ${offMedia.some((i) => i.houthiOk) ? 'found' : 'none'}`);
   }
   const withMedia = offMedia.find((i) => i.houthiOk && s.speaker === 'coalition') || offMedia.find((i) => i.houthiOk) || offMedia[0];
-  if (withMedia) { s.media = withMedia.media; s.mediaFromSpeaker = !!withMedia.houthiOk; }
+  if (withMedia) {
+    s.media = withMedia.media; s.mediaFromSpeaker = !!withMedia.houthiOk;
+    // The coalition's post goes out as it was posted: all its pictures/videos, untouched, with our text.
+    if (withMedia.houthiOk && (withMedia.mediaAll || []).length) s.mediaRaw = withMedia.mediaAll;
+  }
   // Auto clips: look for an eyewitness video first and post the story with it instead of the card.
   let searched = false;
   if (config.autoClips && config.clipSearch && !s.media && s.clip_query) {

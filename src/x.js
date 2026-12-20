@@ -52,7 +52,7 @@ async function postWithMedia(text, files, quoteId) {
   for (const f of files.slice(0, 4)) {
     ids.push(await c.v2.uploadMedia(f.path, f.type === 'video'
       ? { media_type: 'video/mp4', media_category: 'tweet_video' }
-      : { media_type: 'image/png', media_category: 'tweet_image' }));
+      : { media_type: /\.jpe?g$/i.test(f.path) ? 'image/jpeg' : 'image/png', media_category: 'tweet_image' }));
   }
   const res = await c.v2.tweet(text, { media: { media_ids: ids }, ...(quoteId ? { quote_tweet_id: quoteId } : {}) });
   return res.data.id;
@@ -125,6 +125,12 @@ async function accountPosts(username, sinceId) {
     const m = all.find((v) => v.type === 'video') || all.filter((v) => v.type === 'photo')
       .sort((a, b) => (b.height || 0) / (b.width || 1) - (a.height || 0) / (a.width || 1))[0] || all[0];
     if (!m) continue;
+    // Every picture/video of the post, in order (to repost an official statement exactly as it was posted).
+    p.mediaAll = all.map((v) => {
+      if (v.type === 'photo' && v.url) return { type: 'photo', url: v.url };
+      const b = (v.variants || []).filter((x) => x.content_type === 'video/mp4').sort((a, c) => (c.bit_rate || 0) - (a.bit_rate || 0))[0];
+      return b ? { type: 'video', url: b.url, poster: v.preview_image_url } : null;
+    }).filter(Boolean).slice(0, 4);
     if (m.type === 'photo' && m.url) p.media = { type: 'photo', url: m.url };
     else if ((m.type === 'video' || m.type === 'animated_gif') && m.variants) {
       const best = m.variants.filter((v) => v.content_type === 'video/mp4').sort((a, b) => (b.bit_rate || 0) - (a.bit_rate || 0))[0];
