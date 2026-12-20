@@ -159,7 +159,21 @@ async function publishStory(story, { dryRun, makeVideo }) {
 // quoting the original news post (which stays as it is).
 // media: one item or a list (up to 4 photos/videos from the same post): all go in ONE quote post.
 async function publishClip(story, media, replyTo, { dryRun }) {
-  const list = (Array.isArray(media) ? media : [media]).slice(0, 4);
+  let list = (Array.isArray(media) ? media : [media]).slice(0, 4);
+  // Last guard before posting: a photo that is a news card (often our own card reposted by someone) never goes out,
+  // even from a suggestion made before this check existed.
+  const { checkClip } = require('./clipcheck');
+  const kept = [];
+  for (const m of list) {
+    if (m.type !== 'photo') { kept.push(m); continue; }
+    try {
+      const v = await checkClip(story, { username: '', text: '', media: m }, config.model);
+      if (v.card) { console.log('[clip] dropped a news card photo:', v.reason); continue; }
+    } catch (e) { console.warn('[clip] photo check failed, dropped:', e.message); continue; }
+    kept.push(m);
+  }
+  if (!kept.length) { await notify('⚠️ الصور المختارة طلعت بطاقات أخبار (مو صور من الحدث)، ما نشرت شي.', { title: 'STQ' }); return {}; }
+  list = kept;
   const dir = path.join(OUT, 'clip-' + new Date().toISOString().replace(/[:.]/g, '-'));
   fs.mkdirSync(dir, { recursive: true });
   const card = { ...story.card, urgent: story.urgent, style: config.clipStyle };

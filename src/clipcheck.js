@@ -79,7 +79,7 @@ Answer strictly:
   // The owner's choice (config clipAllowWatermark): a channel logo is allowed, it stays visible (we never hide it).
   const logoOk = !!require('../config.json').clipAllowWatermark;
   const ok = j.shows_event && (logoOk || !j.logo_or_watermark) && !j.compilation && !j.graphic && !j.news_card;
-  return { ok, reason: j.reason, logo: j.logo_or_watermark };
+  return { ok, reason: j.reason, logo: j.logo_or_watermark, card: j.news_card };
 }
 
 module.exports = { checkClip };
