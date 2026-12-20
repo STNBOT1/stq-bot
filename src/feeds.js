@@ -2,6 +2,7 @@
 const Parser = require('rss-parser');
 const crypto = require('crypto');
 
+const HEADERS = { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36', Accept: 'application/rss+xml, application/xml;q=0.9, */*;q=0.8' };
 const parser = new Parser({
   timeout: 15000,
   headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36', Accept: 'application/rss+xml, application/xml;q=0.9, */*;q=0.8' },
@@ -19,7 +20,11 @@ function splitGoogle(title) {
 }
 
 async function readFeed(feed) {
-  const out = await parser.parseURL(feed.url);
+  const r = await fetch(feed.url, { headers: HEADERS, signal: AbortSignal.timeout(15000) });
+  if (!r.ok) { const e = new Error('Status code ' + r.status); e.status = r.status; throw e; }
+  // Some feeds (Sky News Arabia) carry a bare "&" or HTML entities that break XML: repair before parsing.
+  const xml = (await r.text()).replace(/&(?!(?:#\d+|#x[0-9a-fA-F]+|amp|lt|gt|quot|apos);)/g, '&amp;');
+  const out = await parser.parseString(xml);
   return (out.items || []).map((it) => {
     let title = clean(it.title);
     let source = feed.name;
@@ -63,7 +68,11 @@ async function readAll(feeds, { all = false } = {}) {
   const errors = [];
   results.forEach((r, i) => {
     if (r.status === 'fulfilled') items.push(...r.value);
-    else errors.push(`${feeds[i].name}: ${r.reason && r.reason.message}`);
+    else {
+      // Google says "too many requests": leave that feed alone for 10 minutes.
+      if (r.reason && r.reason.status === 429) lastRead.set(feeds[i].url, now + 10 * 60 * 1000);
+      errors.push(`${feeds[i].name}: ${r.reason && r.reason.message}`);
+    }
   });
   return { items, errors };
 }
