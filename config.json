@@ -1,6 +1,6 @@
 {
   "model": "claude-haiku-5-5",
-  "checkEverySeconds": 60,
+  "checkEverySeconds": 30,
   "maxPerDay": 30,
   "maxPerRun": 3,
   "freshMinutes": 30,
@@ -120,7 +120,7 @@
       "google": true
     }
   ],
-  "xEverySeconds": 60,
+  "xEverySeconds": 30,
   "xAccounts": [
     {
       "username": "CJFCSpox",

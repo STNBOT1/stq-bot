@@ -309,11 +309,18 @@ async function retryClips(state) {
   for (const r of due) await suggestClips(state, r.story, r.replyTo, r.hours);
 }
 
+let clipBusy = false;
 async function tick(state) {
   await handleApprovals(state);
-  await retryClips(state).catch((e) => console.error('[clips] retry', e));
   await handleRedo(state).catch((e) => console.error('[redo]', e));
-  await handleClipRequest(state).catch((e) => console.error('[clipreq]', e));
+  // Clip searches and checks take minutes: run them on the side so news is never held up by them.
+  if (!clipBusy) {
+    clipBusy = true;
+    (async () => {
+      await retryClips(state).catch((e) => console.error('[clips] retry', e));
+      await handleClipRequest(state).catch((e) => console.error('[clipreq]', e));
+    })().finally(() => { clipBusy = false; store.save(state); });
+  }
   const now = Date.now();
   const { items, errors } = await readAll(config.feeds);
   const xs = await readXAccounts(config.xAccounts, state, config.xEverySeconds || 60);
@@ -341,10 +348,14 @@ async function tick(state) {
 
   const day = store.today();
   const doneToday = state.daily[day] || 0;
-  const left = Math.min(config.maxPerRun, config.maxPerDay - doneToday);
+  let left = Math.min(config.maxPerRun, config.maxPerDay - doneToday);
   if (left <= 0) {
-    console.log('[bot] daily limit reached');
-    return;
+    // Over the daily limit, official statements (coalition, Saudi government accounts) still go out.
+    const off = newItems.filter((i) => i.official && !i.strict);
+    console.log(`[bot] daily limit reached${off.length ? ', official items still allowed' : ''}`);
+    if (!off.length) return;
+    newItems.splice(0, newItems.length, ...off);
+    left = 1;
   }
 
   const newIds = new Set(newItems.map((i) => i.id));
@@ -353,6 +364,8 @@ async function tick(state) {
   const stories = await decide({ newItems, pool, published, maxStories: left, model: config.model, terms: config.terms });
 
   const byId = new Map(state.pool.map((p) => [p.id, p]));
+  const used = new Set(stories.flatMap((st) => st.item_ids));
+  for (const i of newItems) if (i.official && !i.strict && !used.has(i.id)) console.log(`[bot] official post skipped by editor: ${i.source}: ${i.title.slice(0, 120)}`);
   let posted = 0;
   for (const s of stories) {
     if (posted >= left) break;
