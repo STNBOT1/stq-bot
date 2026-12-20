@@ -149,23 +149,32 @@ async function accountPosts(username, sinceId) {
 }
 
 // Search recent posts with videos for a story (the owner picks one by hand; nothing is posted from here).
-// X sometimes returns nothing for a mixed query (Arabic and English joined with OR).
-// Then each part is searched on its own (up to 4), and the results are merged.
+// X returns nothing (or almost nothing) when Arabic, Hebrew and English words are joined with OR in one query.
+// So the parts are grouped by script and each group is searched on its own; a group that still returns
+// nothing is searched part by part. Results are merged, best first.
+const scriptOf = (t) => (/[\u0590-\u05FF]/.test(t) ? 'he' : /[\u0600-\u06FF]/.test(t) ? 'ar' : 'la');
 async function searchClips(query, opts = {}) {
-  const first = await searchClipsOnce(query, opts);
-  if (first.length) return first;
   const m = query.match(/^(.*)\) \((from:.*)$/); // "q) (from:a OR from:b" form used for picked accounts
   const base = m ? m[1] : query, tail = m ? `) (${m[2]}` : '';
   const parts = base.split(/\s+OR\s+/).map((t) => t.trim()).filter(Boolean);
-  if (parts.length < 2) return first;
+  const groups = {};
+  for (const p of parts) (groups[scriptOf(p)] = groups[scriptOf(p)] || []).push(p);
   const seen = new Set(), out = [];
-  for (const part of parts.slice(0, 4)) {
+  const add = (r) => { for (const c of r) if (!seen.has(c.tweetId)) { seen.add(c.tweetId); out.push(c); } };
+  for (const [sc, ps] of Object.entries(groups)) {
     let r = [];
-    try { r = await searchClipsOnce(part + tail, opts); } catch (e) { console.warn('[clips] part failed:', part, e.message); }
-    console.log(`[clips] part "${part}": ${r.length}`);
-    for (const c of r) if (!seen.has(c.tweetId)) { seen.add(c.tweetId); out.push(c); }
+    try { r = await searchClipsOnce(ps.join(' OR ') + tail, opts); } catch (e) { console.warn('[clips] group failed:', sc, e.message); }
+    console.log(`[clips] ${sc} "${ps.join(' OR ')}"${tail ? ' (picked)' : ''}: ${r.length}`);
+    add(r);
+    if (!r.length && ps.length > 1) {
+      for (const p of ps.slice(0, 3)) {
+        try { r = await searchClipsOnce(p + tail, opts); } catch (e) { r = []; }
+        console.log(`[clips] part "${p}": ${r.length}`);
+        add(r);
+      }
+    }
   }
-  return out.sort((a, b) => b.score - a.score).slice(0, opts.max || 3);
+  return out.sort((x1, x2) => x2.score - x1.score).slice(0, opts.max || 3);
 }
 
 async function searchClipsOnce(query, { hours = 6, max = 3, photos = false } = {}) {
