@@ -149,7 +149,26 @@ async function accountPosts(username, sinceId) {
 }
 
 // Search recent posts with videos for a story (the owner picks one by hand; nothing is posted from here).
-async function searchClips(query, { hours = 6, max = 3, photos = false } = {}) {
+// X sometimes returns nothing for a mixed query (Arabic and English joined with OR).
+// Then each part is searched on its own (up to 4), and the results are merged.
+async function searchClips(query, opts = {}) {
+  const first = await searchClipsOnce(query, opts);
+  if (first.length) return first;
+  const m = query.match(/^(.*)\) \((from:.*)$/); // "q) (from:a OR from:b" form used for picked accounts
+  const base = m ? m[1] : query, tail = m ? `) (${m[2]}` : '';
+  const parts = base.split(/\s+OR\s+/).map((t) => t.trim()).filter(Boolean);
+  if (parts.length < 2) return first;
+  const seen = new Set(), out = [];
+  for (const part of parts.slice(0, 4)) {
+    let r = [];
+    try { r = await searchClipsOnce(part + tail, opts); } catch (e) { console.warn('[clips] part failed:', part, e.message); }
+    console.log(`[clips] part "${part}": ${r.length}`);
+    for (const c of r) if (!seen.has(c.tweetId)) { seen.add(c.tweetId); out.push(c); }
+  }
+  return out.sort((a, b) => b.score - a.score).slice(0, opts.max || 3);
+}
+
+async function searchClipsOnce(query, { hours = 6, max = 3, photos = false } = {}) {
   const c = await x();
   const res = await c.v2.search(`(${query}) ${photos ? '(has:videos OR has:images)' : 'has:videos'} -is:retweet -is:reply`, {
     max_results: 10, sort_order: 'relevancy',
