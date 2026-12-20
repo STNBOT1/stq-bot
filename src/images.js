@@ -86,7 +86,9 @@ async function candidates({ wiki, query, logo }, key) {
   return tries;
 }
 
-async function topicImage({ wiki = '', query = '', logo = false } = {}) {
+// verify(file, name) → { ok, reason }: optional check that the picture shows the subject; a rejected
+// picture is remembered for this subject and the next one is tried (logos are not checked).
+async function topicImage({ wiki = '', query = '', logo = false } = {}, { verify, tag = '' } = {}) {
   const key = (wiki || query).replace(/[^\w.-]+/g, '_').slice(0, 80) + (logo ? '_logo' : '');
   if (!key.replace(/_/g, '')) return null;
   fs.mkdirSync(DIR, { recursive: true });
@@ -112,6 +114,18 @@ async function topicImage({ wiki = '', query = '', logo = false } = {}) {
         fs.writeFileSync(file, Buffer.from(await r.arrayBuffer()));
         m = { file, credit: info.credit, logo: isLogo, source: name };
         fs.writeFileSync(infoFile, JSON.stringify(m));
+      }
+      if (verify && !isLogo) {
+        const chkFile = path.join(DIR, key + (tag ? '_' + tag : '') + '.chk.json');
+        const chk = fs.existsSync(chkFile) ? JSON.parse(fs.readFileSync(chkFile, 'utf8')) : {};
+        if (chk[name] === undefined) {
+          const v = await verify(m.file, name).catch((e) => { console.warn('[images] check failed:', e.message); return null; });
+          if (!v) continue; // could not check: do not risk a wrong picture
+          chk[name] = v.ok;
+          fs.writeFileSync(chkFile, JSON.stringify(chk));
+          console.log('[images] check', name, v.ok ? 'OK' : 'REJECTED', '-', v.shows || '', v.reason || '');
+        }
+        if (!chk[name]) continue;
       }
       if (!isLogo) markUsed(name);
       console.log('[images]', wiki || query, '->', name);

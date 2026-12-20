@@ -6,6 +6,7 @@ const X = require('./x');
 const { notify } = require('./notify');
 const { portraits } = require('./portraits');
 const { topicImage } = require('./images');
+const { checkPicture } = require('./clipcheck');
 const config = require('../config.json');
 
 const OUT = path.join(__dirname, '..', 'output');
@@ -129,7 +130,10 @@ async function publishStory(story, { dryRun, makeVideo }) {
   // The thing the story is about (an organisation's logo, a railway, a passport...), looked up like a person would.
   if (card.visual === 'image' && !card.peopleImgs) {
     const im = card.image || {};
-    const got = await topicImage(im).catch((e) => { console.warn('[publish] topic image failed:', e.message); return null; });
+    const subject = [im.label, im.wiki, im.query].filter(Boolean).join(' / ');
+    const verify = config.checkPictures === false ? null
+      : (file, name) => checkPicture(file, { subject, story: story.summary || firstLine, name }, config.model);
+    const got = await topicImage(im, { verify, tag: (im.label || '').replace(/[^\w\u0600-\u06FF]+/g, '_').slice(0, 40) }).catch((e) => { console.warn('[publish] topic image failed:', e.message); return null; });
     if (got) card.peopleImgs = [{ name: im.label || card.place || '', file: got.file, credit: got.credit, logo: got.logo }];
     else card.visual = 'flag';
   }

@@ -84,4 +84,42 @@ Answer strictly:
   return { ok, reason: j.reason, logo: j.logo_or_watermark, card: j.news_card };
 }
 
-module.exports = { checkClip };
+// A topic picture from Commons (local file) for a news card: does it really show the story's subject?
+// A city skyline for an oil story, a random street for a police story → no. Returns { ok, reason }.
+const PIC_SCHEMA = {
+  type: 'object',
+  properties: { fits: { type: 'boolean' }, shows: { type: 'string' }, reason: { type: 'string' } },
+  required: ['fits', 'shows', 'reason'],
+  additionalProperties: false,
+};
+async function checkPicture(file, { subject, story, name }, model) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pic-'));
+  let data;
+  try {
+    const jpg = path.join(dir, 'p.jpg');
+    execFileSync(ffmpeg, ['-loglevel', 'error', '-y', '-i', file, '-vf', 'scale=640:-2', '-frames:v', '1', '-q:v', '5', jpg]);
+    data = fs.readFileSync(jpg).toString('base64');
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+  const res = await client.messages.create({
+    model,
+    max_tokens: 1000,
+    output_config: { effort: 'low', format: { type: 'json_schema', schema: PIC_SCHEMA } },
+    messages: [{
+      role: 'user',
+      content: [
+        { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data } },
+        { type: 'text', text: `This photo (Wikimedia Commons file "${name}") would illustrate a news post.
+News story: "${String(story || '').slice(0, 400)}"
+The picture is meant to show: "${subject}".
+- shows: what the photo actually shows, in a few English words.
+- fits: true only if a reader would see at once that the photo shows the story's subject (e.g. oil story → oil field, refinery, pumps, tanker; police story → police officers or cars; a named building → that building). false if it shows something else or something generic: a city skyline or landscape for an oil/economy/politics story, a sign or text that names another place, an unrelated object, a map, a chart, a document scan, a poster, people unrelated to the subject.
+- reason: one short Arabic line.` },
+      ],
+    }],
+  });
+  cost.claude(res.usage, 'pictures');
+  const j = JSON.parse(res.content.filter((b) => b.type === 'text').map((b) => b.text).join(''));
+  return { ok: !!j.fits, reason: j.reason, shows: j.shows };
+}
+
+module.exports = { checkClip, checkPicture };
