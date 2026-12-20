@@ -242,6 +242,8 @@ async function handleStory(state, s, its, opts = {}) {
     }
   }
   // The owner's choice: coalition posts carry no hashtags (no #السعودية / #الرياض), the label says it.
+  // Never a Saudi hashtag (the owner's choice): drop #السعودية, #الرياض and other Saudi places, keep the rest.
+  s.tweet = s.tweet.replace(/#(?:ال)?(?:سعودية|السعودية|المملكة\S*|رياض|الرياض|جدة|مكة\S*|المدينة_المنورة|الدمام|الشرقية|جازان|جيزان|نجران|أبها|ابها|عسير|تبوك|الطائف|القصيم|حائل|الخبر|الظهران|ينبع|الجوف|الباحة)(?=\s|$)/gu, '').replace(/[ \t]+$/gm, '').replace(/\n+$/, '');
   if (s.speaker === 'coalition') s.tweet = s.tweet.split('\n').filter((l) => !/^\s*(#\S+\s*)+$/.test(l)).join('\n').trim();
   // "التحالف | التحالف: ..." -> "التحالف | ..." (the statement title repeats the label).
   s.tweet = s.tweet.replace(/^([^\n|]*?)([^\s|]+)\s*\|\s*\2\s*:\s*/u, '$1$2 | ');
