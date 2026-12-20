@@ -76,7 +76,7 @@ async function findClips(story, hours) {
   }
   const all = found.length;
   // Short clips only (long ones are usually compilations), never ours, never Houthi or TV/agency accounts.
-  found = found.filter((c) => c.username.toLowerCase() !== 'stq_sa' && !BAD_SOURCE.test(c.username + ' ' + c.name) && !isHouthiClaim(c.text)
+  found = found.filter((c) => c.username.toLowerCase() !== 'stq_sa' && !/stq_sa/i.test(c.text) && !BAD_SOURCE.test(c.username + ' ' + c.name) && !isHouthiClaim(c.text)
     // Posted after the first report of the event (minus 30 min): older posts are about something else.
     && (!story._since || Date.parse(c.created_at) >= story._since - 30 * MIN));
   // Short clips only (long ones are usually compilations).

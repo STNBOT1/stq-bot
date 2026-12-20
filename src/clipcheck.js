@@ -16,9 +16,10 @@ const SCHEMA = {
     logo_or_watermark: { type: 'boolean' },
     compilation: { type: 'boolean' },
     graphic: { type: 'boolean' },
+    news_card: { type: 'boolean' },
     reason: { type: 'string' },
   },
-  required: ['shows_event', 'logo_or_watermark', 'compilation', 'graphic', 'reason'],
+  required: ['shows_event', 'logo_or_watermark', 'compilation', 'graphic', 'news_card', 'reason'],
   additionalProperties: false,
 };
 
@@ -69,6 +70,7 @@ Answer strictly:
 - logo_or_watermark: any TV channel or news outlet logo, watermark or on-screen branding (e.g. "إيجاز", "الجزيرة", "RT", any corner logo or ticker)?
 - compilation: does it look like several different clips stitched together (different places, lighting or camera styles between frames, split screens, collage)?
 - graphic: dead or badly wounded people visible?
+- news_card: is it a designed news graphic rather than a real camera shot: a card with a headline written on a plain or patterned background, a flag, a map, an infographic, a breaking-news template, or a screenshot of a post? (Any such card, including one marked @STQ_sa or with a Najdi/sadu border, is true.)
 - reason: one short Arabic line.` },
       ],
     }],
@@ -76,7 +78,7 @@ Answer strictly:
   const j = JSON.parse(res.content.filter((b) => b.type === 'text').map((b) => b.text).join(''));
   // The owner's choice (config clipAllowWatermark): a channel logo is allowed, it stays visible (we never hide it).
   const logoOk = !!require('../config.json').clipAllowWatermark;
-  const ok = j.shows_event && (logoOk || !j.logo_or_watermark) && !j.compilation && !j.graphic;
+  const ok = j.shows_event && (logoOk || !j.logo_or_watermark) && !j.compilation && !j.graphic && !j.news_card;
   return { ok, reason: j.reason, logo: j.logo_or_watermark };
 }
 
