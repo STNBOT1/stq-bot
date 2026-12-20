@@ -258,5 +258,12 @@
     "xPost": 0.015,
     "xLookup": 0.01,
     "serverMonthly": 6
-  }
+  },
+  "orgLogos": [
+    {
+      "match": "KSrelief|KSRelief|King Salman Humanitarian|مركز الملك سلمان|مركز سلمان|سلمان للإغاثة|سلمان للاغاثة",
+      "username": "KSRelief",
+      "name": "مركز الملك سلمان للإغاثة"
+    }
+  ]
 }

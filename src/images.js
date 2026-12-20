@@ -64,7 +64,7 @@ const fileKey = (name) => String(name).replace(/^File:/i, '').replace(/[^\w.-]+/
 
 // Candidate pictures for a subject: [fileName, isLogo], kept 7 days to spare the Wikimedia API.
 async function candidates({ wiki, query, logo }, key) {
-  const meta = path.join(DIR, key + '.cand.json');
+  const meta = path.join(DIR, key + '.cand2.json');
   if (fs.existsSync(meta) && Date.now() - fs.statSync(meta).mtimeMs < 7 * 86400e3) {
     try { return JSON.parse(fs.readFileSync(meta, 'utf8')); } catch {}
   }
@@ -78,7 +78,9 @@ async function candidates({ wiki, query, logo }, key) {
   }
   // Several searches can be given, separated by "|" (e.g. "C-17 Globemaster unloading | military cargo aircraft").
   for (const q of String(query || '').split('|').map((x) => x.trim()).filter(Boolean).slice(0, 3)) {
-    try { for (const t of (await commonsSearch(q)).slice(0, 8)) if (!tries.some((x) => x[0] === t)) tries.push([t, false]); } catch (e) { console.warn('[images] search', q, e.message); }
+    // An organisation (logo wanted): only files that are logos, never a random photo found by its name
+    // (a search for an aid agency returns photos of aid, not the agency).
+    try { for (const t of (await commonsSearch(q)).slice(0, 8)) if (!tries.some((x) => x[0] === t) && (!logo || /logo|emblem|seal|شعار/i.test(t))) tries.push([t, !!logo]); } catch (e) { console.warn('[images] search', q, e.message); }
   }
   if (tries.length) fs.writeFileSync(meta, JSON.stringify(tries));
   return tries;
