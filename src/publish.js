@@ -129,6 +129,18 @@ async function publishStory(story, { dryRun, makeVideo }) {
     card.peopleImgs = await portraits(card.people).catch(() => []);
     if (!card.peopleImgs.length) card.visual = 'flag'; // no free photo: flag instead of a map
   }
+  // The owner's rule: no real picture (photo, logo, portrait) and no map → words only, never a lone flag card.
+  // Official statement cards (SPA headline) and logo cards stay.
+  if (card.visual === 'flag' && !story.statementCard && config.textWhenNoPicture !== false) {
+    if (dryRun) {
+      await notify(`🧪 تجربة (ما نشرت) - نص فقط بدون صورة: ${firstLine}\n\n${story.tweet}`, { title: 'STQ - تجربة' });
+      return { tweetId: null, url: null, dir };
+    }
+    const tweetId = await X.postText(story.tweet);
+    const url = `https://x.com/STQ_sa/status/${tweetId}`;
+    await notify(`✅ نشرت خبر (نص فقط، ما لقيت صورة مناسبة): ${firstLine}\n${url}`, { title: story.urgent ? 'STQ - عاجل' : 'STQ', priority: story.urgent ? 4 : 3, click: url });
+    return { tweetId, url, dir };
+  }
   const image = await renderImage(card, dir);
   // Picture-only map cards: an animated video, the camera coming down from above onto the place.
   let zoomVideo = null;

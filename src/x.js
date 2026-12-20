@@ -38,6 +38,13 @@ async function x() {
 }
 
 // altText: the image description on X (also where the photo credits go).
+// A post with no picture (when nothing real fits the story: the owner prefers words over a flag).
+async function postText(text) {
+  const res = await (await x()).v2.tweet(text);
+  cost.xPost();
+  return res.data.id;
+}
+
 async function postWithImage(text, imagePath, altText, quoteId) {
   const c = await x();
   const mediaId = await c.v2.uploadMedia(imagePath, { media_type: 'image/png', media_category: 'tweet_image' });
@@ -230,4 +237,4 @@ async function whoAmI() {
   return me.data.username;
 }
 
-module.exports = { _client: x, userInfo, postWithMedia, avatar, deleteTweet, getTweet, searchClips, accountPosts, postWithImage, postWithVideo, replyWithVideo, replyText, whoAmI, appClient, saveTokens, SCOPES, REDIRECT, TOKEN_FILE };
+module.exports = { _client: x, postText, userInfo, postWithMedia, avatar, deleteTweet, getTweet, searchClips, accountPosts, postWithImage, postWithVideo, replyWithVideo, replyText, whoAmI, appClient, saveTokens, SCOPES, REDIRECT, TOKEN_FILE };
