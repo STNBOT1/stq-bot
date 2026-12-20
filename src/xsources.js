@@ -25,6 +25,7 @@ async function readXAccounts(accounts, state, everySeconds = 60) {
           id: crypto.createHash('sha1').update('x:' + p.id).digest('hex').slice(0, 12),
           source: acc.name || '@' + acc.username,
           official,
+          trusted: !!acc.trusted, // a news account the owner trusts: one report is enough to publish
           strict: !!acc.strict, // busy accounts: only major news
           username: acc.username,
           houthiOk: !!acc.houthiOk, // the owner allowed this account's posts about the Houthis to publish directly

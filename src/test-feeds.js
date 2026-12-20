@@ -42,7 +42,10 @@ const { readFeed } = require('./feeds');
       try {
         const posts = await require('./x').accountPosts(a.username);
         const p = posts[0];
-        console.log(`OK   @${a.username}${a.official ? ' (official)' : ''}: ${p ? 'last post ' + new Date(p.created_at).toLocaleString() : 'no posts'}`);
+        // Trusted news accounts: show who they really are (name, followers), so a wrong handle is caught.
+        let who = '';
+        if (a.trusted) { const u = await require('./x').userInfo(a.username).catch(() => null); if (u) who = ` = ${u.name} (${Number(u.followers || 0).toLocaleString()} followers)`; }
+        console.log(`OK   @${a.username}${a.official ? ' (official)' : a.trusted ? ' (trusted)' : ''}${who}: ${p ? 'last post ' + new Date(p.created_at).toLocaleString() : 'no posts'}`);
       } catch (e) {
         console.log(`FAIL @${a.username}: ${e.message}`);
       }

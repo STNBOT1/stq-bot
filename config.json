@@ -178,6 +178,30 @@
       "name": "وزارة الدفاع الأوكرانية",
       "official": true,
       "strict": true
+    },
+    {
+      "username": "NewsNow4world1",
+      "name": "الأحداث العالمية",
+      "trusted": true,
+      "noMedia": true
+    },
+    {
+      "username": "spokespersonyem",
+      "name": "متحدث يمني",
+      "trusted": true,
+      "noMedia": true
+    },
+    {
+      "username": "AlArabiya_Brk",
+      "name": "العربية عاجل",
+      "trusted": true,
+      "noMedia": true
+    },
+    {
+      "username": "OKAZ_online",
+      "name": "عكاظ",
+      "trusted": true,
+      "noMedia": true
     }
   ],
   "clipSearch": true,

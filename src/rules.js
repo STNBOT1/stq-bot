@@ -24,7 +24,7 @@ const outlet = (name) => { for (const [re, k] of OUTLETS) if (re.test(name || ''
 // A story is verified if it has 2+ different outlets, or 1 official source.
 function isVerified(items) {
   const sources = new Set(items.map((i) => outlet(i.source)));
-  return sources.size >= 2 || items.some((i) => i.official);
+  return sources.size >= 2 || items.some((i) => i.official || i.trusted);
 }
 
 module.exports = { outlet, isHouthiClaim, isVerified };
