@@ -61,7 +61,10 @@ function buildHtml(it) {
   const hasPin = vis && it.lat != null && it.lon != null;
   const sadu = (w, h, id) => `<svg width="${w}" height="${h}"><defs><pattern id="${id}" width="46" height="46" patternUnits="userSpaceOnUse"><rect width="46" height="46" fill="${P.ink}"/><rect width="46" height="5" fill="${P.c4}"/><rect y="41" width="46" height="5" fill="${P.c4}"/><path d="M0 41 L11.5 23 L23 41Z M23 5 L34.5 23 L46 5Z" fill="${P.c1}"/><path d="M23 12 L30 23 L23 34 L16 23Z" fill="${P.bg}"/><path d="M23 18 L26 23 L23 28 L20 23Z" fill="${P.c1}"/></pattern></defs><rect width="${w}" height="${h}" fill="url(#${id})"/></svg>`;
   const najdi = (w) => `<svg width="${w}" height="26"><defs><pattern id="nj" width="36" height="26" patternUnits="userSpaceOnUse"><path d="M0 26 L18 4 L36 26Z" fill="${P.ink}" opacity=".85"/><rect x="15" y="14" width="6" height="7" fill="${P.bg}"/></pattern></defs><rect width="${w}" height="26" fill="url(#nj)"/></svg>`;
-  const MW = 400, MH = 400;
+  // layout "visual": no words in the picture (they are all in the post text); the map, flag, photos or logo
+  // fill the picture, with our side band (logo, @STQ_sa, عاجل/خبر) on the right, like the clips.
+  const V = it.layout === 'visual';
+  const MW = V ? 1144 : 400, MH = V ? 720 : 400;
   return `<!DOCTYPE html><html><head><meta charset="utf-8">
 <script src="${url(path.join(NM, 'd3-array', 'dist', 'd3-array.min.js'))}"></script>
 <script src="${url(path.join(NM, 'd3-geo', 'dist', 'd3-geo.min.js'))}"></script>
@@ -92,9 +95,20 @@ p{margin:18px 0 0;font-size:${med ? 30 : 38}px;line-height:1.45;font-weight:700;
 .lbl{position:absolute;transform:translate(-50%,8px);background:${P.bg};color:${P.ink};border:3px solid ${P.acc};font-weight:900;font-size:32px;padding:0 14px;white-space:nowrap;opacity:var(--pin)}
 .brand{position:absolute;bottom:72px;right:80px;display:flex;align-items:center;gap:16px;direction:ltr;flex-direction:row-reverse}.box{border:5px solid ${P.ink};padding:2px 12px 6px;font-size:50px;font-weight:900;line-height:.85}.h{font-size:32px;font-weight:800}
 .date{position:absolute;bottom:76px;left:${box ? 520 : 80}px;font-size:32px;font-weight:700}.top{position:absolute;top:0;left:0;right:0;line-height:0}.bot{position:absolute;bottom:0;left:0;right:0;line-height:0}
-.frame{position:absolute;inset:0;border:8px solid ${P.acc}}</style></head><body><div class="c" id="c"><div class="pat">${'<span>STQ.</span>'.repeat(220)}</div><div class="side">STQ. · @STQ_sa · STQ.</div>
+.frame{position:absolute;inset:0;border:8px solid ${P.acc}}${V ? `
+.top,.bot,.tag,.place,.rule,.txt,.brand,.date,.side,.lbl,.flag{display:none!important}
+.mapbox{left:0;top:0;width:${MW}px;height:${MH}px;border:none}
+.flagbox{left:262px;top:120px;width:620px;height:465px;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+.ppl{left:372px;top:150px;transform:scale(1.25);transform-origin:center top}
+.pin{transform:translate(-50%,-100%) scale(1.6);transform-origin:50% 100%}.ring{width:34px;height:34px;border-width:4px}
+.vband{position:absolute;top:0;bottom:0;right:0;width:96px;background:${P.bg};display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:26px 0;box-sizing:border-box;direction:ltr;z-index:5}
+.vsadu{position:absolute;top:0;right:96px;line-height:0;z-index:5}.vh{writing-mode:vertical-rl;transform:rotate(180deg);font-size:22px;font-weight:700}
+.vbox{border:3px solid ${P.ink};padding:0 6px 3px;font-size:26px;font-weight:900;line-height:.9}
+.vtag{font-size:24px;font-weight:800;padding:4px 10px;color:${P.bg};background:${u ? P.acc : P.ink}}
+.vplace{position:absolute;top:34px;right:166px;padding:2px 22px;font-size:30px;font-weight:700;background:${P.bg};box-shadow:0 6px 18px rgba(0,0,0,.35);z-index:5}` : ''}</style></head><body><div class="c" id="c"><div class="pat">${'<span>STQ.</span>'.repeat(220)}</div><div class="side">STQ. · @STQ_sa · STQ.</div>
 <div class="top">${najdi(1280)}</div><div class="tag">${u ? 'عاجل' : 'خبر'}</div><div class="place">${esc(it.place)}</div><div class="rule"></div><div class="txt"><h1>${esc(it.headline)}</h1><p>${esc(it.sub)}</p></div>
 ${med ? `<div class="media"><img src="${url(med)}"></div>` : ''}${peopleHtml}${flagBox ? `<div class="flagbox"><img src="${url(flagF)}"></div>` : ''}${vis ? `<div class="mapbox"><svg id="m" width="${MW}" height="${MH}"></svg>${hasPin ? `<div class="ring" id="ring"></div><svg class="pin" id="pin" width="34" height="46" viewBox="0 0 34 46"><path d="M17 45 C17 45 2 27 2 17 A15 15 0 1 1 32 17 C32 27 17 45 17 45Z" fill="${P.acc}" stroke="${P.bg}" stroke-width="3"/><circle cx="17" cy="17" r="6" fill="${P.bg}"/></svg><div class="lbl" id="lbl">${esc(it.city)}</div>` : ''}${hasFlag ? `<img class="flag" src="${url(flagF)}">` : ''}</div>` : ''}
+${V && !box ? `<div style="position:absolute;left:0;right:136px;top:0;bottom:0;display:flex;align-items:center;justify-content:center"><div class="box" style="font-size:150px;border-width:12px;padding:6px 34px 18px;direction:ltr">ST<span style="color:${P.acc}">Q.</span></div></div>` : ''}${V ? `<svg class="vsadu" width="40" height="720"><defs><pattern id="sv" width="40" height="40" patternUnits="userSpaceOnUse"><rect width="40" height="40" fill="${P.ink}"/><rect width="4" height="40" fill="${P.c4}"/><rect x="36" width="4" height="40" fill="${P.c4}"/><path d="M20 10 L27 20 L20 30 L13 20Z" fill="${P.bg}"/><path d="M20 15 L23 20 L20 25 L17 20Z" fill="${P.c1}"/></pattern></defs><rect width="40" height="720" fill="url(#sv)"/></svg><div class="vband"><div class="vbox">ST<span style="color:${P.acc}">Q.</span></div><span class="vh">@STQ_sa</span><div class="vtag">${u ? 'عاجل' : 'خبر'}</div></div>${it.place ? `<div class="vplace">${esc(it.place)}</div>` : ''}` : ''}
 <div class="brand"><div class="box">ST<span style="color:${P.acc}">Q.</span></div><span class="h">@STQ_sa</span></div><div class="date"><bdi>${esc(it.date)}</bdi></div><div class="bot">${sadu(1280, 46, 'sd')}</div>${u ? '<div class="frame"></div>' : ''}</div>
 <script>window.TOPO=${vis ? topo() : 'null'};
 const W=${MW},H=${MH},NUM=${JSON.stringify(num)},LAT=${hasPin ? Number(it.lat) : 'null'},LON=${hasPin ? Number(it.lon) : 'null'};
@@ -103,7 +117,7 @@ if(TOPO){feats=topojson.feature(TOPO,TOPO.objects.countries).features;target=fea
  if(!target&&LAT!=null){target=d3.geoCircle().center([LON,LAT]).radius(14)();var SEA=true;}
  if(!target){TOPO=null;}else{
  const pr=d3.geoMercator().fitExtent([[30,30],[W-30,H-30]],target);s0=pr.scale();c0=pr.invert([W/2,H/2]);
- s1=LAT!=null&&!SEA?Math.max(s0*2.2,(W/(7*Math.PI/180))):s0;}}
+ s1=LAT!=null&&!SEA?${V ? "s0*1.3" : "Math.max(s0*2.2,(W/(7*Math.PI/180)))"}:s0;}}
 window.draw=function(z){if(!TOPO)return;const e=z*z*(3-2*z);const s=s0*Math.pow(s1/s0,e);
  const cx=LAT!=null?[c0[0]+(LON-c0[0])*e,c0[1]+(LAT-c0[1])*e]:c0;
  const pr=d3.geoMercator().scale(s).center(cx).translate([W/2,H/2]);const g=d3.geoPath(pr);
