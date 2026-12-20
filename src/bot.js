@@ -3,7 +3,7 @@ require('dotenv').config({ path: require('path').join(__dirname, '..', '.env') }
 const crypto = require('crypto');
 const config = require('../config.json');
 
-// Yemeni cities/governorates: a story about one gets its hashtag (the owner's choice), coalition posts too.
+// Yemeni cities/governorates (and Gaza): a story about one gets its hashtag (the owner's choice), coalition posts too.
 // [hashtag, words that name it in the text]. Ambiguous names (البيضاء, الجوف, إب) only with "محافظة".
 const YEMEN_PLACES = [
   ['#تعز', ['تعز']], ['#الحديدة', ['الحديدة', 'رأس عيسى', 'راس عيسى', 'الصليف', 'الخوخة', 'الدريهمي', 'زبيد']],
@@ -11,6 +11,8 @@ const YEMEN_PLACES = [
   ['#شبوة', ['شبوة', 'عتق']], ['#صعدة', ['صعدة']], ['#حجة', ['حجة', 'ميدي', 'حرض']], ['#الضالع', ['الضالع']],
   ['#لحج', ['لحج']], ['#أبين', ['أبين', 'ابين']], ['#ذمار', ['ذمار']], ['#عمران', ['عمران']], ['#المهرة', ['المهرة']],
   ['#سقطرى', ['سقطرى']], ['#المخا', ['المخا']], ['#البيضاء', ['محافظة البيضاء']], ['#الجوف', ['محافظة الجوف']], ['#إب', ['محافظة إب']],
+  // Not Yemen, the owner asked for it too: any Gaza story.
+  ['#غزة', ['غزة', 'خان يونس', 'خانيونس', 'دير البلح', 'جباليا', 'النصيرات', 'بيت لاهيا', 'بيت حانون', 'رفح الفلسطينية']],
 ];
 const YEMEN_TAGS = new Set(YEMEN_PLACES.map(([t]) => t));
 function addYemenTags(tweet) {
