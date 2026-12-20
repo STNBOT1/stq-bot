@@ -129,6 +129,8 @@ async function publishStory(story, { dryRun, makeVideo }) {
     card.peopleImgs = await portraits(card.people).catch(() => []);
     if (!card.peopleImgs.length) card.visual = 'flag'; // no free photo: flag instead of a map
   }
+  // A map with no exact spot would show a whole country or region (says nothing): treat it as no picture.
+  if (card.visual === 'map' && (card.lat == null || card.lon == null)) card.visual = 'flag';
   // The owner's rule: no real picture (photo, logo, portrait) and no map → words only, never a lone flag card.
   // Official statement cards (SPA headline) and logo cards stay.
   if (card.visual === 'flag' && !story.statementCard && config.textWhenNoPicture !== false) {
