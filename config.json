@@ -184,7 +184,8 @@
   "autoClips": false,
   "autoClipMinScore": 3,
   "clipAccounts": [
-    "visegrad24"
+    "visegrad24",
+    "clashreport"
   ],
   "terms": {
     "الحوثيون / الحوثي / أنصار الله / Houthis": "ميليشيا الحوثي الإرهابية (أول مرة في التغريدة، وبعدها: الميليشيا)",

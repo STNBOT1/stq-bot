@@ -88,6 +88,13 @@ async function avatar(username) {
   return r;
 }
 
+// Who an account is (to check a username before using it): name, followers, badge.
+async function userInfo(username) {
+  const u = await (await x()).v2.userByUsername(username, { 'user.fields': ['name', 'public_metrics', 'verified_type', 'description'] });
+  if (!u.data) return null;
+  return { name: u.data.name, followers: (u.data.public_metrics || {}).followers_count || 0, verified: u.data.verified_type || 'none', bio: u.data.description || '' };
+}
+
 async function getTweet(id) {
   const r = await (await x()).v2.singleTweet(id, { 'tweet.fields': ['created_at', 'text'] });
   return r.data;
@@ -184,4 +191,4 @@ async function whoAmI() {
   return me.data.username;
 }
 
-module.exports = { postWithMedia, avatar, deleteTweet, getTweet, searchClips, accountPosts, postWithImage, postWithVideo, replyWithVideo, replyText, whoAmI, appClient, saveTokens, SCOPES, REDIRECT, TOKEN_FILE };
+module.exports = { userInfo, postWithMedia, avatar, deleteTweet, getTweet, searchClips, accountPosts, postWithImage, postWithVideo, replyWithVideo, replyText, whoAmI, appClient, saveTokens, SCOPES, REDIRECT, TOKEN_FILE };

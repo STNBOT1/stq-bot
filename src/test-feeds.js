@@ -27,6 +27,15 @@ const { readFeed } = require('./feeds');
   } catch (e) {
     console.log('FAIL ' + e.message);
   }
+  if ((config.clipAccounts || []).length) {
+    console.log('\n== Clip source accounts (X) ==');
+    for (const u of config.clipAccounts) {
+      try {
+        const i = await require('./x').userInfo(u);
+        console.log(i ? `OK   @${u}: ${i.name}, ${i.followers.toLocaleString()} followers, badge ${i.verified}` : `FAIL @${u}: not found`);
+      } catch (e) { console.log(`FAIL @${u}: ${e.message}`); }
+    }
+  }
   if ((config.xAccounts || []).length) {
     console.log('\n== Official X accounts ==');
     for (const a of config.xAccounts) {
