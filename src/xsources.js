@@ -5,6 +5,19 @@ const X = require('./x');
 
 let lastRun = 0;
 
+// One post of an account as a news item (also used to go through an account's recent videos on request).
+function toItem(acc, p, now = Date.now()) {
+  const text = String(p.text || '').replace(/https?:\/\/\S+/g, '').replace(/\s+/g, ' ').trim();
+  if (!text) return null;
+  return {
+    id: crypto.createHash('sha1').update('x:' + p.id).digest('hex').slice(0, 12),
+    source: acc.name || '@' + acc.username, official: !!acc.official, trusted: !!acc.trusted, strict: !!acc.strict,
+    username: acc.username, mediaOk: !!acc.mediaOk, houthiOk: !!acc.houthiOk, title: text.slice(0, 400), summary: '',
+    time: Date.parse(p.created_at) || now, tweetId: p.id,
+    mediaAll: acc.noMedia ? null : p.mediaAll || null, media: acc.noMedia ? null : p.media || null,
+  };
+}
+
 async function readXAccounts(accounts, state, everySeconds = 60) {
   if (!accounts || !accounts.length) return { items: [], errors: [] };
   const now = Date.now();
@@ -28,6 +41,7 @@ async function readXAccounts(accounts, state, everySeconds = 60) {
           trusted: !!acc.trusted, // a news account the owner trusts: one report is enough to publish
           strict: !!acc.strict, // busy accounts: only major news
           username: acc.username,
+          mediaOk: !!acc.mediaOk, // the owner approved this account's own videos/photos inside our frame
           houthiOk: !!acc.houthiOk, // the owner allowed this account's posts about the Houthis to publish directly
           title: text.slice(0, 400),
           summary: '',
@@ -44,4 +58,4 @@ async function readXAccounts(accounts, state, everySeconds = 60) {
   return { items, errors };
 }
 
-module.exports = { readXAccounts };
+module.exports = { readXAccounts, toItem };

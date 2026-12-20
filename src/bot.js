@@ -266,6 +266,18 @@ async function handleStory(state, s, its, opts = {}) {
   // not a news agency photo of the spokesman.
   // A coalition statement only ever carries the coalition's own media (never another outlet's picture).
   const offMedia = its.filter((i) => i.official && i.media && (s.speaker !== 'coalition' || i.houthiOk));
+  // Accounts the owner approved for their own videos (config mediaOk, e.g. a Taiz reporter): their clip inside our frame,
+  // after the same look as eyewitness clips (right event, no gore, not a compilation, not a news card). Never for Saudi stories.
+  const saudiStory = (s.card && s.card.iso) === 'sa' || /السعودية|الرياض|جدة|أرامكو|ارامكو|aramco|saudi/i.test(s.tweet);
+  if (!offMedia.length && s.speaker !== 'coalition' && !saudiStory) {
+    for (const i of its.filter((x) => x.mediaOk && x.media)) {
+      try {
+        const v = await checkClip(s, { username: i.username, text: i.title, media: i.media }, config.model);
+        console.log(`[bot] @${i.username} own media: ${v.ok ? 'OK' : 'rejected'} - ${v.reason}`);
+        if (v.ok && !v.card) { offMedia.push(i); s.clipSource = `@${i.username} https://x.com/${i.username}/status/${i.tweetId || ''}`; break; }
+      } catch (e) { console.warn('[bot] own media check failed:', e.message); }
+    }
+  }
   // The coalition's own post may not be among the editor's items (it picked SPA's copy): look for it in the pool.
   if (s.speaker === 'coalition' && !offMedia.some((i) => i.houthiOk)) {
     const mine = words(s.summary + ' ' + s.card.headline + ' ' + s.tweet);
@@ -347,6 +359,41 @@ async function handleStory(state, s, its, opts = {}) {
     console.error('[bot] publish failed:', e);
     await notify(`❌ فشل نشر خبر: ${s.summary}\nالسبب: ${e.message}`, { title: 'STQ - خطأ', priority: 4 });
     return false;
+  }
+}
+
+// The owner asked to go through an account's recent videos: `node src/account-clips.js <username> [hours]`.
+// Each video post goes through the editor and every rule (Houthi rule, duplicates, the clip look), then out in our frame.
+const ACCTCLIPS = require('path').join(store.DIR, 'acctclips.json');
+async function handleAccountClips(state) {
+  const fs = require('fs');
+  if (!fs.existsSync(ACCTCLIPS)) return;
+  let list;
+  try { list = JSON.parse(fs.readFileSync(ACCTCLIPS, 'utf8')); } catch { list = []; }
+  fs.rmSync(ACCTCLIPS, { force: true });
+  const { toItem } = require('./xsources');
+  for (const req of Array.isArray(list) ? list : [list]) {
+    const user = String(req.username || '').replace(/^@/, '');
+    const acc = (config.xAccounts || []).find((a) => a.username.toLowerCase() === user.toLowerCase()) || { username: user, name: '@' + user, mediaOk: true, trusted: true };
+    let posts = [];
+    try { posts = await X.accountPosts(acc.username, null, { max: 40, hours: req.hours || 48 }); } catch (e) { await notify(`⚠️ ما قدرت أقرا حساب @${user}: ${e.message}`, { title: 'STQ' }); continue; }
+    const vids = posts.filter((p) => (p.mediaAll || []).some((m) => m.type === 'video')).reverse(); // oldest first
+    await notify(`🔎 @${user}: ${posts.length} تغريدة آخر ${req.hours || 48} ساعة، فيها ${vids.length} بمقاطع. أمرّ عليها وحدة وحدة.`, { title: 'STQ', priority: 2 });
+    let done = 0;
+    for (const p of vids) {
+      const it = toItem({ ...acc, mediaOk: true, trusted: true }, p);
+      if (!it) continue;
+      state.seen[it.id] = Date.now();
+      try {
+        const stories = await decide({ newItems: [it], pool: [], published: state.published.slice(-40), maxStories: 1, model: config.model, terms: config.terms });
+        const st = stories[0];
+        if (!st || st.action === 'skip') { console.log('[acctclips] editor skipped:', it.title.slice(0, 100)); continue; }
+        st.clip_query = '';
+        if (await handleStory(state, st, [it], { clipHours: 48 })) done++;
+        store.save(state);
+      } catch (e) { console.warn('[acctclips]', e.message); }
+    }
+    await notify(`✅ خلصت مقاطع @${user}: نشرت ${done} من ${vids.length}. الباقي: مكرر، أو ادعاء حوثي ينتظر إذنك، أو المقطع ما نجح في الفحص.`, { title: 'STQ' });
   }
 }
 
@@ -449,6 +496,7 @@ async function tick(state) {
     (async () => {
       await retryClips(state).catch((e) => console.error('[clips] retry', e));
       await handleClipRequest(state).catch((e) => console.error('[clipreq]', e));
+      await handleAccountClips(state).catch((e) => console.error('[acctclips]', e));
     })().finally(() => { clipBusy = false; store.save(state); });
   }
   const now = Date.now();

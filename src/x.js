@@ -121,7 +121,7 @@ async function deleteTweet(id) {
 
 // Read the newest posts of a public account (for official sources such as the coalition).
 const userIds = new Map();
-async function accountPosts(username, sinceId) {
+async function accountPosts(username, sinceId, { max = 5, hours } = {}) {
   const c = await x();
   let info = userIds.get(username);
   if (!info) {
@@ -133,10 +133,11 @@ async function accountPosts(username, sinceId) {
   }
   const id = info.id;
   const opts = {
-    max_results: 5, exclude: ['retweets', 'replies'], 'tweet.fields': ['created_at', 'attachments'],
+    max_results: Math.max(5, Math.min(100, max)), exclude: ['retweets', 'replies'], 'tweet.fields': ['created_at', 'attachments'],
     expansions: ['attachments.media_keys'], 'media.fields': ['type', 'url', 'preview_image_url', 'variants', 'width', 'height'],
   };
   if (sinceId) opts.since_id = sinceId;
+  if (hours) opts.start_time = new Date(Date.now() - hours * 3600e3).toISOString();
   const tl = await c.v2.userTimeline(id, opts);
   const posts = (tl.data && tl.data.data) || [];
   cost.xRead(posts.length, 'timeline');

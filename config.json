@@ -226,6 +226,12 @@
       "name": "اليمن الآن",
       "trusted": true,
       "noMedia": true
+    },
+    {
+      "username": "taha_saleh_taiz",
+      "name": "taha_saleh_taiz",
+      "trusted": true,
+      "mediaOk": true
     }
   ],
   "clipSearch": true,
@@ -233,7 +239,8 @@
   "autoClipMinScore": 3,
   "clipAccounts": [
     "visegrad24",
-    "clashreport"
+    "clashreport",
+    "taha_saleh_taiz"
   ],
   "terms": {
     "الحوثيون / الحوثي / أنصار الله / Houthis": "ميليشيا الحوثي الإرهابية (أول مرة في التغريدة، وبعدها: الميليشيا)",
