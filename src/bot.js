@@ -243,13 +243,15 @@ async function handleStory(state, s, its, opts = {}) {
       return false;
     }
   }
+  // Source text, so publish can tell which organisation the story is about (e.g. KSrelief behind "السعودية تدشن...").
+  s._src = its.map((i) => i.title).join(' ').slice(0, 2000);
   // The owner's choice: coalition posts carry no hashtags (no #السعودية / #الرياض), the label says it.
   // Never a Saudi hashtag (the owner's choice): drop #السعودية, #الرياض and other Saudi places, keep the rest.
   s.tweet = s.tweet.replace(/#(?:ال)?(?:سعودية|السعودية|المملكة\S*|رياض|الرياض|جدة|مكة\S*|المدينة_المنورة|الدمام|الشرقية|جازان|جيزان|نجران|أبها|ابها|عسير|تبوك|الطائف|القصيم|حائل|الخبر|الظهران|ينبع|الجوف|الباحة)(?=\s|$)/gu, '').replace(/[ \t]+$/gm, '').replace(/\n+$/, '');
   if (s.speaker === 'coalition') s.tweet = s.tweet.split('\n').filter((l) => !/^\s*(#\S+\s*)+$/.test(l)).join('\n').trim();
   // "التحالف | التحالف: ..." -> "التحالف | ..." (the statement title repeats the label).
   // "إيران | إسلام آباد تعلن ..." -> "إسلام آباد | تعلن ...": the one who announces is the label.
-  s.tweet = s.tweet.replace(/^((?:🚨\s*عاجل|🔴)\s*\|?\s*)([^\n|]+?)\s*(\|\s*|\n)(\S+(?:\s(?!ت|ي)\S+)?)\s+((?:ت|ي)(?:علن|ؤكد|قول|نفي|دين|حذر|كشف|طالب|رفض|توعد|ستدعي|عتزم))/u,
+  s.tweet = s.tweet.replace(/^((?:🚨\s*عاجل|🔴)\s*\|?\s*)([^\n|]+?)\s*(\|\s*|\n)(\S+(?:\s(?!ت|ي)\S+)?)\s+((?:ت|ي)(?:علن|ؤكد|قول|نفي|دين|حذر|كشف|طالب|رفض|توعد|ستدعي|عتزم|دشن|دشّن|طلق|وقع|وقّع|قدم|قدّم|وزع|وزّع|ستقبل|ودع))/u,
     (m, pre, place, sep, who, verb) => (/عاجل/.test(pre) ? `🚨 عاجل | ${who}\n${verb}` : `🔴 ${who} | ${verb}`));
   s.tweet = s.tweet.replace(/^([^\n|]*?)([^\s|]+)\s*\|\s*\2\s*:\s*/u, '$1$2 | ');
   // Official statements: the label at the top of the card names who said it (e.g. "التحالف"), not the country.

@@ -102,9 +102,9 @@ async function publishStory(story, { dryRun, makeVideo }) {
   // Statement of an official account (e.g. the coalition): its logo on the card.
   // An organisation the owner gave an X account for (config orgLogos, e.g. KSrelief): its own logo from X,
   // never a stock photo found by searching its name.
-  if (!story.logo && !story.media && card.visual === 'image') {
+  if (!story.logo && !story.media && ['image', 'flag', 'map'].includes(card.visual)) {
     const im = card.image || {};
-    const hay = [im.wiki, im.label, im.query, card.headline, story.tweet].join(' ');
+    const hay = [im.wiki, im.label, im.query, card.headline, story.tweet, story._src].join(' ');
     const org = (config.orgLogos || []).find((o) => new RegExp(o.match, 'i').test(hay));
     if (org) story = { ...story, logo: { username: org.username, name: org.name } };
   }
