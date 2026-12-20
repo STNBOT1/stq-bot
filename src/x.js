@@ -4,6 +4,7 @@
 const fs = require('fs');
 const path = require('path');
 const { TwitterApi } = require('twitter-api-v2');
+const cost = require('./cost');
 
 const TOKEN_FILE = path.join(__dirname, '..', 'data', 'x-oauth2.json');
 const SCOPES = ['tweet.read', 'tweet.write', 'users.read', 'media.write', 'offline.access'];
@@ -42,6 +43,7 @@ async function postWithImage(text, imagePath, altText, quoteId) {
   const mediaId = await c.v2.uploadMedia(imagePath, { media_type: 'image/png', media_category: 'tweet_image' });
   if (altText) await c.v2.createMediaMetadata(mediaId, { alt_text: { text: altText.slice(0, 1000) } }).catch((e) => console.warn('[x] alt text:', e.message));
   const res = await c.v2.tweet(text, { media: { media_ids: [mediaId] }, ...(quoteId ? { quote_tweet_id: quoteId } : {}) });
+  cost.xPost();
   return res.data.id;
 }
 
@@ -55,6 +57,7 @@ async function postWithMedia(text, files, quoteId) {
       : { media_type: /\.jpe?g$/i.test(f.path) ? 'image/jpeg' : 'image/png', media_category: 'tweet_image' }));
   }
   const res = await c.v2.tweet(text, { media: { media_ids: ids }, ...(quoteId ? { quote_tweet_id: quoteId } : {}) });
+  cost.xPost();
   return res.data.id;
 }
 
@@ -63,6 +66,7 @@ async function postWithVideo(text, videoPath, quoteId) {
   const c = await x();
   const mediaId = await c.v2.uploadMedia(videoPath, { media_type: 'video/mp4', media_category: 'tweet_video' });
   const res = await c.v2.tweet(text, { media: { media_ids: [mediaId] }, ...(quoteId ? { quote_tweet_id: quoteId } : {}) });
+  cost.xPost();
   return res.data.id;
 }
 
@@ -70,11 +74,13 @@ async function replyWithVideo(text, videoPath, toTweetId) {
   const c = await x();
   const mediaId = await c.v2.uploadMedia(videoPath, { media_type: 'video/mp4', media_category: 'tweet_video' });
   const res = await c.v2.reply(text, toTweetId, { media: { media_ids: [mediaId] } });
+  cost.xPost();
   return res.data.id;
 }
 
 async function replyText(text, toTweetId) {
   const res = await (await x()).v2.reply(text, toTweetId);
+  cost.xPost();
   return res.data.id;
 }
 
@@ -83,6 +89,7 @@ const avatars = new Map();
 async function avatar(username) {
   if (avatars.has(username)) return avatars.get(username);
   const u = await (await x()).v2.userByUsername(username, { 'user.fields': ['profile_image_url', 'name'] });
+  cost.xLookup();
   const r = u.data && u.data.profile_image_url ? { url: u.data.profile_image_url.replace('_normal', '_400x400'), name: u.data.name } : null;
   avatars.set(username, r);
   return r;
@@ -97,6 +104,7 @@ async function userInfo(username) {
 
 async function getTweet(id) {
   const r = await (await x()).v2.singleTweet(id, { 'tweet.fields': ['created_at', 'text'] });
+  cost.xLookup();
   return r.data;
 }
 
@@ -111,6 +119,7 @@ async function accountPosts(username, sinceId) {
   let info = userIds.get(username);
   if (!info) {
     const u = await c.v2.userByUsername(username, { 'user.fields': ['verified_type'] });
+    cost.xLookup();
     if (!u.data) throw new Error(`@${username} not found`);
     info = { id: u.data.id, verifiedType: u.data.verified_type || 'none' }; // 'government' = grey check
     userIds.set(username, info);
@@ -123,6 +132,7 @@ async function accountPosts(username, sinceId) {
   if (sinceId) opts.since_id = sinceId;
   const tl = await c.v2.userTimeline(id, opts);
   const posts = (tl.data && tl.data.data) || [];
+  cost.xRead(posts.length, 'timeline');
   const media = new Map((((tl.data && tl.data.includes) || {}).media || []).map((m) => [m.media_key, m]));
   for (const p of posts) {
     const keys = (p.attachments && p.attachments.media_keys) || [];
@@ -188,6 +198,7 @@ async function searchClipsOnce(query, { hours = 6, max = 3, photos = false } = {
     'user.fields': ['username', 'name'],
   });
   const raw = res.data || {};
+  cost.xRead((raw.data || []).length, 'search');
   const media = new Map(((raw.includes || {}).media || []).map((m) => [m.media_key, m]));
   const users = new Map(((raw.includes || {}).users || []).map((u) => [u.id, u]));
   const out = [];

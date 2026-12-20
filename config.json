@@ -248,5 +248,15 @@
   },
   "clipStyle": "c",
   "cardLayout": "visual",
-  "clipAllowWatermark": true
+  "clipAllowWatermark": true,
+  "prices": {
+    "claudeIn": 0.1,
+    "claudeCacheRead": 0.01,
+    "claudeCacheWrite": 0.125,
+    "claudeOut": 0.5,
+    "xRead": 0.005,
+    "xPost": 0.015,
+    "xLookup": 0.01,
+    "serverMonthly": 6
+  }
 }

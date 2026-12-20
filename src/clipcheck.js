@@ -7,6 +7,7 @@ const { execFileSync } = require('child_process');
 const ffmpeg = require('ffmpeg-static');
 const Anthropic = require('@anthropic-ai/sdk');
 
+const cost = require('./cost');
 const client = new Anthropic({ apiKey: (process.env.ANTHROPIC_API_KEY || '').trim() });
 
 const SCHEMA = {
@@ -75,6 +76,7 @@ Answer strictly:
       ],
     }],
   });
+  cost.claude(res.usage, 'clips');
   const j = JSON.parse(res.content.filter((b) => b.type === 'text').map((b) => b.text).join(''));
   // The owner's choice (config clipAllowWatermark): a channel logo is allowed, it stays visible (we never hide it).
   const logoOk = !!require('../config.json').clipAllowWatermark;

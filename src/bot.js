@@ -10,6 +10,7 @@ const { publishStory, publishClip } = require('./publish');
 const { checkClip } = require('./clipcheck');
 const X = require('./x');
 const { notify, readApprovals } = require('./notify');
+const cost = require('./cost');
 const { isHouthiClaim, isVerified, isSaudiSensitive, SAUDI_WORD } = require('./rules');
 const { closeBrowser } = require('./render');
 
@@ -406,6 +407,7 @@ async function retryClips(state) {
 
 let clipBusy = false;
 async function tick(state) {
+  await cost.dailyReport(notify).catch((e) => console.warn('[cost]', e.message));
   await handleApprovals(state);
   await handleRedo(state).catch((e) => console.error('[redo]', e));
   // Clip searches and checks take minutes: run them on the side so news is never held up by them.

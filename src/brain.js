@@ -1,6 +1,7 @@
 // Asks Claude which new stories to publish and writes the Arabic tweet + card text.
 const Anthropic = require('@anthropic-ai/sdk');
 
+const cost = require('./cost');
 const client = new Anthropic({ apiKey: (process.env.ANTHROPIC_API_KEY || '').trim() });
 
 const SYSTEM = `You are the news editor of "STQ" (@STQ_sa), a Saudi Arabic-language breaking-news account on X. Slogan: "ما نجنبك شي."
@@ -147,6 +148,7 @@ async function decide({ newItems, pool, published, maxStories, model, focus, ter
   }
   const text = response.content.filter((b) => b.type === 'text').map((b) => b.text).join('');
   const u = response.usage || {};
+  cost.claude(response.usage, 'brain');
   console.log(`[brain] tokens in=${u.input_tokens} cached=${u.cache_read_input_tokens || 0} out=${u.output_tokens}`);
   return JSON.parse(text).stories || [];
 }

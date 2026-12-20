@@ -106,7 +106,8 @@ case "$1" in
   keys)    nano .env && systemctl restart stq-bot ;;
   x-login) node src/x-login.js && systemctl restart stq-bot ;;
   config)  nano config.json && systemctl restart stq-bot ;;
-  *) echo "stq test | log | x-login | live | dry | restart | stop | start | update | keys | config" ;;
+  cost)    node src/cost.js ;;
+  *) echo "stq test | log | cost | x-login | live | dry | restart | stop | start | update | keys | config" ;;
 esac
 CMD
 chmod +x /usr/local/bin/stq
