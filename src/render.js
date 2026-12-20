@@ -49,7 +49,9 @@ function buildHtml(it) {
   const hasFlag = !!iso && fs.existsSync(flagF);
   const med = it.mediaFile && fs.existsSync(it.mediaFile) ? it.mediaFile : null; // photo or video poster
   const ppl = !med && it.visual === 'people' ? (it.peopleImgs || []).filter((x) => x.file && fs.existsSync(x.file)).slice(0, 2) : [];
-  const vis = !!num && !med && !ppl.length && (it.visual || 'map') === 'map';
+  // A map needs a country, or (for the sea, an ocean, a strait) just the coordinates of the spot.
+  const atSea = !num && it.lat != null && it.lon != null;
+  const vis = (!!num || atSea) && !med && !ppl.length && (it.visual || 'map') === 'map';
   const flagBox = !med && !ppl.length && !vis && hasFlag;
   const box = vis || ppl.length > 0 || flagBox; // something drawn on the left
   const u = !!it.urgent;
@@ -98,9 +100,10 @@ ${med ? `<div class="media"><img src="${url(med)}"></div>` : ''}${peopleHtml}${f
 const W=${MW},H=${MH},NUM=${JSON.stringify(num)},LAT=${hasPin ? Number(it.lat) : 'null'},LON=${hasPin ? Number(it.lon) : 'null'};
 let feats,target,s0,c0,s1;
 if(TOPO){feats=topojson.feature(TOPO,TOPO.objects.countries).features;target=feats.find(f=>String(f.id)===String(NUM));
+ if(!target&&LAT!=null){target=d3.geoCircle().center([LON,LAT]).radius(14)();var SEA=true;}
  if(!target){TOPO=null;}else{
  const pr=d3.geoMercator().fitExtent([[30,30],[W-30,H-30]],target);s0=pr.scale();c0=pr.invert([W/2,H/2]);
- s1=LAT!=null?Math.max(s0*2.2,(W/(7*Math.PI/180))):s0;}}
+ s1=LAT!=null&&!SEA?Math.max(s0*2.2,(W/(7*Math.PI/180))):s0;}}
 window.draw=function(z){if(!TOPO)return;const e=z*z*(3-2*z);const s=s0*Math.pow(s1/s0,e);
  const cx=LAT!=null?[c0[0]+(LON-c0[0])*e,c0[1]+(LAT-c0[1])*e]:c0;
  const pr=d3.geoMercator().scale(s).center(cx).translate([W/2,H/2]);const g=d3.geoPath(pr);
