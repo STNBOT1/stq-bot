@@ -191,8 +191,11 @@ async function handleStory(state, s, its, opts = {}) {
     return false;
   }
   // Use the photo/video of an official account that reported the story (inside our frame).
-  const withMedia = its.find((i) => i.official && i.media);
-  if (withMedia) s.media = withMedia.media;
+  // The speaker's own media first: for a coalition statement, the coalition's post (its statement card),
+  // not a news agency photo of the spokesman.
+  const offMedia = its.filter((i) => i.official && i.media);
+  const withMedia = offMedia.find((i) => i.houthiOk && s.speaker === 'coalition') || offMedia.find((i) => i.houthiOk) || offMedia[0];
+  if (withMedia) { s.media = withMedia.media; s.mediaFromSpeaker = !!withMedia.houthiOk; }
   // Auto clips: look for an eyewitness video first and post the story with it instead of the card.
   let searched = false;
   if (config.autoClips && config.clipSearch && !s.media && s.clip_query) {

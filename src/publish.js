@@ -30,6 +30,17 @@ async function download(u, file, maxBytes = 300 * 1024 * 1024) {
   return file;
 }
 
+const firstHeadline = (story) => (story.card && story.card.headline) || story.summary || '';
+// Height > width (a statement page)? Read from ffmpeg's report of the image size.
+function isTall(file) {
+  try {
+    const { spawnSync } = require('child_process');
+    const out = spawnSync(require('ffmpeg-static'), ['-hide_banner', '-i', file], { encoding: 'utf8' }).stderr || '';
+    const m = out.match(/, (\d{2,5})x(\d{2,5})[ ,]/);
+    return !!m && Number(m[2]) > Number(m[1]) * 1.05;
+  } catch { return false; }
+}
+
 // A story whose official source posted a photo or video: put that media inside our frame
 // and post it as the main tweet. Returns null if anything fails (the normal card is used instead).
 async function publishWithMedia(story, dir, card, dryRun) {
@@ -38,6 +49,12 @@ async function publishWithMedia(story, dir, card, dryRun) {
   const overlay = await renderOverlay({ ...card, style: config.clipStyle }, dir);
   if (m.type === 'photo') {
     const photo = await download(m.url + (m.url.includes('?') ? '' : '?name=large'), path.join(dir, 'source.jpg'));
+    // A statement card (a page of text, taller than wide) from the speaker itself: posted as it is,
+    // our frame would shrink the text until nobody can read it.
+    if (story.mediaFromSpeaker && isTall(photo)) {
+      if (dryRun) return { image: photo };
+      return { tweetId: await X.postWithImage(story.tweet, photo, firstHeadline(story)), image: photo };
+    }
     const image = composeMedia(overlay, photo, dir, { video: false });
     if (dryRun) return { image };
     return { tweetId: await X.postWithImage(story.tweet, image), image };
