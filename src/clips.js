@@ -9,5 +9,10 @@ const query = words.join(' ').trim();
 if (!id || !query) { console.log('usage: node src/clips.js <رابط التغريدة> "كلمات البحث"'); process.exit(1); }
 const dir = path.join(__dirname, '..', 'data');
 fs.mkdirSync(dir, { recursive: true });
-fs.writeFileSync(path.join(dir, 'clipreq.json'), JSON.stringify({ tweetId: id[1], query, at: Date.now() }));
+// A queue: several requests in a row are all kept, the bot does them one by one.
+const file = path.join(dir, 'clipreq.json');
+let list = [];
+try { const old = JSON.parse(fs.readFileSync(file, 'utf8')); list = Array.isArray(old) ? old : [old]; } catch {}
+list.push({ tweetId: id[1], query, at: Date.now() });
+fs.writeFileSync(file, JSON.stringify(list));
 console.log(`OK: البوت بيدوّر مقاطع وصور لـ "${query}" خلال دقيقة. تابع الإشعارات.`);

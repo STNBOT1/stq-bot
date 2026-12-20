@@ -232,9 +232,15 @@ const CLIPREQ = require('path').join(store.DIR, 'clipreq.json');
 async function handleClipRequest(state) {
   const fs = require('fs');
   if (!fs.existsSync(CLIPREQ)) return;
-  let req;
-  try { req = JSON.parse(fs.readFileSync(CLIPREQ, 'utf8')); } catch { req = {}; }
+  let list;
+  try { list = JSON.parse(fs.readFileSync(CLIPREQ, 'utf8')); } catch { list = []; }
   fs.rmSync(CLIPREQ, { force: true });
+  for (const req of Array.isArray(list) ? list : [list]) {
+    try { await clipRequest(state, req); } catch (e) { console.warn('[clipreq] failed:', e.message); }
+  }
+}
+
+async function clipRequest(state, req) {
   if (!req.tweetId || !req.query) return;
   const t = await X.getTweet(req.tweetId);
   if (!t) { await notify('⚠️ ما لقيت التغريدة: ' + req.tweetId, { title: 'STQ' }); return; }
