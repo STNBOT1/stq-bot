@@ -74,8 +74,10 @@ Answer strictly:
     }],
   });
   const j = JSON.parse(res.content.filter((b) => b.type === 'text').map((b) => b.text).join(''));
-  const ok = j.shows_event && !j.logo_or_watermark && !j.compilation && !j.graphic;
-  return { ok, reason: j.reason };
+  // The owner's choice (config clipAllowWatermark): a channel logo is allowed, it stays visible (we never hide it).
+  const logoOk = !!require('../config.json').clipAllowWatermark;
+  const ok = j.shows_event && (logoOk || !j.logo_or_watermark) && !j.compilation && !j.graphic;
+  return { ok, reason: j.reason, logo: j.logo_or_watermark };
 }
 
 module.exports = { checkClip };

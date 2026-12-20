@@ -52,11 +52,14 @@ async function handleApprovals(state) {
 // After a news post: look for eyewitness videos on X and send the best few to the phone.
 // Nothing is posted until the owner taps "استخدمه" on one of them.
 // Houthi media and outlets aligned with them never; TV channels and agencies own their footage, so not theirs either.
-const BAD_SOURCE = new RegExp([
+// Houthi media and outlets aligned with them: never, whatever the settings.
+const HOUTHI_MEDIA = [
   'houthi', 'ansar', 'masirah', 'الحوثي', 'أنصار الله', 'انصار الله', 'المسيرة', 'سبأ',
   'mayadeen', 'الميادين', 'almanar', 'المنار', 'press ?tv', 'alalam', 'قناة العالم', 'tasnim', 'تسنيم', 'farsnews', 'وكالة فارس', 'saba',
-  'aljazeera', 'الجزيرة', 'alarabiya', 'العربية', 'alhadath', 'الحدث', 'skynews', 'سكاي نيوز', 'bbc', 'cnn', 'reuters', 'رويترز', 'afp', 'france ?24', 'rt_arabic', 'rtarabic', 'asharq', 'الشرق',
-].join('|'), 'i');
+];
+// TV channels and agencies: only when the owner allows clips with a channel logo (config clipAllowWatermark).
+const TV = ['aljazeera', 'الجزيرة', 'alarabiya', 'العربية', 'alhadath', 'الحدث', 'skynews', 'سكاي نيوز', 'bbc', 'cnn', 'reuters', 'رويترز', 'afp', 'france ?24', 'rt_arabic', 'rtarabic', 'asharq', 'الشرق'];
+const BAD_SOURCE = new RegExp((config.clipAllowWatermark ? HOUTHI_MEDIA : HOUTHI_MEDIA.concat(TV)).join('|'), 'i');
 // Eyewitness videos for a story, safest first: not ours, not Houthi or TV/agency accounts, no Houthi claim.
 async function findClips(story, hours) {
   let found = [];
@@ -91,7 +94,7 @@ async function findClips(story, hours) {
       try {
         const v = await checkClip(story, { ...c, media: m }, config.model);
         console.log(`[clips] @${c.username} ${m.type}: ${v.ok ? 'OK' : 'rejected'} - ${v.reason}`);
-        if (v.ok) { ok.push(m); why.push(v.reason); }
+        if (v.ok) { ok.push(m); why.push(v.reason + (v.logo ? ' 🏷️ عليه شعار' : '')); }
       } catch (e) {
         console.warn('[clips] check failed:', e.message);
       }

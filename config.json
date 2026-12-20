@@ -198,5 +198,6 @@
     "التحالف / Coalition": "تحالف دعم الشرعية في اليمن (أول مرة، وبعدها: التحالف)"
   },
   "clipStyle": "c",
-  "cardLayout": "visual"
+  "cardLayout": "visual",
+  "clipAllowWatermark": true
 }
