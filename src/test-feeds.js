@@ -33,8 +33,7 @@ const { readFeed } = require('./feeds');
       try {
         const posts = await require('./x').accountPosts(a.username);
         const p = posts[0];
-        const badge = posts.verifiedType === 'government' ? 'GOV✔' : 'NO-GOV-BADGE(' + posts.verifiedType + ')';
-        console.log(`${badge === 'GOV✔' || a.anyBadge ? 'OK  ' : 'WARN'} @${a.username} ${badge}: ${p ? new Date(p.created_at).toLocaleString() : 'no posts'}`);
+        console.log(`OK   @${a.username}${a.official ? ' (official)' : ''}: ${p ? 'last post ' + new Date(p.created_at).toLocaleString() : 'no posts'}`);
       } catch (e) {
         console.log(`FAIL @${a.username}: ${e.message}`);
       }
