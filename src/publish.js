@@ -120,18 +120,27 @@ async function publishStory(story, { dryRun, makeVideo }) {
     if (!card.peopleImgs.length) card.visual = 'flag'; // no free photo: flag instead of a map
   }
   const image = await renderImage(card, dir);
+  // Picture-only map cards: an animated video, the camera coming down from above onto the place.
+  let zoomVideo = null;
+  if (card.layout === 'visual' && (card.visual || 'map') === 'map' && (card.iso || (card.lat != null && card.lon != null)) && config.mapVideo !== false) {
+    try { zoomVideo = await renderVideo(card, dir); } catch (e) { console.warn('[publish] map video failed, using the picture:', e.message); }
+  }
 
   if (dryRun) {
     let video = null;
     if (makeVideo) video = await renderVideo(card, dir);
     await notify(`🧪 تجربة (ما نشرت): ${firstLine}\n\n${story.tweet}\n\nالملفات: ${dir}`, { title: 'STQ - تجربة' });
-    return { tweetId: null, url: null, dir, image, video };
+    return { tweetId: null, url: null, dir, image, video: video || zoomVideo };
   }
 
   // Photo credits (the licences require them) go in the image description, not on the card.
   const credits = (card.peopleImgs || []).filter((p) => p.credit).map((p) => `${p.name}: ${p.credit}`).join(' · ');
   const alt = `${card.headline || ''}${credits ? '\nالصور: ' + credits : ''}`;
-  const tweetId = await X.postWithImage(story.tweet, image, alt);
+  let tweetId = null;
+  if (zoomVideo) {
+    try { tweetId = await X.postWithVideo(story.tweet, zoomVideo); } catch (e) { console.warn('[publish] map video upload failed, posting the picture:', e.message); }
+  }
+  if (!tweetId) tweetId = await X.postWithImage(story.tweet, image, alt);
   const url = `https://x.com/STQ_sa/status/${tweetId}`;
   await notify(`✅ نشرت خبر: ${firstLine}\n${url}`, { title: story.urgent ? 'STQ - عاجل' : 'STQ', priority: story.urgent ? 4 : 3, click: url });
 

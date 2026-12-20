@@ -100,7 +100,7 @@ p{margin:18px 0 0;font-size:${med ? 30 : 38}px;line-height:1.45;font-weight:700;
 .mapbox{left:0;top:0;width:${MW}px;height:${MH}px;border:none}
 .flagbox{left:262px;top:120px;width:620px;height:465px;box-shadow:0 10px 30px rgba(0,0,0,.25)}
 .ppl{left:372px;top:150px;transform:scale(1.25);transform-origin:center top}
-.pin{transform:translate(-50%,-100%) scale(1.6);transform-origin:50% 100%}.ring{width:34px;height:34px;border-width:4px}
+.pin{transform:translate(-50%,-100%) translateY(calc((1 - var(--pin))*-80px)) scale(1.6);transform-origin:50% 100%}.ring{width:34px;height:34px;border-width:4px}
 .vband{position:absolute;top:0;bottom:0;right:0;width:96px;background:${P.bg};display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:26px 0;box-sizing:border-box;direction:ltr;z-index:5}
 .vsadu{position:absolute;top:0;right:96px;line-height:0;z-index:5}.vh{writing-mode:vertical-rl;transform:rotate(180deg);font-size:22px;font-weight:700}
 .vbox{border:3px solid ${P.ink};padding:0 6px 3px;font-size:26px;font-weight:900;line-height:.9}
@@ -118,8 +118,10 @@ if(TOPO){feats=topojson.feature(TOPO,TOPO.objects.countries).features;target=fea
  if(!target){TOPO=null;}else{
  const pr=d3.geoMercator().fitExtent([[30,30],[W-30,H-30]],target);s0=pr.scale();c0=pr.invert([W/2,H/2]);
  s1=LAT!=null&&!SEA?${V ? "s0*1.3" : "Math.max(s0*2.2,(W/(7*Math.PI/180)))"}:s0;}}
-window.draw=function(z){if(!TOPO)return;const e=z*z*(3-2*z);const s=s0*Math.pow(s1/s0,e);
- const cx=LAT!=null?[c0[0]+(LON-c0[0])*e,c0[1]+(LAT-c0[1])*e]:c0;
+window.draw=function(z){if(!TOPO)return;const e=z*z*(3-2*z);${V ? `
+ // Camera from above: start over the whole region of the world, come straight down onto the spot.
+ const SW=W/(2*Math.PI)*1.1;const s=SW*Math.pow(s1/SW,e);const cx=LAT!=null?[LON,LAT]:c0;` : `const s=s0*Math.pow(s1/s0,e);
+ const cx=LAT!=null?[c0[0]+(LON-c0[0])*e,c0[1]+(LAT-c0[1])*e]:c0;`}
  const pr=d3.geoMercator().scale(s).center(cx).translate([W/2,H/2]);const g=d3.geoPath(pr);
  let h='';for(const f of feats){h+='<path d="'+g(f)+'" fill="'+(f===target?'${P.ink}':'${P.land}')+'" stroke="${P.bg}" stroke-width="1.2"/>';}
  document.getElementById('m').innerHTML=h;
@@ -170,6 +172,23 @@ async function renderVideo(item, outDir) {
   fs.mkdirSync(fd, { recursive: true });
   try {
     const c = await pg.$('#c');
+    if (item.layout === 'visual') {
+      // 6 s: the camera comes down from above onto the place (3 s), the pin drops, its ring pulses.
+      const N = 144; // 24 fps: smooth enough, and a third quicker to make
+      for (let i = 0; i < N; i++) {
+        const t = i / 24;
+        const bl = Math.floor(t * 2) % 2 ? 0.15 : 1;
+        const z = Math.min(Math.max((t - 0.3) / 3, 0), 1);
+        const pin = Math.min(Math.max((t - 3.3) / 0.5, 0), 1);
+        const r = 1 + ((t - 3.8) > 0 ? ((t - 3.8) * 1.2) % 2.4 : 0);
+        await pg.evaluate(([bl, z, pin, r]) => {
+          draw(z);
+          const e = document.getElementById('c');
+          e.style.setProperty('--p', 1); e.style.setProperty('--b', bl); e.style.setProperty('--pin', pin); e.style.setProperty('--r', r);
+        }, [bl, z, pin, r]);
+        await c.screenshot({ path: path.join(fd, 'f' + String(i).padStart(4, '0') + '.jpg'), type: 'jpeg', quality: 92 });
+      }
+    } else {
     const N = 240;
     for (let i = 0; i < N; i++) {
       const t = i / 30, x = Math.min(t / 1.2, 1), p = 1 - Math.pow(1 - x, 3);
@@ -184,11 +203,13 @@ async function renderVideo(item, outDir) {
       }, [p, bl, z, pin, r]);
       await c.screenshot({ path: path.join(fd, 'f' + String(i).padStart(4, '0') + '.png') });
     }
+    }
   } finally {
     await pg.close();
   }
   const file = path.join(outDir, 'card.mp4');
-  execFileSync(ffmpeg, ['-loglevel', 'error', '-y', '-framerate', '30', '-i', path.join(fd, 'f%04d.png'),
+  const ext = item.layout === 'visual' ? 'jpg' : 'png';
+  execFileSync(ffmpeg, ['-loglevel', 'error', '-y', '-framerate', item.layout === 'visual' ? '24' : '30', '-i', path.join(fd, 'f%04d.' + ext),
     '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', file]);
   fs.rmSync(fd, { recursive: true, force: true });
   return file;
