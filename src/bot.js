@@ -342,9 +342,15 @@ const REDO = require('path').join(store.DIR, 'redo.json');
 async function handleRedo(state) {
   const fs = require('fs');
   if (!fs.existsSync(REDO)) return;
-  let req;
-  try { req = JSON.parse(fs.readFileSync(REDO, 'utf8')); } catch { req = {}; }
+  let list;
+  try { list = JSON.parse(fs.readFileSync(REDO, 'utf8')); } catch { list = []; }
   fs.rmSync(REDO, { force: true });
+  for (const req of Array.isArray(list) ? list : [list]) {
+    try { await redoOne(state, req); } catch (e) { console.error('[redo]', e); }
+  }
+}
+
+async function redoOne(state, req) {
   const q = String(req.query || '').trim();
   if (!q) return;
   // Any word matches (roughly: without "ال" and the last letters), the editor then picks the story the owner meant.

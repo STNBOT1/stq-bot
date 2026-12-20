@@ -10,5 +10,10 @@ const query = args.filter((a) => a !== '--clips').join(' ').trim();
 if (!query) { console.log('usage: node src/redo.js "كلمات الخبر" [--clips]'); process.exit(1); }
 const dir = path.join(__dirname, '..', 'data');
 fs.mkdirSync(dir, { recursive: true });
-fs.writeFileSync(path.join(dir, 'redo.json'), JSON.stringify({ query, clips, at: Date.now() }));
+// A queue: several requests in a row are all kept, the bot does them one by one.
+const file = path.join(dir, 'redo.json');
+let list = [];
+try { const old = JSON.parse(fs.readFileSync(file, 'utf8')); list = Array.isArray(old) ? old : [old]; } catch {}
+list.push({ query, clips, at: Date.now() });
+fs.writeFileSync(file, JSON.stringify(list));
 console.log(`OK: البوت بيدور "${query}"${clips ? ' ويدور مقاطع' : ''} خلال دقيقة. تابع الإشعارات.`);
