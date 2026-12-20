@@ -45,24 +45,30 @@ async function wikidataFiles(title) {
 }
 
 async function commonsSearch(query) {
-  const j = await getJson(`${COMMONS}&generator=search&gsrnamespace=6&gsrlimit=8&gsrsearch=${encodeURIComponent(query + ' filetype:bitmap')}&prop=info`);
+  const j = await getJson(`${COMMONS}&generator=search&gsrnamespace=6&gsrlimit=12&gsrsearch=${encodeURIComponent(query + ' filetype:bitmap')}&prop=info`);
   return ((j.query || {}).pages || []).sort((a, b) => (a.index || 0) - (b.index || 0)).map((p) => p.title);
 }
 
-async function topicImage({ wiki = '', query = '', logo = false } = {}) {
-  const key = (wiki || query).replace(/[^\w.-]+/g, '_').slice(0, 80) + (logo ? '_logo' : '');
-  if (!key.replace(/_/g, '')) return null;
-  fs.mkdirSync(DIR, { recursive: true });
-  const meta = path.join(DIR, key + '.json');
-  if (fs.existsSync(meta)) {
-    const m = JSON.parse(fs.readFileSync(meta, 'utf8'));
-    const age = Date.now() - fs.statSync(meta).mtimeMs;
-    if (m.file && fs.existsSync(m.file) && age < 30 * 86400e3) return m;
-    if (!m.file && age < 86400e3) return null;
-  }
-  const save = (m) => { fs.writeFileSync(meta, JSON.stringify(m)); return m.file ? m : null; };
+// Pictures used lately: a photo is not used again for a few days, so the feed does not show the same picture
+// on every story about the same place or subject (logos may repeat: they are the organisation's sign).
+const USED = path.join(DIR, 'used.json');
+const REUSE_DAYS = 4;
+function usedList() { try { return JSON.parse(fs.readFileSync(USED, 'utf8')); } catch { return {}; } }
+function markUsed(name) {
+  const u = usedList();
+  u[name] = Date.now();
+  for (const [k, t] of Object.entries(u)) if (Date.now() - t > 30 * 86400e3) delete u[k];
+  fs.writeFileSync(USED, JSON.stringify(u));
+}
+const fileKey = (name) => String(name).replace(/^File:/i, '').replace(/[^\w.-]+/g, '_').slice(0, 90);
 
-  const tries = []; // [fileName, isLogo]
+// Candidate pictures for a subject: [fileName, isLogo], kept 7 days to spare the Wikimedia API.
+async function candidates({ wiki, query, logo }, key) {
+  const meta = path.join(DIR, key + '.cand.json');
+  if (fs.existsSync(meta) && Date.now() - fs.statSync(meta).mtimeMs < 7 * 86400e3) {
+    try { return JSON.parse(fs.readFileSync(meta, 'utf8')); } catch {}
+  }
+  const tries = [];
   if (wiki) {
     try {
       const f = await wikidataFiles(wiki);
@@ -70,23 +76,48 @@ async function topicImage({ wiki = '', query = '', logo = false } = {}) {
       else { if (f.image) tries.push([f.image, false]); if (f.logo) tries.push([f.logo, true]); }
     } catch (e) { console.warn('[images] wikidata', wiki, e.message); }
   }
-  if (query) {
-    try { for (const t of (await commonsSearch(query)).slice(0, 5)) tries.push([t, false]); } catch (e) { console.warn('[images] search', query, e.message); }
+  // Several searches can be given, separated by "|" (e.g. "C-17 Globemaster unloading | military cargo aircraft").
+  for (const q of String(query || '').split('|').map((x) => x.trim()).filter(Boolean).slice(0, 3)) {
+    try { for (const t of (await commonsSearch(q)).slice(0, 8)) if (!tries.some((x) => x[0] === t)) tries.push([t, false]); } catch (e) { console.warn('[images] search', q, e.message); }
   }
-  for (const [name, isLogo] of tries) {
+  if (tries.length) fs.writeFileSync(meta, JSON.stringify(tries));
+  return tries;
+}
+
+async function topicImage({ wiki = '', query = '', logo = false } = {}) {
+  const key = (wiki || query).replace(/[^\w.-]+/g, '_').slice(0, 80) + (logo ? '_logo' : '');
+  if (!key.replace(/_/g, '')) return null;
+  fs.mkdirSync(DIR, { recursive: true });
+  const all = await candidates({ wiki, query, logo }, key);
+  if (!all.length) { console.log('[images] nothing found for', wiki || query); return null; }
+  // Fresh pictures first (logos always allowed); if every photo was used lately, the one used longest ago.
+  const used = usedList();
+  const fresh = all.filter(([n, isLogo]) => isLogo || !used[n] || Date.now() - used[n] > REUSE_DAYS * 86400e3);
+  const stale = all.filter((x) => !fresh.includes(x)).sort((a, b) => (used[a[0]] || 0) - (used[b[0]] || 0));
+  for (const [name, isLogo] of [...fresh, ...stale]) {
     try {
-      const info = await fileInfo(name, { logo: isLogo });
-      if (!info) continue;
-      const r = await fetch(info.url, { headers: UA, signal: AbortSignal.timeout(30000) });
-      if (!r.ok) continue;
-      const file = path.join(DIR, key + (/\.png$/i.test(info.url) ? '.png' : '.jpg'));
-      fs.writeFileSync(file, Buffer.from(await r.arrayBuffer()));
+      const fk = fileKey(name);
+      const infoFile = path.join(DIR, 'f_' + fk + '.json');
+      let m = null;
+      if (fs.existsSync(infoFile)) { m = JSON.parse(fs.readFileSync(infoFile, 'utf8')); if (m.bad || !fs.existsSync(m.file || '')) m = m.bad ? m : null; }
+      if (m && m.bad) continue;
+      if (!m) {
+        const info = await fileInfo(name, { logo: isLogo });
+        if (!info) { fs.writeFileSync(infoFile, JSON.stringify({ bad: true })); continue; }
+        const r = await fetch(info.url, { headers: UA, signal: AbortSignal.timeout(30000) });
+        if (!r.ok) continue;
+        const file = path.join(DIR, 'f_' + fk + (/\.png$/i.test(info.url) ? '.png' : '.jpg'));
+        fs.writeFileSync(file, Buffer.from(await r.arrayBuffer()));
+        m = { file, credit: info.credit, logo: isLogo, source: name };
+        fs.writeFileSync(infoFile, JSON.stringify(m));
+      }
+      if (!isLogo) markUsed(name);
       console.log('[images]', wiki || query, '->', name);
-      return save({ wiki, query, file, credit: info.credit, logo: isLogo, source: name });
+      return { wiki, query, ...m };
     } catch (e) { console.warn('[images]', name, e.message); }
   }
   console.log('[images] nothing free for', wiki || query);
-  return save({ wiki, query });
+  return null;
 }
 
 module.exports = { topicImage };

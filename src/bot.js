@@ -42,7 +42,7 @@ async function handleApprovals(state) {
     state.held = state.held.filter((x) => x.id !== id);
     try {
       const r = await publishStory(h.story, { dryRun: DRY, makeVideo: config.makeVideo });
-      state.published.push({ at: Date.now(), summary: h.story.summary, url: r.url });
+      state.published.push({ at: Date.now(), summary: h.story.summary, headline: (h.story.card || {}).headline, url: r.url, media: !!h.story.media, story: { summary: h.story.summary, tweet: h.story.tweet, card: h.story.card, urgent: h.story.urgent } });
       if (!h.story.media && r.tweetId) await suggestClips(state, h.story, r.tweetId, h.clipHours || 6);
     } catch (e) {
       await notify(`❌ فشل نشر الخبر اللي وافقت عليه: ${e.message}`, { title: 'STQ - خطأ', priority: 4 });
@@ -170,6 +170,22 @@ function overlap(a, b) {
   return n / Math.min(a.size, b.size);
 }
 
+// The coalition posted its video/pictures after we had published the story without them (trusted accounts
+// are often faster): offer the coalition's media as its own post, one tap (the owner decides; never automatic).
+async function offerCoalitionMedia(state, cm, dup, s) {
+  if (dup.media || dup.mediaOffered) return;
+  const base = s || dup.story;
+  if (!base || !base.tweet) return;
+  dup.mediaOffered = true;
+  const st = { ...base, speaker: 'coalition', media: cm.media, mediaAll: cm.mediaAll, mediaRaw: cm.mediaAll, mediaFromSpeaker: true, card: { ...(base.card || {}), place: 'التحالف' } };
+  st.tweet = st.tweet.split('\n').filter((l) => !/^\s*(#\S+\s*)+$/.test(l)).join('\n').trim();
+  const id = crypto.randomBytes(3).toString('hex');
+  state.held.push({ id, at: Date.now(), story: st });
+  state.held = state.held.slice(-50);
+  const kinds = cm.mediaAll.map((m) => (m.type === 'video' ? 'مقطع' : 'صورة'));
+  await notify(`🎬 التحالف نزل ${kinds.length > 1 ? kinds.length + ' مرفقات' : kinds[0]} للخبر اللي نشرناه بدونها:\n${base.summary || ''}\n\n${st.tweet}\n\nتبيها تنزل في تغريدة؟ اضغط ✅`, { title: 'STQ - مرفقات التحالف', click: dup.url || undefined, approveId: id, priority: 4 });
+}
+
 // One story from the editor: Houthi rule, verification, publish, clip suggestions. Returns true if posted.
 async function handleStory(state, s, its, opts = {}) {
   const now = Date.now();
@@ -216,8 +232,17 @@ async function handleStory(state, s, its, opts = {}) {
     const clear = ALLCLEAR.test(s.summary + ' ' + s.card.headline + ' ' + s.tweet);
     const dup = state.published.find((p) => now - p.at < 18 * 3600e3 && overlap(mine, words(p.summary + ' ' + (p.headline || ''))) >= 0.5
       && clear === ALLCLEAR.test(p.summary + ' ' + (p.headline || '')));
-    if (dup) { console.log('[bot] already published, skipped:', s.summary, '~', dup.summary); return false; }
+    if (dup) {
+      console.log('[bot] already published, skipped:', s.summary, '~', dup.summary);
+      // The coalition posted its video/pictures after we had published the story without them (trusted accounts
+      // are often faster): offer the coalition's media as its own post, one tap.
+      const cm = its.find((i) => i.houthiOk && (i.mediaAll || []).length);
+      if (cm) await offerCoalitionMedia(state, cm, dup, s);
+      return false;
+    }
   }
+  // The owner's choice: coalition posts carry no hashtags (no #السعودية / #الرياض), the label says it.
+  if (s.speaker === 'coalition') s.tweet = s.tweet.split('\n').filter((l) => !/^\s*(#\S+\s*)+$/.test(l)).join('\n').trim();
   // "التحالف | التحالف: ..." -> "التحالف | ..." (the statement title repeats the label).
   s.tweet = s.tweet.replace(/^([^\n|]*?)([^\s|]+)\s*\|\s*\2\s*:\s*/u, '$1$2 | ');
   // Official statements: the label at the top of the card names who said it (e.g. "التحالف"), not the country.
@@ -301,7 +326,7 @@ async function handleStory(state, s, its, opts = {}) {
   console.log('[bot] posting:', s.tweet.replace(/\n/g, ' / '));
   try {
     const r = await publishStory(s, { dryRun: DRY, makeVideo: config.makeVideo });
-    state.published.push({ at: now, summary: s.summary, headline: s.card.headline, url: r.url });
+    state.published.push({ at: now, summary: s.summary, headline: s.card.headline, url: r.url, media: !!s.media, story: { summary: s.summary, tweet: s.tweet, card: s.card, urgent: s.urgent } });
     state.published = state.published.slice(-200);
     if (s.clipSource) await notify(`ℹ️ مصدر المقطع: ${s.clipSource}\nإذا فيه مشكلة احذف الخبر من X.`, { title: 'STQ', priority: 2 });
     if (!s.media) {
@@ -462,6 +487,16 @@ async function tick(state) {
 
   const byId = new Map(state.pool.map((p) => [p.id, p]));
   const used = new Set(stories.flatMap((st) => st.item_ids));
+  // A coalition post with video/pictures the editor skipped (the story was already out, without them).
+  for (const i of newItems) {
+    if (!i.houthiOk || used.has(i.id) || !(i.mediaAll || []).length) continue;
+    const w = words(i.title);
+    const dup = state.published.filter((p) => now - p.at < 6 * 3600e3 && p.story && !p.media)
+      .map((p) => ({ p, o: overlap(w, words(p.summary + ' ' + (p.headline || '') + ' ' + p.story.tweet)) }))
+      .filter((x) => x.o >= 0.3).sort((a, b) => b.o - a.o)[0];
+    console.log(`[bot] coalition post with media, not used by the editor: ${dup ? 'matches ' + dup.p.summary + ' (' + dup.o.toFixed(2) + ')' : 'no matching story'}`);
+    if (dup) await offerCoalitionMedia(state, i, dup.p);
+  }
   for (const i of newItems) if (i.official && !i.strict && !used.has(i.id)) console.log(`[bot] official post skipped by editor: ${i.source}: ${i.title.slice(0, 120)}`);
   let posted = 0;
   for (const s of stories) {
