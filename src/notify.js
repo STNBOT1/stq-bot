@@ -3,7 +3,7 @@
 const topic = () => process.env.NTFY_TOPIC;
 const approveTopic = () => (topic() ? topic() + '-approve' : null);
 
-async function notify(message, { title = 'STQ', priority = 3, click, approveId, approveLabel = 'انشره' } = {}) {
+async function notify(message, { title = 'STQ', priority = 3, click, approveId, approveLabel = '✅' } = {}) {
   console.log(`[notify] ${message}`);
   if (!topic()) return;
   const body = { topic: topic(), title, message, priority };

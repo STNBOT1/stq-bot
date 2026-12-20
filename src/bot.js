@@ -142,7 +142,7 @@ async function suggestClips(state, story, replyTo, hours = 6) {
     const nv = c.items.filter((m) => m.type === 'video').length, np = c.items.length - nv;
     const what = [nv ? `${nv} مقطع` : '', np ? `${np} صورة` : ''].filter(Boolean).join(' و');
     await notify(`${nv ? '🎥' : '📸'} مقترح ${i + 1}/${found.length} (${what} سليمة، تنزل كلها في تغريدة وحدة) لخبر: ${story.summary}\nمن @${c.username} (${c.name})${c.picked ? ' ⭐ من حساباتك' : ''}\n👁️ ${c.why || ''}\n${c.text.replace(/https?:\/\/\S+/g, '').slice(0, 160)}\n\nاضغط الإشعار تشوف المقطع. تأكد إنه جديد ومن المكان، وإن ناشره ما يمانع. إذا ضغطت استخدمه: ينزل المقطع داخل إطارنا مقتبس للخبر (رتويت مع تعليق "مشاهد من...").`,
-      { title: 'STQ - مقطع مقترح', click: link, approveId: id, approveLabel: 'استخدمه', priority: 4 });
+      { title: 'STQ - مقطع مقترح', click: link, approveId: id, approveLabel: '✅ استخدمه', priority: 4 });
   }
   // Several posts found: one more choice that puts them all (up to 4 videos/photos) in ONE standalone post.
   const all = found.flatMap((c) => c.items || [c.media]).slice(0, 4);
@@ -152,7 +152,7 @@ async function suggestClips(state, story, replyTo, hours = 6) {
     const nv = all.filter((m) => m.type === 'video').length, np = all.length - nv;
     const what = [nv ? `${nv} مقطع` : '', np ? `${np} صورة` : ''].filter(Boolean).join(' و');
     await notify(`📦 كلها مع بعض: ${what} من ${found.length} حسابات، في تغريدة وحدة مستقلة: ${story.summary}\n\nشف المقترحات اللي فوق أول. إذا كلها سليمة اضغط "انشرها كلها".`,
-      { title: 'STQ - كل المقاطع', approveId: id, approveLabel: 'انشرها كلها', priority: 4 });
+      { title: 'STQ - كل المقاطع', approveId: id, approveLabel: '✅ انشرها كلها', priority: 4 });
   }
   state.clips = state.clips.slice(-30);
 }
@@ -184,7 +184,7 @@ async function handleStory(state, s, its, opts = {}) {
     const id = crypto.randomBytes(3).toString('hex');
     state.held.push({ id, at: now, story: s, clipHours: opts.clipHours });
     state.held = state.held.slice(-50);
-    await notify(`⏸️ ما نشرته (ادعاء حوثي): ${s.summary}\n\n${s.tweet}\n\nإذا تبيه ينزل اضغط "انشره" (رقمه ${id})`, { title: 'STQ - يحتاج إذنك', approveId: id, priority: 5 });
+    await notify(`⏸️ ما نشرته (ادعاء حوثي): ${s.summary}\n\n${s.tweet}\n\nإذا تبيه ينزل اضغط ✅ (رقمه ${id})`, { title: 'STQ - يحتاج إذنك', approveId: id, priority: 5 });
     return false;
   }
   // The owner's Saudi rule: anything against or negative about Saudi Arabia waits for approval,
@@ -199,7 +199,7 @@ async function handleStory(state, s, its, opts = {}) {
     const id = crypto.randomBytes(3).toString('hex');
     state.held.push({ id, at: now, story: s, clipHours: opts.clipHours });
     state.held = state.held.slice(-50);
-    await notify(`⏸️ ما نشرته (خبر يمس السعودية): ${s.summary}\n\n${s.tweet}\n\nإذا تبيه ينزل اضغط "انشره" (رقمه ${id})`, { title: 'STQ - يحتاج إذنك', approveId: id, priority: 5 });
+    await notify(`⏸️ ما نشرته (خبر يمس السعودية): ${s.summary}\n\n${s.tweet}\n\nإذا تبيه ينزل اضغط ✅ (رقمه ${id})`, { title: 'STQ - يحتاج إذنك', approveId: id, priority: 5 });
     return false;
   }
   if (!opts.skipVerify && !isVerified(its)) {
