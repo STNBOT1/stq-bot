@@ -137,7 +137,9 @@ async function publishClip(story, media, replyTo, { dryRun }) {
   const where = (story.card && (story.card.city || story.card.place)) || '';
   const tags = story.tweet.split('\n').filter((l) => l.trim().startsWith('#')).pop() || '';
   const label = videos ? '🎥 مشاهد' : (files.length > 1 ? '📸 صور' : '📸 صورة');
-  const text = `${label}${where ? ' من ' + where : ''}${tags ? '\n' + tags : ''}`;
+  // The design has no headline strip any more: the headline goes in the post text instead.
+  const head = (story.card && story.card.headline) || story.summary || '';
+  const text = `${label}${where ? ' من ' + where : ''}${head ? '\n' + head : ''}${tags ? '\n' + tags : ''}`;
   if (dryRun) {
     await notify(`🧪 تجربة: جهزت ${files.length} داخل إطارنا (ما نشرته)\n${text}\n${files.map((f) => f.path).join('\n')}`, { title: 'STQ - تجربة' });
     return { files };

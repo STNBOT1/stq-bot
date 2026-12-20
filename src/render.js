@@ -203,17 +203,12 @@ html,body{margin:0;background:transparent;font-family:Cairo}
 .head{position:absolute;top:44px;right:44px;display:flex;align-items:stretch;box-shadow:0 6px 18px rgba(0,0,0,.35)}
 .tag{padding:2px 24px;font-size:34px;font-weight:800;color:${P.bg};background:${u ? P.acc : P.ink}}
 .place{padding:2px 22px;font-size:30px;font-weight:700;background:${P.bg};display:flex;align-items:center}
-.panel{position:absolute;left:0;right:0;bottom:40px;height:168px;background:${P.bg};border-top:5px solid ${u ? P.acc : P.ink};display:flex;align-items:center;padding:0 44px;gap:34px}
-.txt{flex:1;min-width:0}
-h1{margin:0;font-size:44px;line-height:1.25;font-weight:900}
-p{margin:4px 0 0;font-size:24px;line-height:1.35;font-weight:600;color:${P.sub};white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.brand{display:flex;flex-direction:column;align-items:center;gap:6px;direction:ltr}
-.box{border:5px solid ${P.ink};padding:2px 12px 6px;font-size:40px;font-weight:900;line-height:.85}.h{font-size:20px;font-weight:700}.date{font-size:18px;font-weight:600;direction:rtl}
+.brand{position:absolute;left:36px;bottom:62px;display:flex;align-items:center;gap:12px;direction:ltr;background:${P.bg};padding:8px 16px;box-shadow:0 6px 18px rgba(0,0,0,.35)}
+.box{border:4px solid ${P.ink};padding:0 10px 4px;font-size:34px;font-weight:900;line-height:.9}.h{font-size:22px;font-weight:700}
 .frame{position:absolute;inset:0;border:8px solid ${P.acc}}
 </style></head><body><div class="c" id="c"><div class="top">${najdi}</div>
 <div class="head"><div class="tag">${u ? 'عاجل' : 'خبر'}</div>${it.place ? `<div class="place">${esc(it.place)}</div>` : ''}</div>
-<div class="panel"><div class="txt"><h1>${esc(it.headline)}</h1>${it.sub ? `<p>${esc(it.sub)}</p>` : ''}</div>
-<div class="brand"><div class="box">ST<span style="color:${P.acc}">Q.</span></div><span class="h">@STQ_sa</span><span class="date"><bdi>${esc(it.date)}</bdi></span></div></div>
+<div class="brand"><div class="box">ST<span style="color:${P.acc}">Q.</span></div><span class="h">@STQ_sa</span></div>
 <div class="bot">${sadu}</div>${u ? '<div class="frame"></div>' : ''}</div></body></html>`;
 }
 
@@ -230,6 +225,7 @@ async function renderOverlay(item, outDir) {
     // shrink the headline to at most two lines
     await pg.evaluate(() => {
       const h = document.querySelector('h1');
+      if (!h) return;
       let f = 44;
       while (h.getBoundingClientRect().height > f * 1.25 * 2.1 && f > 26) { f -= 2; h.style.fontSize = f + 'px'; }
     });
