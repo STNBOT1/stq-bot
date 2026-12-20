@@ -247,6 +247,12 @@ async function handleStory(state, s, its, opts = {}) {
     const acc = (config.xAccounts || []).find((a) => a.username === logoUser);
     s.logo = { username: logoUser, name: (acc && acc.name) || s.tweet.split('\n')[0].split('|').pop().trim() };
   }
+  // The editor sometimes leaves the text empty: build it from the card headline rather than post nothing.
+  if (!String(s.tweet || '').replace(/#\S+/g, '').trim() && s.card.headline) {
+    const tags = String(s.tweet || '').match(/#\S+/g) || [];
+    s.tweet = `${s.urgent ? '🚨' : '🔴'} ${s.card.place || ''} | ${s.card.headline}${s.card.sub ? '، ' + s.card.sub : ''}${tags.length ? '\n' + tags.join(' ') : ''}`;
+    console.warn('[bot] empty text from the editor, built from the headline:', s.tweet);
+  }
   if (!String(s.tweet || '').replace(/#\S+/g, '').trim()) {
     console.warn('[bot] empty tweet text, not posted:', JSON.stringify(s).slice(0, 400));
     await notify(`⚠️ ما نشرت: نص التغريدة طلع فاضي (${s.summary})`, { title: 'STQ' });
