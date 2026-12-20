@@ -132,12 +132,14 @@
     {
       "username": "SPAregions",
       "name": "واس",
-      "official": true
+      "official": true,
+      "noMedia": true
     },
     {
       "username": "spagov",
       "name": "واس - الأخبار الملكية",
-      "official": true
+      "official": true,
+      "noMedia": true
     },
     {
       "username": "KSAMOFA",

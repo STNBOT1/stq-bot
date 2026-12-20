@@ -70,6 +70,7 @@ async function publishStory(story, { dryRun, makeVideo }) {
   const stamp = new Date().toISOString().replace(/[:.]/g, '-');
   const dir = path.join(OUT, stamp);
   const card = { ...story.card, urgent: story.urgent };
+  if (!String(story.tweet || '').replace(/#\S+/g, '').trim()) throw new Error('نص التغريدة فاضي');
   const firstLine = story.tweet.split('\n')[0];
 
   if (story.media) {

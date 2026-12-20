@@ -220,7 +220,8 @@ async function handleStory(state, s, its, opts = {}) {
   }
   // The speaker's own media first: for a coalition statement, the coalition's post (its statement card),
   // not a news agency photo of the spokesman.
-  const offMedia = its.filter((i) => i.official && i.media);
+  // A coalition statement only ever carries the coalition's own media (never another outlet's picture).
+  const offMedia = its.filter((i) => i.official && i.media && (s.speaker !== 'coalition' || i.houthiOk));
   // The coalition's own post may not be among the editor's items (it picked SPA's copy): look for it in the pool.
   if (s.speaker === 'coalition' && !offMedia.some((i) => i.houthiOk)) {
     const mine = words(s.summary + ' ' + s.card.headline + ' ' + s.tweet);
@@ -246,6 +247,12 @@ async function handleStory(state, s, its, opts = {}) {
     const acc = (config.xAccounts || []).find((a) => a.username === logoUser);
     s.logo = { username: logoUser, name: (acc && acc.name) || s.tweet.split('\n')[0].split('|').pop().trim() };
   }
+  if (!String(s.tweet || '').replace(/#\S+/g, '').trim()) {
+    console.warn('[bot] empty tweet text, not posted:', JSON.stringify(s).slice(0, 400));
+    await notify(`⚠️ ما نشرت: نص التغريدة طلع فاضي (${s.summary})`, { title: 'STQ' });
+    return false;
+  }
+  console.log('[bot] posting:', s.tweet.replace(/\n/g, ' / '));
   try {
     const r = await publishStory(s, { dryRun: DRY, makeVideo: config.makeVideo });
     state.published.push({ at: now, summary: s.summary, headline: s.card.headline, url: r.url });
