@@ -202,6 +202,18 @@
       "name": "عكاظ",
       "trusted": true,
       "noMedia": true
+    },
+    {
+      "username": "YemenAFMedia",
+      "name": "إعلام القوات المسلحة اليمنية",
+      "trusted": true,
+      "noMedia": true
+    },
+    {
+      "username": "mosha3324",
+      "name": "mosha3324",
+      "trusted": true,
+      "noMedia": true
     }
   ],
   "clipSearch": true,
