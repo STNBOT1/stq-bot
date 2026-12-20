@@ -110,6 +110,7 @@ async function publishStory(story, { dryRun, makeVideo }) {
       }
       card.visual = 'people'; card.link = '';
       card.peopleImgs = [{ name: story.logo.name, file, credit: '', logo: true }];
+      card.layout = ''; // the owner's choice: logo cards (official statements) keep the first design, with the headline
     } catch (e) {
       console.warn('[publish] logo failed:', e.message);
     }
