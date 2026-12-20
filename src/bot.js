@@ -228,7 +228,17 @@ async function handleStory(state, s, its, opts = {}) {
     const own = state.pool.filter((p) => p.houthiOk && p.media && now - p.time < 6 * 3600e3)
       .map((p) => ({ p, o: overlap(mine, words(p.title)) })).filter((x) => x.o >= 0.2).sort((a, b) => b.o - a.o)[0];
     if (own) offMedia.unshift(own.p);
-    console.log(`[bot] coalition media: ${own ? 'found @CJFCSpox post (' + own.o.toFixed(2) + ')' : 'none in the last 6h'}`);
+    else {
+      // Not in the pool: read the coalition's latest posts directly and take the matching one.
+      try {
+        const posts = await X.accountPosts('CJFCSpox');
+        const best = posts.filter((p) => p.media && now - Date.parse(p.created_at) < 12 * 3600e3)
+          .map((p) => ({ p, o: overlap(mine, words(p.text)) })).filter((x) => x.o >= 0.2).sort((a, b) => b.o - a.o)[0];
+        console.log(`[bot] coalition media from X: ${posts.length} post(s), ${posts.filter((p) => p.media).length} with media, match ${best ? best.o.toFixed(2) : 'none'}`);
+        if (best) offMedia.unshift({ official: true, houthiOk: true, media: best.p.media, username: 'CJFCSpox' });
+      } catch (e) { console.warn('[bot] coalition media from X failed:', e.message); }
+    }
+    console.log(`[bot] coalition media: ${offMedia.some((i) => i.houthiOk) ? 'found' : 'none'}`);
   }
   const withMedia = offMedia.find((i) => i.houthiOk && s.speaker === 'coalition') || offMedia.find((i) => i.houthiOk) || offMedia[0];
   if (withMedia) { s.media = withMedia.media; s.mediaFromSpeaker = !!withMedia.houthiOk; }
