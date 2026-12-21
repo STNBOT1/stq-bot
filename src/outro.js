@@ -13,7 +13,7 @@ const config = require('./config');
 
 const ROOT = path.join(__dirname, '..');
 const FONT = pathToFileURL(path.join(ROOT, 'assets', 'Cairo.ttf')).href;
-const VERSION = 5; // bump to rebuild the ending after a design change
+const VERSION = 6; // bump to rebuild the ending after a design change
 const FPS = 30, DUR = 4.8, W = 1280, H = 720;
 // S and T are typed; then the Q is born from a globe: a close look at Saudi Arabia zooms out to the whole
 // Earth, it spins once, shrinks into the round of the Q and becomes the letter.
@@ -24,7 +24,9 @@ const T = {
 };
 T.q = T.morph[1] - 0.08; // the moment the letter Q takes the globe's place
 const brand = config.brand;
-const C = { bg: '#ecdcc3', ink: '#3b2a1e', sub: '#6e5844', q: brand.accent || '#b3261e', c4: '#c8a06a' };
+const C = { bg: '#ecdcc3', ink: '#3b2a1e', sub: '#6e5844', q: brand.accent || '#b3261e', c4: '#c8a06a', c1: brand.c1 || '#9a3324' };
+// The same sadu band as on the account's news cards (render.js), a little wider so it can scroll.
+const SADU = (id) => `<svg width="${W + 92}" height="46"><defs><pattern id="${id}" width="46" height="46" patternUnits="userSpaceOnUse"><rect width="46" height="46" fill="${C.ink}"/><rect width="46" height="5" fill="${C.c4}"/><rect y="41" width="46" height="5" fill="${C.c4}"/><path d="M0 41 L11.5 23 L23 41Z M23 5 L34.5 23 L46 5Z" fill="${C.c1}"/><path d="M23 12 L30 23 L23 34 L16 23Z" fill="${C.bg}"/><path d="M23 18 L26 23 L23 28 L20 23Z" fill="${C.c1}"/></pattern></defs><rect width="${W + 92}" height="46" fill="url(#${id})"/></svg>`;
 const slogan = brand.slogan || 'ما نجنبك شي.';
 const file = () => path.join(ROOT, 'data', `outro-${brand.handle.replace('@', '')}-v${VERSION}.mp4`);
 // Lines from Riyadh to these cities while the globe spins; each one pings when it arrives.
@@ -41,7 +43,7 @@ ${lib('d3-array/dist/d3-array.min.js')}${lib('d3-geo/dist/d3-geo.min.js')}${lib(
 @font-face{font-family:C;src:url(${FONT})}
 *{margin:0;box-sizing:border-box}
 body{width:${W}px;height:${H}px;background:${C.bg};font-family:C;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;position:relative}
-.sadu{position:absolute;left:0;width:100%;height:26px;background:repeating-linear-gradient(90deg,${C.ink} 0 22px,${C.c4} 22px 26px,${C.ink} 26px 48px)}
+.sadu{position:absolute;left:-46px;width:${W + 92}px;height:46px;line-height:0}
 .top{top:0}.bot{bottom:0}
 .stage{display:flex;flex-direction:column;align-items:center}
 .wrap{position:relative;padding:14px 46px 30px;direction:ltr}
@@ -50,9 +52,9 @@ svg.frame{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
 .l{display:inline-block;opacity:0}
 .q{color:${C.q}}
 .globe{position:absolute;z-index:5;pointer-events:none}
-.br{position:absolute;width:46px;height:46px;border:0 solid ${C.q};opacity:0}
-.br.a{left:-22px;top:-22px;border-left-width:8px;border-top-width:8px}.br.b{right:-22px;top:-22px;border-right-width:8px;border-top-width:8px}
-.br.c{left:-22px;bottom:-22px;border-left-width:8px;border-bottom-width:8px}.br.d{right:-22px;bottom:-22px;border-right-width:8px;border-bottom-width:8px}
+.br{position:absolute;width:64px;height:64px;border:0 solid ${C.q};opacity:0}
+.br.a{left:-2px;top:-2px;border-left-width:14px;border-top-width:14px}.br.b{right:-2px;top:-2px;border-right-width:14px;border-top-width:14px}
+.br.c{left:-2px;bottom:-2px;border-left-width:14px;border-bottom-width:14px}.br.d{right:-2px;bottom:-2px;border-right-width:14px;border-bottom-width:14px}
 .spk{position:absolute;width:12px;height:12px;opacity:0;z-index:6}
 .caret{position:absolute;bottom:22px;width:10px;height:150px;background:${C.q}}
 .ring{position:absolute;width:60px;height:60px;border:6px solid ${C.q};border-radius:50%;opacity:0}
@@ -64,7 +66,7 @@ svg.frame{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
 .h{font-size:48px;font-weight:800;color:${C.ink}}
 .s{direction:rtl;font-size:38px;font-weight:700;color:${C.sub};margin-top:4px;clip-path:inset(0 0 0 100%)}
 </style></head><body>
-<div class="sadu top" id="st"></div><div class="sadu bot" id="sb"></div>
+<div class="sadu top" id="st">${SADU('pt')}</div><div class="sadu bot" id="sb">${SADU('pb')}</div>
 <div class="stage" id="stage">
 <div class="wrap" id="wrap"><svg class="frame"><rect id="r" x="5" y="5" fill="none" stroke="${C.ink}" stroke-width="14"/></svg>
 <div class="logo"><span class="l" id="l0">S</span><span class="l" id="l1">T</span><span class="l q" id="l2">Q</span><span class="l q" id="dot">.</span><span class="caret" id="caret"></span><span class="ring" id="ring"></span></div>
@@ -86,8 +88,10 @@ const RIYADH=[46.7,24.7];
 const SPK=Array.from({length:16},(_,i)=>{const a=-Math.PI*(0.08+0.84*i/15)+(i%2?0.12:-0.12);const v=260+((i*37)%5)*70;
   const e=document.createElement('i');e.className='spk';e.style.background=i%3?${JSON.stringify(C.q)}:${JSON.stringify(C.c4)};
   document.querySelector('.logo').appendChild(e);return {e,vx:Math.cos(a)*v,vy:Math.sin(a)*v,rot:(i*47)%360};});
-const bw=wrap.offsetWidth-10,bh=wrap.offsetHeight-10;r.setAttribute('width',bw);r.setAttribute('height',bh);
-const per=2*(bw+bh);r.style.strokeDasharray=per;
+// Sized on every frame: the font may load after this script runs and change the logo's width.
+let per=0;
+function sizeBox(){const bw=wrap.offsetWidth-10,bh=wrap.offsetHeight-10;r.setAttribute('width',bw);r.setAttribute('height',bh);
+  per=2*(bw+bh);r.style.strokeDasharray=per;}
 const T=${JSON.stringify(T)};
 const clamp=(x)=>Math.max(0,Math.min(1,x));
 const ease=(x)=>1-Math.pow(1-x,3);
@@ -144,9 +148,10 @@ function glitch(e,t,a){const g=t-a;
     e.style.transform+=' translateX('+(Math.round(6*Math.sin(g*230)))+'px)';}
   else e.style.textShadow='none';}
 window.frame=(t)=>{
+  sizeBox();
   const s=ease(k(t,T.sadu[0],T.sadu[1]));
-  $('st').style.transform='translateX('+(-100*(1-s))+'%)';$('sb').style.transform='translateX('+(100*(1-s))+'%)';
-  $('st').style.backgroundPosition=(t*60)+'px 0';$('sb').style.backgroundPosition=(-t*60)+'px 0';
+  const sc=(t*60)%46;
+  $('st').style.transform='translateX('+(-${W}*(1-s)+sc)+'px)';$('sb').style.transform='translateX('+(${W}*(1-s)-sc)+'px)';
   // HUD brackets fly in to the corners, then fade as the box locks on.
   const bp=ease(k(t,0.05,0.35)),bo=t<0.05?0:1-k(t,0.55,0.75);
   document.querySelectorAll('.br').forEach((b,i)=>{const sx=i%2?1:-1,sy=i<2?-1:1;
