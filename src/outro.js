@@ -25,6 +25,8 @@ const T = {
 };
 T.q = T.morph[1] - 0.08; // the moment the letter Q takes the globe's place
 const brand = config.brand;
+// The football account (theme "pitch"): a spinning football gives birth to the Q instead of the globe.
+const BALL = brand.theme === 'pitch';
 const C = { bg: '#ecdcc3', ink: '#3b2a1e', sub: '#6e5844', q: brand.accent || '#b3261e', c4: '#c8a06a', c1: brand.c1 || '#9a3324' };
 // The same sadu band as on the account's news cards (render.js), a little wider so it can scroll.
 const SADU = (id) => `<svg width="${W + 92}" height="46"><defs><pattern id="${id}" width="46" height="46" patternUnits="userSpaceOnUse"><rect width="46" height="46" fill="${C.ink}"/><rect width="46" height="5" fill="${C.c4}"/><rect y="41" width="46" height="5" fill="${C.c4}"/><path d="M0 41 L11.5 23 L23 41Z M23 5 L34.5 23 L46 5Z" fill="${C.c1}"/><path d="M23 12 L30 23 L23 34 L16 23Z" fill="${C.bg}"/><path d="M23 18 L26 23 L23 28 L20 23Z" fill="${C.c1}"/></pattern></defs><rect width="${W + 92}" height="46" fill="url(#${id})"/></svg>`;
@@ -84,6 +86,15 @@ const feats=topojson.feature(TOPO,TOPO.objects.countries).features;
 const ksa=feats.find((f)=>String(f.id)==='682');
 const land=topojson.feature(TOPO,TOPO.objects.land);
 const COL=${JSON.stringify({ sea: C.ink, land: C.c4, ksa: C.q, rim: C.q })};
+const BALL=${BALL};
+// The football: a truncated icosahedron. A dark pentagon on each of the 12 icosahedron points, the seams
+// along the middle third of each of its 30 edges.
+const ICO=(()=>{const a=Math.atan(0.5)*180/Math.PI,v=[[0,90],[0,-90]];for(let i=0;i<5;i++){v.push([i*72-180,a]);v.push([i*72-144,-a]);}return v;})();
+const NB=ICO.map((p)=>ICO.filter((q)=>q!==p&&Math.abs(d3.geoDistance(p,q)-1.1071)<0.05));
+const PENTS=ICO.map((p,i)=>{const pts=NB[i].map((q)=>d3.geoInterpolate(p,q)(1/3));
+  const ang=(q)=>{const r=d3.geoRotation([-p[0],-p[1]])(q);return Math.atan2(r[1],r[0]);};pts.sort((x,y)=>ang(x)-ang(y));
+  if(d3.geoArea({type:'Polygon',coordinates:[[...pts,pts[0]]]})>2*Math.PI)pts.reverse();return {type:'Polygon',coordinates:[[...pts,pts[0]]]};});
+const SEAMS={type:'MultiLineString',coordinates:[]};ICO.forEach((p,i)=>NB[i].forEach((q)=>{if(ICO.indexOf(q)>i){const ip=d3.geoInterpolate(p,q);SEAMS.coordinates.push([ip(1/3),ip(0.5),ip(2/3)]);}}));
 const wrap=$('wrap'),r=$('r');
 const HANDLE=${JSON.stringify(brand.handle)};
 const RIYADH=[46.7,24.7];
@@ -119,10 +130,18 @@ function globe(t){
   const zp=k(t,T.zoom[0],T.zoom[1]);const z=zp*zp*(3-2*zp);
   const scale=t<T.zoom[0]?RB*5.5:(t<T.zoom[1]?RB*Math.pow(5.5,1-z):RB);
   const sp=k(t,T.spin[0],T.spin[1]);const spin=-360*(sp*sp*(3-2*sp));
-  const pr=d3.geoOrthographic().scale(scale*R/RB).translate([GS/2,GS/2]).rotate([-45+spin,-24]).clipAngle(90);
+  const pr=d3.geoOrthographic().scale(scale*R/RB).translate([GS/2,GS/2]).rotate(BALL?[30+spin*1.5,-20+18*sp,12]:[-45+spin,-24]).clipAngle(90);
   const path=d3.geoPath(pr,g);
   g.clearRect(0,0,GS,GS);G.style.opacity=1-k(t,T.morph[1]-0.12,T.morph[1]);
   g.save();g.beginPath();g.arc(GS/2,GS/2,Math.max(R,0.1),0,2*Math.PI);g.clip();
+  if(BALL){
+    // White leather with a soft shadow, dark pentagons, stitched seams.
+    const sh=g.createRadialGradient(GS/2-R*0.35,GS/2-R*0.4,R*0.1,GS/2,GS/2,R*1.05);
+    sh.addColorStop(0,'#ffffff');sh.addColorStop(0.65,'#f1e7d6');sh.addColorStop(1,'#bfae92');
+    g.fillStyle=sh;g.fillRect(0,0,GS,GS);
+    PENTS.forEach((pg)=>{g.beginPath();path(pg);g.fillStyle=COL.sea;g.fill();});
+    g.beginPath();path(SEAMS);g.strokeStyle=COL.sea;g.lineWidth=Math.max(1.5,3*scale/RB/2);g.stroke();
+  }else{
   g.fillStyle=COL.sea;g.fillRect(0,0,GS,GS);
   g.beginPath();path(land);g.fillStyle=COL.land;g.fill();
   g.beginPath();path(d3.geoGraticule10());g.strokeStyle='rgba(236,220,195,.12)';g.lineWidth=1;g.stroke();
@@ -140,6 +159,7 @@ function globe(t){
     if(head&&vis){const ph=k(t,a.start+a.dur,a.start+a.dur+0.3);
       g.beginPath();g.arc(head[0],head[1],p<1?4:4+ph*16,0,2*Math.PI);
       if(p<1){g.fillStyle='#fff';g.fill();}else{g.strokeStyle='rgba(255,255,255,'+(1-ph)+')';g.lineWidth=2;g.stroke();}}});
+  }
   // While it turns into the letter, the red of the Q floods in.
   if(mp>0){g.fillStyle=COL.rim;g.globalAlpha=mp;g.fillRect(0,0,GS,GS);g.globalAlpha=1;}
   g.restore();
@@ -236,7 +256,7 @@ const tech = () => [
 const stamp = () => [
   ...KEYS.map((s, i) => `${at(s, s + 0.1)}*${sine([880, 1175, 1568][i], s)}*exp(-${tt(s)}*30)*0.3`),
   ...KEYS.map((s) => `${at(s, s + 0.11)}*(${noise(8)}*0.12+0.1*sgn(sin(2*PI*180*${tt(s)})))*(0.5+0.5*sgn(sin(2*PI*40*${tt(s)})))`),
-  ...T.arcs.map((a, i) => { const e = +(a.start + a.dur).toFixed(3); return `${at(e, e + 0.12)}*${sine([1318, 1568, 1760, 2093, 2349, 2637][i % 6], e)}*exp(-${tt(e)}*35)*0.09`; }),
+  ...(BALL ? [] : T.arcs).map((a, i) => { const e = +(a.start + a.dur).toFixed(3); return `${at(e, e + 0.12)}*${sine([1318, 1568, 1760, 2093, 2349, 2637][i % 6], e)}*exp(-${tt(e)}*35)*0.09`; }),
   `${at(L, L + 0.9)}*${fall(L, 42, 160, 9)}*exp(-${tt(L)}*4)*0.95`,
   ...[0.02, 0.09, 0.17, 0.26].map((o, i) => `${at(L + o, L + o + 0.08)}*${sine([3136, 3520, 2794, 3951][i], L + o)}*exp(-${tt(L + o)}*45)*0.07`),
   `${at(T.xlogo[0], T.xlogo[0] + 0.12)}*${sine(2093, T.xlogo[0])}*exp(-${tt(T.xlogo[0])}*25)*0.22`,
@@ -353,7 +373,7 @@ Object.assign(SOUNDS, {
 });
 Object.assign(ECHO, { ardah: 'aecho=0.8:0.6:80|160:0.3|0.2,', samri: 'aecho=0.8:0.5:60:0.25,', rababa: 'aecho=0.8:0.6:90:0.3,' });
 // Music from a file in assets/ (already cut to the ending's length and levelled)
-const FILE_SOUNDS = { sama: 'outro-sama.m4a' };
+const FILE_SOUNDS = { sama: 'outro-sama.m4a', fc: 'outro-fc.m4a' };
 const pick = (s) => (SOUNDS[s] || FILE_SOUNDS[s] ? s : 'tech');
 const soundExpr = (name) => SOUNDS[name]().join('+').replace(/,/g, '\\,');
 const stampExpr = () => stamp().join('+').replace(/,/g, '\\,');
