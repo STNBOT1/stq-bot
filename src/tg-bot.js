@@ -68,7 +68,11 @@ function setEnv(key, value) {
 
 async function setup() {
   const rl = require('readline').createInterface({ input: process.stdin, output: process.stdout });
-  const ask = (q) => new Promise((r) => rl.question(q, (a) => r(a.trim())));
+  // Lines are queued: a paste that arrives as several lines at once (an empty line, then the token) keeps every line.
+  const lines = [], waiting = [];
+  rl.on('line', (l) => (waiting.length ? waiting.shift()(l.trim()) : lines.push(l.trim())));
+  rl.on('close', () => { while (waiting.length) waiting.shift()(null); });
+  const ask = (q) => { if (lines.length) return Promise.resolve(lines.shift()); rl.setPrompt(q); rl.prompt(); return new Promise((r) => waiting.push(r)); };
   // Ctrl+C here is usually a "copy" pressed in the wrong window: do not quit (the paste would then land at the shell).
   let stops = 0;
   rl.on('SIGINT', () => {
@@ -76,24 +80,27 @@ async function setup() {
     console.log('\n(Do not press Ctrl+C here. Press Copy in Telegram, then right-click here and choose Paste. Ctrl+C 3 times quits.)');
     rl.prompt();
   });
-  // A token pasted straight in (also at the "replace?" question) is taken as the new token.
+  // The saved token is checked first: if Telegram accepts it nothing is asked (node src/tg-bot.js new to replace it).
+  // Otherwise the token is asked for until Telegram accepts one. Empty lines (a paste copied from Telegram starts
+  // with one) and wrong lines are ignored, so a paste never ends up typed at the shell.
   const isToken = (t) => /^\d+:[\w-]{30,}$/.test(t);
-  let t = token() ? await ask('Paste the NEW bot token from @BotFather (or just press Enter to keep the saved one): ') : '';
-  if (!token() || t) {
-    // Drops stray paste characters (the terminal's paste markers ESC[200~ / ESC[201~ first, so their digits go too).
-    const clean = (x) => x.replace(/(\x1b|\^\[)\[20[01]~/g, '').replace(/[^\w:-]/g, '');
-    t = clean(t);
-    // A paste that starts with an empty line (copied from Telegram) sends Enter first: ignore empty lines and
-    // wrong lines and ask again, so the token never ends up typed at the shell.
-    for (let tries = 0; !isToken(t) && tries < 5; tries++) {
-      if (t) console.log('That does not look like a bot token (numbers, a colon, then about 35 letters). Paste it again.');
-      t = clean(await ask('Paste the bot token from @BotFather (it stays on this server): '));
-    }
-    if (!isToken(t)) { console.log('No token pasted. Nothing saved.'); rl.close(); return; }
+  // Drops stray paste characters (the terminal's paste markers ESC[200~ / ESC[201~ first, so their digits go too).
+  const clean = (x) => x.replace(/(\x1b|\^\[)\[20[01]~/g, '').replace(/[^\w:-]/g, '');
+  const check = () => api('getMe').catch(() => null);
+  let me = token() && process.argv[2] !== 'new' ? await check() : null;
+  if (me) console.log(`The saved token works (@${me.username}).`);
+  for (let tries = 0; !me && tries < 10; tries++) {
+    const got = await ask('Paste the bot token from @BotFather (it stays on this server): ');
+    if (got === null) break; // input closed
+    const t = clean(got);
+    if (!t) continue;
+    if (!isToken(t)) { console.log('That does not look like a bot token (numbers, a colon, then about 35 letters). Paste it again.'); continue; }
     setEnv('TG_BOT_TOKEN', t);
+    me = await check();
+    if (!me) console.log('Telegram refused this token: it is an old one. In BotFather press Copy on the newest token and paste again.');
   }
   rl.close();
-  const me = await api('getMe');
+  if (!me) { console.log('No working token. Run this again.'); return; }
   console.log(`\nBot: @${me.username}\nOpen it in Telegram on your phone and press Start (or send it any message). Waiting up to 3 minutes...`);
   await api('deleteWebhook', {}).catch(() => {});
   let offset = 0;
@@ -115,6 +122,6 @@ async function setup() {
   console.log('No message came in 3 minutes. Run this again and press Start in the bot.');
 }
 
-module.exports = { enabled, send, readApprovals };
+module.exports = { enabled, send, readApprovals, setup };
 
 if (require.main === module) setup().catch((e) => { console.error('Failed:', e.message); process.exit(1); });
