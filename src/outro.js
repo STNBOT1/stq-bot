@@ -8,6 +8,7 @@ const fs = require('fs');
 const path = require('path');
 const { execFileSync, spawnSync } = require('child_process');
 const { pathToFileURL } = require('url');
+const crypto = require('crypto');
 const ffmpeg = require('ffmpeg-static');
 const config = require('./config');
 
@@ -28,7 +29,9 @@ const C = { bg: '#ecdcc3', ink: '#3b2a1e', sub: '#6e5844', q: brand.accent || '#
 // The same sadu band as on the account's news cards (render.js), a little wider so it can scroll.
 const SADU = (id) => `<svg width="${W + 92}" height="46"><defs><pattern id="${id}" width="46" height="46" patternUnits="userSpaceOnUse"><rect width="46" height="46" fill="${C.ink}"/><rect width="46" height="5" fill="${C.c4}"/><rect y="41" width="46" height="5" fill="${C.c4}"/><path d="M0 41 L11.5 23 L23 41Z M23 5 L34.5 23 L46 5Z" fill="${C.c1}"/><path d="M23 12 L30 23 L23 34 L16 23Z" fill="${C.bg}"/><path d="M23 18 L26 23 L23 28 L20 23Z" fill="${C.c1}"/></pattern></defs><rect width="${W + 92}" height="46" fill="url(#${id})"/></svg>`;
 const slogan = brand.slogan || 'ما نجنبك شي.';
-const file = (sound) => path.join(ROOT, 'data', `outro-${brand.handle.replace('@', '')}-${sound}-v${VERSION}.mp4`);
+// The slogan's hash is in the name, so a new slogan builds a new outro.
+const sloganTag = crypto.createHash('md5').update(slogan).digest('hex').slice(0, 6);
+const file = (sound) => path.join(ROOT, 'data', `outro-${brand.handle.replace('@', '')}-${sound}-v${VERSION}-${sloganTag}.mp4`);
 // Lines from Riyadh to these cities while the globe spins; each one pings when it arrives.
 const CITIES = [[-0.13, 51.5], [139.7, 35.7], [-74, 40.7], [37.6, 55.8], [116.4, 39.9], [31.2, 30], [151.2, -33.9], [-46.6, -23.5], [28, -26.2], [77.2, 28.6], [2.35, 48.86], [-99.1, 19.4]];
 T.arcs = CITIES.map((c, i) => ({ to: c, start: +(1.5 + i * 0.065).toFixed(3), dur: 0.32 }));
