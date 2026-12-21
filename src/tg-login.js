@@ -17,6 +17,14 @@ if (!id || !hash) {
 }
 const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
 const ask = (q) => new Promise((r) => rl.question(q, (a) => r(a.trim())));
+// The 2-step password is not shown on the screen while typing.
+const askHidden = (q) => new Promise((r) => {
+  let muted = false;
+  const orig = rl._writeToOutput;
+  rl._writeToOutput = (str) => { if (!muted) orig.call(rl, str); };
+  rl.question(q, (a) => { muted = false; rl._writeToOutput = orig; process.stdout.write('\n'); r(a.trim()); });
+  muted = true;
+});
 
 (async () => {
   const c = new TelegramClient(new StringSession(''), id, hash, { connectionRetries: 5 });
@@ -24,7 +32,7 @@ const ask = (q) => new Promise((r) => rl.question(q, (a) => r(a.trim())));
   await c.start({
     phoneNumber: () => ask('رقم حساب تيليجرام مع +966 (مثل +9665xxxxxxxx): '),
     phoneCode: () => ask('الكود اللي وصلك داخل تيليجرام: '),
-    password: () => ask('كلمة التحقق بخطوتين (إذا ما عندك اضغط Enter): '),
+    password: () => askHidden('كلمة التحقق بخطوتين (إذا ما عندك اضغط Enter): '),
     onError: (e) => console.log('⚠️', e.message),
   });
   fs.mkdirSync(require('path').dirname(SESSION), { recursive: true });
