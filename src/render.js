@@ -26,10 +26,11 @@ const LOGO_CSS = !PITCH ? '' : `@font-face{font-family:STQSerif;src:url(${url(SE
 .fcl{display:inline-flex;flex-direction:column;border:.09em solid ${P.ink};background:${P.bg};color:${P.ink};font-family:STQSerif,serif;font-weight:700;line-height:1;direction:ltr;text-shadow:none;box-shadow:none;vertical-align:middle}
 .fcl .t{padding:.08em .2em .02em;text-align:center;letter-spacing:-.02em}.fcl .t span{color:${P.q}}
 .fcl .b{background:${P.q};color:${P.bg};border-top:.09em solid ${P.ink};display:flex;justify-content:center;align-items:center;gap:.16em;font-size:.6em;padding:.1em 0 .12em}
-.fcl .ball{width:.82em;height:.82em}`;
+.fcl .ball{width:.82em;height:.82em}
+.fcl .t span.tex{background:#f1e7d6 url(${url(path.join(ROOT, 'assets', 'ball-tex.png'))}) 50% 62%/.8em no-repeat;-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-stroke:.022em ${P.ink}}`;
 // The logo at a given size (px of "STQ."); cls/style are for the news box.
 const logoHtml = (px, cls = 'box', style = '') => PITCH
-  ? `<div class="fcl" style="font-size:${px}px">${'<div class="t">ST<span>Q.</span></div>'}<div class="b">FC${BALL(P.bg)}</div></div>`
+  ? `<div class="fcl" style="font-size:${px}px"><div class="t">ST${px >= 60 ? `<span class="tex">Q</span><span>.</span>` : '<span>Q.</span>'}</div><div class="b">FC${BALL(P.bg)}</div></div>`
   : `<div class="${cls}"${style ? ` style="${style}"` : ''}>ST<span style="color:${P.q}">Q.</span></div>`;
 // Pitch lines, centred in the part of the card that is not covered by the side band.
 const pitchSvg = (w, h) => {

@@ -74,7 +74,7 @@ svg.frame{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
 <div class="sadu top" id="st">${SADU('pt')}</div><div class="sadu bot" id="sb">${SADU('pb')}</div>
 <div class="stage" id="stage">
 <div class="wrap" id="wrap"><svg class="frame"><rect id="r" x="5" y="5" fill="none" stroke="${C.ink}" stroke-width="14"/></svg>
-<div class="logo"><span class="l" id="l0">S</span><span class="l" id="l1">T</span><span class="l q" id="l2">Q</span><span class="l q" id="dot">.</span><span class="caret" id="caret"></span><span class="ring" id="ring"></span></div>
+<div class="logo"><span class="l" id="l0">S</span><span class="l" id="l1">T</span><span class="l q" id="l2"${BALL ? ` style="background:#f1e7d6 url(${pathToFileURL(path.join(ROOT, 'assets', 'ball-tex.png')).href}) 50% 60%/.82em no-repeat;-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-stroke:5px ${C.ink}"` : ''}>Q</span><span class="l q" id="dot">.</span><span class="caret" id="caret"></span><span class="ring" id="ring"></span></div>
 <canvas class="globe" id="gl" width="560" height="560"></canvas>
 <div class="shine"><i id="sh"></i></div><i class="br a"></i><i class="br b"></i><i class="br c"></i><i class="br d"></i></div>
 <div class="under"><div class="hrow" id="hrow"><div class="xl" id="xl">${X_LOGO}</div><div class="h" id="hd"></div></div><div class="s" id="sl">${slogan}</div></div>
@@ -161,7 +161,8 @@ function globe(t){
       if(p<1){g.fillStyle='#fff';g.fill();}else{g.strokeStyle='rgba(255,255,255,'+(1-ph)+')';g.lineWidth=2;g.stroke();}}});
   }
   // While it turns into the letter, the red of the Q floods in.
-  if(mp>0){g.fillStyle=COL.rim;g.globalAlpha=mp;g.fillRect(0,0,GS,GS);g.globalAlpha=1;}
+  // (the football stays a football: the Q it becomes wears its pattern)
+  if(mp>0&&!BALL){g.fillStyle=COL.rim;g.globalAlpha=mp;g.fillRect(0,0,GS,GS);g.globalAlpha=1;}
   g.restore();
   g.beginPath();g.arc(GS/2,GS/2,Math.max(R,0.1),0,2*Math.PI);g.strokeStyle=COL.rim;g.lineWidth=6;g.stroke();
 }
