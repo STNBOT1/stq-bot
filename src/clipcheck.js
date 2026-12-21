@@ -84,7 +84,7 @@ Answer strictly:
   cost.claude(res.usage, 'clips');
   const j = JSON.parse(res.content.filter((b) => b.type === 'text').map((b) => b.text).join(''));
   // The owner's choice (config clipAllowWatermark): a channel logo is allowed, it stays visible (we never hide it).
-  const logoOk = !!require('../config.json').clipAllowWatermark;
+  const logoOk = !!require('./config').clipAllowWatermark;
   const ok = j.shows_event && (logoOk || !j.logo_or_watermark) && !j.compilation && !j.graphic && !j.news_card;
   return { ok, reason: j.reason, logo: j.logo_or_watermark, card: j.news_card };
 }

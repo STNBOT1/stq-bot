@@ -1,6 +1,6 @@
 // Publish a held (Houthi-claim) story after the owner approves it: approve.bat <id>
 require('dotenv').config({ path: require('path').join(__dirname, '..', '.env') });
-const config = require('../config.json');
+const config = require('./config');
 const store = require('./store');
 const { publishStory } = require('./publish');
 const { closeBrowser } = require('./render');

@@ -21,7 +21,7 @@ const DEFAULTS = {
 
 function prices() {
   let cfg = {};
-  try { cfg = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'config.json'), 'utf8')).prices || {}; } catch {}
+  try { cfg = require('./config').prices || {}; } catch {}
   return { ...DEFAULTS, ...cfg };
 }
 

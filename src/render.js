@@ -11,8 +11,11 @@ const NM = path.join(ROOT, 'node_modules');
 const FONT = path.join(ROOT, 'assets', 'Cairo.ttf');
 const url = (p) => pathToFileURL(p).href;
 const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-const config = (() => { try { return require('../config.json'); } catch { return {}; } })();
-const P = { bg: '#ecdcc3', ink: '#3b2a1e', acc: '#b3261e', sub: '#6e5844', c1: '#9a3324', c4: '#c8a06a', sea: '#b8c3bd', land: '#cbb28c' };
+const config = require('./config');
+const HANDLE = config.brand.handle;
+const P = { bg: '#ecdcc3', ink: '#3b2a1e', acc: '#b3261e', sub: '#6e5844', c1: (config.brand && config.brand.c1) || '#9a3324', c4: '#c8a06a', sea: '#b8c3bd', land: '#cbb28c' };
+P.q = config.brand.accent || P.acc; // the Q of the logo: red for @STQ_sa, green for the football account
+P.qLight = config.brand.accentLight || '#ff6b5e';
 
 let TOPO_JSON = null;
 const topo = () => TOPO_JSON || (TOPO_JSON = fs.readFileSync(path.join(NM, 'world-atlas', 'countries-50m.json'), 'utf8'));
@@ -67,15 +70,15 @@ function buildHtml(it) {
   // Design picked in config "watermark": center | bug | pill.
   const WST = config.watermark || 'center';
   const BOX = `<span class="wbox">ST<b>Q.</b></span>`;
-  const WM = WST === 'center' ? '<div class="wm">@STQ_sa</div>'
-    : `<div class="wm w${WST}">${BOX}<span>@STQ_sa</span></div>`;
-  const WMAP = WST === 'center' ? '<div class="wm wmap">@STQ_sa</div>' : WM;
+  const WM = WST === 'center' ? `<div class="wm">${HANDLE}</div>`
+    : `<div class="wm w${WST}">${BOX}<span>${HANDLE}</span></div>`;
+  const WMAP = WST === 'center' ? `<div class="wm wmap">${HANDLE}</div>` : WM;
   const peopleHtml = !ppl.length ? '' : `<div class="ppl n${ppl.length}${wide ? ' wide' : ''}">${ppl.map((x) => `<figure><img src="${url(x.file)}"${x.logo ? ` style="object-fit:contain;background:${P.bg}"` : ""}>${x.logo ? "" : WM}<figcaption>${esc(x.name)}</figcaption></figure>`).join('')}${ppl.length === 2 && PH[it.link] ? `<div class="lnk">${PH[it.link]}</div>` : ''}</div>`;
   const hasPin = vis && it.lat != null && it.lon != null;
   const sadu = (w, h, id) => `<svg width="${w}" height="${h}"><defs><pattern id="${id}" width="46" height="46" patternUnits="userSpaceOnUse"><rect width="46" height="46" fill="${P.ink}"/><rect width="46" height="5" fill="${P.c4}"/><rect y="41" width="46" height="5" fill="${P.c4}"/><path d="M0 41 L11.5 23 L23 41Z M23 5 L34.5 23 L46 5Z" fill="${P.c1}"/><path d="M23 12 L30 23 L23 34 L16 23Z" fill="${P.bg}"/><path d="M23 18 L26 23 L23 28 L20 23Z" fill="${P.c1}"/></pattern></defs><rect width="${w}" height="${h}" fill="url(#${id})"/></svg>`;
   const najdi = (w) => `<svg width="${w}" height="26"><defs><pattern id="nj" width="36" height="26" patternUnits="userSpaceOnUse"><path d="M0 26 L18 4 L36 26Z" fill="${P.ink}" opacity=".85"/><rect x="15" y="14" width="6" height="7" fill="${P.bg}"/></pattern></defs><rect width="${w}" height="26" fill="url(#nj)"/></svg>`;
   // layout "visual": no words in the picture (they are all in the post text); the map, flag, photos or logo
-  // fill the picture, with our side band (logo, @STQ_sa, عاجل/خبر) on the right, like the clips.
+  // fill the picture, with our side band (logo, ${HANDLE}, عاجل/خبر) on the right, like the clips.
   const V = it.layout === 'visual';
   const MW = V ? 1144 : 400, MH = V ? 720 : 400;
   return `<!DOCTYPE html><html><head><meta charset="utf-8">
@@ -99,7 +102,7 @@ p{margin:18px 0 0;font-size:${med ? 30 : 38}px;line-height:1.45;font-weight:700;
 .wm{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) rotate(-14deg);font-size:46px;font-weight:900;color:#fff;opacity:.38;text-shadow:0 2px 6px rgba(0,0,0,.55);direction:ltr;white-space:nowrap;pointer-events:none;z-index:3;letter-spacing:1px}
 .wm.wmap{left:auto;top:auto;right:auto;left:36px;bottom:30px;transform:none;font-size:40px;opacity:.45}
 .wbox{display:inline-block;border:3px solid currentColor;padding:0 6px 2px;font-weight:900;line-height:.95;margin-right:10px}.wbox b{color:${P.acc}}
-.wm.wbug{left:20px;top:auto;bottom:20px;transform:none;opacity:.85;font-size:28px;display:flex;align-items:center;text-shadow:0 1px 4px rgba(0,0,0,.7)}.wm.wbug .wbox{font-size:28px}.wm.wbug .wbox b{color:#ff6b5e}
+.wm.wbug{left:20px;top:auto;bottom:20px;transform:none;opacity:.85;font-size:28px;display:flex;align-items:center;text-shadow:0 1px 4px rgba(0,0,0,.7)}.wm.wbug .wbox{font-size:28px}.wm.wbug .wbox b{color:${P.qLight}}
 .wm.wpill{left:16px;top:16px;bottom:auto;transform:none;opacity:.9;font-size:20px;display:flex;align-items:center;color:${P.ink};text-shadow:none;background:rgba(236,220,195,.82);padding:5px 14px 5px 8px;border-radius:999px;box-shadow:0 3px 10px rgba(0,0,0,.25)}.wm.wpill .wbox{font-size:18px;border-width:2px}
 .ppl figure .wm.wbug{bottom:74px}
 .ppl figcaption{position:absolute;left:0;right:0;bottom:0;background:${P.ink};color:${P.bg};font-size:32px;font-weight:900;text-align:center;padding:4px 6px 6px;direction:rtl;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -129,11 +132,11 @@ p{margin:18px 0 0;font-size:${med ? 30 : 38}px;line-height:1.45;font-weight:700;
 .vsadu{position:absolute;top:0;right:96px;line-height:0;z-index:5}.vh{writing-mode:vertical-rl;transform:rotate(180deg);font-size:22px;font-weight:700}
 .vbox{border:3px solid ${P.ink};padding:0 6px 3px;font-size:26px;font-weight:900;line-height:.9}
 .vtag{font-size:24px;font-weight:800;padding:4px 10px;color:${P.bg};background:${u ? P.acc : P.ink}}
-.vplace{position:absolute;top:34px;right:166px;padding:2px 22px;font-size:30px;font-weight:700;background:${P.bg};box-shadow:0 6px 18px rgba(0,0,0,.35);z-index:5}` : ''}</style></head><body><div class="c" id="c"><div class="pat">${'<span>STQ.</span>'.repeat(220)}</div><div class="side">STQ. · @STQ_sa · STQ.</div>
+.vplace{position:absolute;top:34px;right:166px;padding:2px 22px;font-size:30px;font-weight:700;background:${P.bg};box-shadow:0 6px 18px rgba(0,0,0,.35);z-index:5}` : ''}</style></head><body><div class="c" id="c"><div class="pat">${'<span>STQ.</span>'.repeat(220)}</div><div class="side">STQ. · ${HANDLE} · STQ.</div>
 <div class="top">${najdi(1280)}</div><div class="tag">${u ? 'عاجل' : 'خبر'}</div><div class="place">${esc(it.place)}</div><div class="rule"></div><div class="txt"><h1>${esc(it.headline)}</h1><p>${esc(it.sub)}</p></div>
 ${med ? `<div class="media"><img src="${url(med)}">${WM}</div>` : ''}${peopleHtml}${flagBox && !hasFlag2 ? `<div class="flagbox"><img src="${url(flagF)}"></div>` : ''}${flagBox && hasFlag2 ? `<div class="flags2"><img src="${url(flagF)}"><img src="${url(flag2F)}"></div>` : ''}${!flagBox && hasFlag2 && V && hasFlag ? `<div class="badges"><img src="${url(flagF)}"><img src="${url(flag2F)}"></div>` : ''}${vis ? `<div class="mapbox"><svg id="m" width="${MW}" height="${MH}"></svg>${WMAP}${hasPin ? `<div class="ring" id="ring"></div><svg class="pin" id="pin" width="34" height="46" viewBox="0 0 34 46"><path d="M17 45 C17 45 2 27 2 17 A15 15 0 1 1 32 17 C32 27 17 45 17 45Z" fill="${P.acc}" stroke="${P.bg}" stroke-width="3"/><circle cx="17" cy="17" r="6" fill="${P.bg}"/></svg><div class="lbl" id="lbl">${esc(it.city)}</div>` : ''}${hasFlag ? `<img class="flag" src="${url(flagF)}">` : ''}</div>` : ''}
-${V && !box ? `<div style="position:absolute;left:0;right:136px;top:0;bottom:0;display:flex;align-items:center;justify-content:center"><div class="box" style="font-size:150px;border-width:12px;padding:6px 34px 18px;direction:ltr">ST<span style="color:${P.acc}">Q.</span></div></div>` : ''}${V ? `<svg class="vsadu" width="40" height="720"><defs><pattern id="sv" width="40" height="40" patternUnits="userSpaceOnUse"><rect width="40" height="40" fill="${P.ink}"/><rect width="4" height="40" fill="${P.c4}"/><rect x="36" width="4" height="40" fill="${P.c4}"/><path d="M20 10 L27 20 L20 30 L13 20Z" fill="${P.bg}"/><path d="M20 15 L23 20 L20 25 L17 20Z" fill="${P.c1}"/></pattern></defs><rect width="40" height="720" fill="url(#sv)"/></svg><div class="vband"><div class="vbox">ST<span style="color:${P.acc}">Q.</span></div><span class="vh">@STQ_sa</span><div class="vtag">${u ? 'عاجل' : 'خبر'}</div></div>${it.place ? `<div class="vplace">${esc(it.place)}</div>` : ''}` : ''}
-<div class="brand"><div class="box">ST<span style="color:${P.acc}">Q.</span></div><span class="h">@STQ_sa</span></div><div class="date"><bdi>${esc(it.date)}</bdi></div><div class="bot">${sadu(1280, 46, 'sd')}</div>${u ? '<div class="frame"></div>' : ''}</div>
+${V && !box ? `<div style="position:absolute;left:0;right:136px;top:0;bottom:0;display:flex;align-items:center;justify-content:center"><div class="box" style="font-size:150px;border-width:12px;padding:6px 34px 18px;direction:ltr">ST<span style="color:${P.q}">Q.</span></div></div>` : ''}${V ? `<svg class="vsadu" width="40" height="720"><defs><pattern id="sv" width="40" height="40" patternUnits="userSpaceOnUse"><rect width="40" height="40" fill="${P.ink}"/><rect width="4" height="40" fill="${P.c4}"/><rect x="36" width="4" height="40" fill="${P.c4}"/><path d="M20 10 L27 20 L20 30 L13 20Z" fill="${P.bg}"/><path d="M20 15 L23 20 L20 25 L17 20Z" fill="${P.c1}"/></pattern></defs><rect width="40" height="720" fill="url(#sv)"/></svg><div class="vband"><div class="vbox">ST<span style="color:${P.q}">Q.</span></div><span class="vh">${HANDLE}</span><div class="vtag">${u ? 'عاجل' : 'خبر'}</div></div>${it.place ? `<div class="vplace">${esc(it.place)}</div>` : ''}` : ''}
+<div class="brand"><div class="box">ST<span style="color:${P.q}">Q.</span></div><span class="h">${HANDLE}</span></div><div class="date"><bdi>${esc(it.date)}</bdi></div><div class="bot">${sadu(1280, 46, 'sd')}</div>${u ? '<div class="frame"></div>' : ''}</div>
 <script>window.TOPO=${vis ? topo() : 'null'};
 const W=${MW},H=${MH},NUM=${JSON.stringify(num)},LAT=${hasPin ? Number(it.lat) : 'null'},LON=${hasPin ? Number(it.lon) : 'null'};
 let feats,target,s0,c0,s1;
@@ -262,7 +265,7 @@ function overlayHtml(it) {
   const sadu = (w, h) => `<svg width="${w}" height="${h}"><defs><pattern id="sd" width="40" height="40" patternUnits="userSpaceOnUse"><rect width="40" height="40" fill="${P.ink}"/><rect width="40" height="4" fill="${P.c4}"/><rect y="36" width="40" height="4" fill="${P.c4}"/><path d="M20 10 L27 20 L20 30 L13 20Z" fill="${P.bg}"/><path d="M20 15 L23 20 L20 25 L17 20Z" fill="${P.c1}"/></pattern></defs><rect width="${w}" height="${h}" fill="url(#sd)"/></svg>`;
   const saduV = `<svg width="40" height="720"><defs><pattern id="sv" width="40" height="40" patternUnits="userSpaceOnUse"><rect width="40" height="40" fill="${P.ink}"/><rect width="4" height="40" fill="${P.c4}"/><rect x="36" width="4" height="40" fill="${P.c4}"/><path d="M20 10 L27 20 L20 30 L13 20Z" fill="${P.bg}"/><path d="M20 15 L23 20 L20 25 L17 20Z" fill="${P.c1}"/></pattern></defs><rect width="40" height="720" fill="url(#sv)"/></svg>`;
   const tag = `<div class="tag">${u ? 'عاجل' : 'خبر'}</div>${it.place ? `<div class="place">${esc(it.place)}</div>` : ''}`;
-  const logo = `<div class="box">ST<span style="color:${P.acc}">Q.</span></div>`;
+  const logo = `<div class="box">ST<span style="color:${P.q}">Q.</span></div>`;
   const css = `@font-face{font-family:Cairo;src:url(${url(FONT)});font-weight:200 1000}
 html,body{margin:0;background:transparent;font-family:Cairo}
 .c{width:1280px;height:720px;position:relative;overflow:hidden;direction:rtl;color:${P.ink}}
@@ -276,26 +279,26 @@ html,body{margin:0;background:transparent;font-family:Cairo}
   let extra = '', body = '';
   if (st === 'b') { // clean: thin beige frame, small badges, no strips
     extra = `.edge{position:absolute;inset:0;border:10px solid ${u ? P.acc : P.bg}}.head{top:34px;right:34px}.brand{left:34px;bottom:34px;padding:6px 12px}`;
-    body = `<div class="edge"></div><div class="head">${tag}</div><div class="brand">${logo}<span class="h">@STQ_sa</span></div>`;
+    body = `<div class="edge"></div><div class="head">${tag}</div><div class="brand">${logo}<span class="h">${HANDLE}</span></div>`;
   } else if (st === 'c') { // side band: vertical sadu on the right, logo on it
     extra = `.side{position:absolute;top:0;bottom:0;right:0;width:96px;background:${P.bg};display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:26px 0;box-sizing:border-box;direction:ltr}
 .sv{position:absolute;top:0;right:96px;line-height:0}.vh{writing-mode:vertical-rl;transform:rotate(180deg);font-size:22px;font-weight:700;direction:ltr}
 .side .box{font-size:26px;padding:0 6px 3px;border-width:3px}.head{top:34px;right:136px}.tag{position:relative;z-index:2}
 .side{justify-content:flex-start;gap:40px}`;
     // The owner's choice: "عاجل" (or "خبر") at the top right, the name comes out of it (animated in videos).
-    body = `<div class="sv">${saduV}</div><div class="side">${logo}<span class="vh">@STQ_sa</span></div><div class="head">${tag}</div>`;
+    body = `<div class="sv">${saduV}</div><div class="side">${logo}<span class="vh">${HANDLE}</span></div><div class="head">${tag}</div>`;
   } else if (st === 'd') { // TV corner bug: logo top-left, label bottom-right, thin sadu at the bottom
     extra = `.head{bottom:70px;right:34px}.brand{top:30px;left:30px;background:rgba(236,220,195,.92);padding:6px 12px}`;
-    body = `<div class="brand">${logo}<span class="h">@STQ_sa</span></div><div class="head">${tag}</div><div class="bot">${sadu(1280, 40)}</div>`;
+    body = `<div class="brand">${logo}<span class="h">${HANDLE}</span></div><div class="head">${tag}</div><div class="bot">${sadu(1280, 40)}</div>`;
   } else if (st === 'e') { // cinematic: dark fades top and bottom, light text, no beige boxes
     extra = `.fade{position:absolute;left:0;right:0;height:150px}.ft{top:0;background:linear-gradient(rgba(0,0,0,.6),transparent)}.fb{bottom:0;background:linear-gradient(transparent,rgba(0,0,0,.6))}
 .head{top:30px;right:34px;box-shadow:none}.place{background:transparent;color:#fff;font-size:32px}
-.brand{left:34px;bottom:26px;background:transparent;box-shadow:none;padding:0;color:#fff}.brand .box{border-color:#fff;color:#fff}.brand .box span{color:#ff6b5e!important}
+.brand{left:34px;bottom:26px;background:transparent;box-shadow:none;padding:0;color:#fff}.brand .box{border-color:#fff;color:#fff}.brand .box span{color:${P.qLight}!important}
 .line{position:absolute;left:34px;right:34px;bottom:96px;height:3px;background:${u ? P.acc : P.c4}}`;
-    body = `<div class="fade ft"></div><div class="fade fb"></div><div class="head">${tag}</div><div class="line"></div><div class="brand">${logo}<span class="h">@STQ_sa</span></div>`;
+    body = `<div class="fade ft"></div><div class="fade fb"></div><div class="head">${tag}</div><div class="line"></div><div class="brand">${logo}<span class="h">${HANDLE}</span></div>`;
   } else { // a: Najdi strip on top, Sadu at the bottom, small badges
     extra = `.head{top:44px;right:44px}.brand{left:36px;bottom:62px}`;
-    body = `<div class="top">${najdi}</div><div class="head">${tag}</div><div class="brand">${logo}<span class="h">@STQ_sa</span></div><div class="bot">${sadu(1280, 40)}</div>`;
+    body = `<div class="top">${najdi}</div><div class="head">${tag}</div><div class="brand">${logo}<span class="h">${HANDLE}</span></div><div class="bot">${sadu(1280, 40)}</div>`;
   }
   return `<!DOCTYPE html><html><head><meta charset="utf-8"><style>${css}
 ${extra}</style></head><body><div class="c" id="c">${body}${u && st !== 'b' ? '<div class="frame"></div>' : ''}</div></body></html>`;

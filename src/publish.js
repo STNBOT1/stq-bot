@@ -8,7 +8,7 @@ const { notify } = require('./notify');
 const { portraits } = require('./portraits');
 const { topicImage } = require('./images');
 const { checkPicture } = require('./clipcheck');
-const config = require('../config.json');
+const config = require('./config');
 
 const OUT = path.join(__dirname, '..', 'output');
 const LOGOS = path.join(__dirname, '..', 'data', 'logos');
@@ -94,7 +94,7 @@ async function publishStory(story, { dryRun, makeVideo }) {
         await notify(`🧪 تجربة (ما نشرت) مع ${story.media.type === 'video' ? 'الفيديو' : 'الصورة'} داخل إطارنا: ${firstLine}\n\n${story.tweet}\n\nالملفات: ${dir}`, { title: 'STQ - تجربة' });
         return { tweetId: null, url: null, dir, ...r };
       }
-      const url = `https://x.com/STQ_sa/status/${r.tweetId}`;
+      const url = `https://x.com/${config.brand.handle.replace('@', '')}/status/${r.tweetId}`;
       await notify(`✅ نشرت خبر مع ${story.media.type === 'video' ? 'فيديو' : 'صورة'}: ${firstLine}\n${url}`, { title: story.urgent ? 'STQ - عاجل' : 'STQ', priority: story.urgent ? 4 : 3, click: url });
       return { tweetId: r.tweetId, url, dir };
     } catch (e) {
@@ -153,7 +153,7 @@ async function publishStory(story, { dryRun, makeVideo }) {
       return { tweetId: null, url: null, dir };
     }
     const tweetId = await X.postText(story.tweet);
-    const url = `https://x.com/STQ_sa/status/${tweetId}`;
+    const url = `https://x.com/${config.brand.handle.replace('@', '')}/status/${tweetId}`;
     await notify(`✅ نشرت خبر (نص فقط، ما لقيت صورة مناسبة): ${firstLine}\n${url}`, { title: story.urgent ? 'STQ - عاجل' : 'STQ', priority: story.urgent ? 4 : 3, click: url });
     return { tweetId, url, dir };
   }
@@ -179,7 +179,7 @@ async function publishStory(story, { dryRun, makeVideo }) {
     try { tweetId = await X.postWithVideo(story.tweet, zoomVideo); } catch (e) { console.warn('[publish] map video upload failed, posting the picture:', e.message); }
   }
   if (!tweetId) tweetId = await X.postWithImage(story.tweet, image, alt);
-  const url = `https://x.com/STQ_sa/status/${tweetId}`;
+  const url = `https://x.com/${config.brand.handle.replace('@', '')}/status/${tweetId}`;
   await notify(`✅ نشرت خبر: ${firstLine}\n${url}`, { title: story.urgent ? 'STQ - عاجل' : 'STQ', priority: story.urgent ? 4 : 3, click: url });
 
   // Optional animated version as a reply (config makeVideo); off by default: one post per story.
@@ -244,7 +244,7 @@ async function publishClip(story, media, replyTo, { dryRun }) {
     console.warn('[clip] several media refused, posting the first:', e.message);
     id = await X.postWithMedia(text, files.slice(0, 1));
   }
-  const url = `https://x.com/STQ_sa/status/${id}`;
+  const url = `https://x.com/${config.brand.handle.replace('@', '')}/status/${id}`;
   await notify(`✅ نشرت ${files.length > 1 ? files.length + ' مقاطع/صور' : 'المقطع'} (تغريدة مستقلة): ${story.summary}\n${url}`, { title: 'STQ', click: url });
   return { files, url, tweetId: id };
 }

@@ -1,6 +1,6 @@
 // Checks each news feed and the X / Claude keys.
 require('dotenv').config({ path: require('path').join(__dirname, '..', '.env') });
-const config = require('../config.json');
+const config = require('./config');
 const { readFeed } = require('./feeds');
 
 (async () => {

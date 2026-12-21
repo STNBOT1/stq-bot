@@ -7,7 +7,7 @@ const { appClient, saveTokens, SCOPES, REDIRECT } = require('./x');
 (async () => {
   const client = appClient();
   const { url, codeVerifier, state } = client.generateOAuth2AuthLink(REDIRECT(), { scope: SCOPES });
-  console.log('\n1) Open this link in a browser where you are logged in to X as @STQ_sa:\n');
+  console.log('\n1) Open this link in a browser where you are logged in to X as the account this bot posts to:\n');
   console.log(url + '\n');
   console.log('2) Press "Authorize app". The browser will then show an error page (this is normal).');
   console.log('3) Copy the FULL address from the browser address bar and paste it here QUICKLY (within 30 seconds).\n');
@@ -25,8 +25,15 @@ const { appClient, saveTokens, SCOPES, REDIRECT } = require('./x');
     process.exit(1);
   }
   const r = await client.loginWithOAuth2({ code, codeVerifier, redirectUri: REDIRECT() });
-  saveTokens(r);
   const me = await r.client.v2.me();
+  // Each copy of the bot posts to ONE account (config brand.handle): never save the wrong account's login.
+  const want = require('./config').brand.handle.replace('@', '').toLowerCase();
+  if (me.data.username.toLowerCase() !== want) {
+    console.log(`\n⚠️ You approved as @${me.data.username}, but this bot posts to @${want}.`);
+    console.log(`   In the browser switch to @${want} (or log out of @${me.data.username}), then run the login again. Nothing was saved.`);
+    process.exit(1);
+  }
+  saveTokens(r);
   console.log(`\nDone. Connected as @${me.data.username}`);
 })().catch((e) => {
   console.error('Login failed:', e.message);

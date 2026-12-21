@@ -6,7 +6,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const store = require('./store');
-const config = require('../config.json');
+const config = require('./config');
 
 const SESSION = path.join(store.DIR, 'tg.session');
 const CHANS = path.join(store.DIR, 'tg-channels.json');

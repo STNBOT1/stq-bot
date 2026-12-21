@@ -1,0 +1,100 @@
+{
+  "model": "claude-haiku-5-5",
+  "checkEverySeconds": 30,
+  "maxPerDay": 40,
+  "maxPerRun": 3,
+  "freshMinutes": 30,
+  "poolHours": 3,
+  "makeVideo": false,
+  "feeds": [
+    {
+      "name": "الرياضية وكورة",
+      "google": true,
+      "everySeconds": 180,
+      "url": "https://news.google.com/rss/search?q=site%3Aarriyadiyah.com%20OR%20site%3Akooora.com%20when%3A1h&hl=ar&gl=SA&ceid=SA:ar"
+    },
+    {
+      "name": "رابطة الدوري السعودي",
+      "google": true,
+      "everySeconds": 180,
+      "url": "https://news.google.com/rss/search?q=site%3Aspl.com.sa%20OR%20site%3Asaff.com.sa%20when%3A1h&hl=ar&gl=SA&ceid=SA:ar"
+    },
+    {
+      "name": "العربية والحدث رياضة",
+      "google": true,
+      "everySeconds": 180,
+      "url": "https://news.google.com/rss/search?q=site%3Aalarabiya.net/sport%20OR%20site%3Aalhadath.net/sport%20when%3A1h&hl=ar&gl=SA&ceid=SA:ar"
+    },
+    {
+      "name": "سكاي نيوز عربية والجزيرة رياضة",
+      "google": true,
+      "everySeconds": 180,
+      "url": "https://news.google.com/rss/search?q=site%3Askynewsarabia.com/sport%20OR%20site%3Aaljazeera.net/sport%20when%3A1h&hl=ar&gl=SA&ceid=SA:ar"
+    },
+    {
+      "name": "جول وكورة بلس",
+      "google": true,
+      "everySeconds": 180,
+      "url": "https://news.google.com/rss/search?q=site%3Agoal.com/ar%20OR%20site%3Ayallakora.com%20OR%20site%3Abtolat.com%20when%3A1h&hl=ar&gl=SA&ceid=SA:ar"
+    },
+    {
+      "name": "دوري روشن",
+      "google": true,
+      "everySeconds": 180,
+      "url": "https://news.google.com/rss/search?q=%D8%AF%D9%88%D8%B1%D9%8A%20%D8%B1%D9%88%D8%B4%D9%86%20OR%20%D8%A7%D9%84%D9%87%D9%84%D8%A7%D9%84%20OR%20%D8%A7%D9%84%D9%86%D8%B5%D8%B1%20OR%20%D8%A7%D9%84%D8%A7%D8%AA%D8%AD%D8%A7%D8%AF%20OR%20%D8%A7%D9%84%D8%A3%D9%87%D9%84%D9%8A%20%D8%A7%D9%84%D8%B3%D8%B9%D9%88%D8%AF%D9%8A%20when%3A1h&hl=ar&gl=SA&ceid=SA:ar"
+    },
+    {
+      "name": "BBC Football",
+      "url": "https://feeds.bbci.co.uk/sport/football/rss.xml"
+    },
+    {
+      "name": "Sky Sports Football",
+      "url": "https://www.skysports.com/rss/12040"
+    },
+    {
+      "name": "ESPN Soccer",
+      "url": "https://www.espn.com/espn/rss/soccer/news"
+    },
+    {
+      "name": "Transfers (Romano)",
+      "google": true,
+      "everySeconds": 180,
+      "url": "https://news.google.com/rss/search?q=%22here%20we%20go%22%20Fabrizio%20Romano%20when%3A1h&hl=en-GB&gl=GB&ceid=GB:en"
+    }
+  ],
+  "xEverySeconds": 30,
+  "xAccounts": [],
+  "clipSearch": false,
+  "autoClips": false,
+  "autoClipMinScore": 3,
+  "clipAccounts": [],
+  "terms": {},
+  "clipStyle": "c",
+  "cardLayout": "visual",
+  "clipAllowWatermark": true,
+  "prices": {
+    "claudeIn": 0.1,
+    "claudeCacheRead": 0.01,
+    "claudeCacheWrite": 0.125,
+    "claudeOut": 0.5,
+    "xRead": 0.005,
+    "xPost": 0.015,
+    "xLookup": 0.01,
+    "serverMonthly": 6
+  },
+  "orgLogos": [],
+  "clipBeforeNews": false,
+  "watermark": "bug",
+  "telegram": {
+    "everySeconds": 30,
+    "xFallback": "never",
+    "channels": []
+  },
+  "editor": "sport",
+  "brand": {
+    "handle": "@STQ_kora",
+    "accent": "#1f7a3a",
+    "accentLight": "#5fd38a",
+    "c1": "#1f7a3a"
+  }
+}

@@ -41,7 +41,7 @@ const askHidden = (q) => new Promise((r) => {
   console.log(`✅ تم تسجيل الدخول: ${me.firstName || ''} ${me.username ? '@' + me.username : ''}`);
   await c.disconnect();
   rl.close();
-  try { execSync('systemctl restart stq-bot', { stdio: 'ignore' }); console.log('✅ أعدت تشغيل البوت.'); }
+  try { execSync('systemctl restart ' + (process.env.STQ_SERVICE || 'stq-bot'), { stdio: 'ignore' }); console.log('✅ أعدت تشغيل البوت.'); }
   catch { console.log('اكتب: stq restart'); }
   process.exit(0);
 })().catch((e) => { console.log('⚠️ فشل الدخول:', e.message); process.exit(1); });

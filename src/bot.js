@@ -1,7 +1,7 @@
 // STQ news bot - main loop.
 require('dotenv').config({ path: require('path').join(__dirname, '..', '.env') });
 const crypto = require('crypto');
-const config = require('../config.json');
+const config = require('./config');
 // Saudi official accounts (config xAccounts): their own statements are never held by the Saudi or Houthi rules.
 const SAUDI_ACCOUNTS = /^(SPAregions|spagov|KSAMOFA|modgovksa|SaudiDCD|MoEnergy_Saudi|CJFCSpox)$/i;
 
@@ -643,6 +643,18 @@ async function main() {
   const state = store.load();
   // On start, ignore anything that is no longer fresh (e.g. after the PC was off).
   console.log(`[bot] starting, DRY_RUN=${DRY}, model=${config.model}`);
+  // Never post to the wrong account: this copy of the bot is for config brand.handle only.
+  if (!DRY) {
+    try {
+      const me = await X.whoAmI();
+      const want = config.brand.handle.replace('@', '');
+      if (me.toLowerCase() !== want.toLowerCase()) {
+        await notify(`⛔ البوت مربوط بحساب @${me} بس المفروض @${want}. وقفت النشر. سوّ تسجيل دخول إكس من جديد بالحساب الصح.`, { title: 'STQ - خطأ', priority: 5 });
+        console.error(`[bot] logged in to X as @${me}, expected @${want}: not posting`);
+        setInterval(() => {}, 1 << 30); return; // stays up doing nothing (an exit would make systemd restart it and warn again every few seconds)
+      }
+    } catch (e) { console.warn('[bot] could not check the X account:', e.message); }
+  }
   await notify(DRY ? '✅ البوت اشتغل (وضع التجربة - ما ينشر شي)' : '✅ البوت اشتغل وينشر الأخبار', { title: 'STQ' });
 
   // Requests from node src/tg.js (find/add a channel): answered every few seconds, even while a news round is busy.
