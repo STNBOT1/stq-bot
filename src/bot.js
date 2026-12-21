@@ -109,13 +109,17 @@ async function findClips(story, hours) {
     }
   }
   let found = [];
-  try { found = await X.searchClips(story.clip_query, { hours, max: 10, photos: !!story.photos }); } catch (e) { console.warn('[clips] search failed:', e.message); return []; }
+  const max = 10;
+  try { found = await X.searchClips(story.clip_query, { hours, max, photos: !!story.photos }); } catch (e) { console.warn('[clips] search failed:', e.message); return []; }
   // Accounts the owner picked as clip sources (never news sources): searched too, their posts first.
-  const picks = (config.clipAccounts || []).filter(Boolean);
+  // "user:ye" = searched only for stories in that country (a second paid search otherwise wasted).
+  const iso = ((story.card && story.card.iso) || '').toLowerCase();
+  const picks = (config.clipAccounts || []).filter(Boolean)
+    .filter((u) => !u.includes(':') || u.split(':')[1].split(',').includes(iso)).map((u) => u.split(':')[0]);
   if (picks.length) {
     try {
       const from = picks.map((u) => 'from:' + u).join(' OR ');
-      const extra = await X.searchClips(`${story.clip_query}) (${from}`, { hours, max: 10, photos: !!story.photos });
+      const extra = await X.searchClips(`${story.clip_query}) (${from}`, { hours, max, photos: !!story.photos });
       const seen = new Set(found.map((c) => c.tweetId));
       found = extra.filter((c) => !seen.has(c.tweetId)).map((c) => ({ ...c, picked: true })).concat(found);
     } catch (e) { console.warn('[clips] picked accounts search failed:', e.message); }
