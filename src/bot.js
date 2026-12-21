@@ -657,6 +657,9 @@ async function main() {
   }
   await notify(DRY ? '✅ البوت اشتغل (وضع التجربة - ما ينشر شي)' : '✅ البوت اشتغل وينشر الأخبار', { title: 'STQ' });
 
+  // The animated logo for the end of clips: made now (once per account and design), so the first clip does not wait for it.
+  require('./outro').outroFile().catch((e) => console.warn('[outro]', e.message));
+
   // Requests from node src/tg.js (find/add a channel): answered every few seconds, even while a news round is busy.
   let tgBusy = false;
   setInterval(() => {

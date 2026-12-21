@@ -196,6 +196,7 @@ async function publishStory(story, { dryRun, makeVideo }) {
 // A video the owner picked from the suggestions: a new post with the video inside our frame,
 // quoting the original news post (which stays as it is).
 // media: one item or a list (up to 4 photos/videos from the same post): all go in ONE standalone post (owner's choice: no quote, X would show our card next to the clip).
+const { addOutro } = require('./outro');
 async function publishClip(story, media, replyTo, { dryRun }) {
   let list = (Array.isArray(media) ? media : [media]).slice(0, 4);
   // Last guard before posting: a photo that is a news card (often our own card reposted by someone) never goes out,
@@ -222,7 +223,12 @@ async function publishClip(story, media, replyTo, { dryRun }) {
     const sub = path.join(dir, String(i));
     fs.mkdirSync(sub, { recursive: true });
     const src = await download(m.url, path.join(sub, isPhoto ? 'source.jpg' : 'source.mp4'));
-    files.push({ path: composeMedia(overlay, src, sub, { video: !isPhoto }), type: isPhoto ? 'photo' : 'video' });
+    let made = composeMedia(overlay, src, sub, { video: !isPhoto });
+    // Our animated logo at the end of every video; if it fails the clip still goes out without it.
+    if (!isPhoto) {
+      try { made = await addOutro(made); } catch (e) { console.warn('[clip] ending not added:', e.message); }
+    }
+    files.push({ path: made, type: isPhoto ? 'photo' : 'video' });
   }
   const videos = files.filter((f) => f.type === 'video').length;
   const where = (story.card && (story.card.city || story.card.place)) || '';
