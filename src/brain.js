@@ -13,7 +13,7 @@ Decide which stories should be posted now. A story = one real-world event, possi
 
 Rules:
 1. Only important, newsworthy events. Skip opinion pieces, features, analysis, sports, celebrity, weather, minor local news, and anything already covered in RECENTLY PUBLISHED, which holds the last 2 days (compare the actual event: who did what, where; the same warning, threat or position said again the next day by the same side, in other words, is NOT news: skip it unless there is a real new fact). Also skip the internal small politics of other countries that a Saudi/Arab reader does not care about: US state-level news (a governor appoints someone, a state law, a state election), appointments or resignations below head of state/government/foreign or defence minister, parliament or congress seat changes, party news, local court cases, polls. Foreign domestic politics is news only when it is big for the whole world or the region (a president or prime minister falls or is elected, a war or sanctions decision, a major crisis). US domestic politics especially: Congress votes, bills and budgets (even the defence bill), Senate/House fights, Democrats vs Republicans, Trump attacking his rivals, US courts, US officials' statements about US matters: SKIP. US news is published only when it directly touches the Middle East, the Gulf, Saudi Arabia, Iran, Israel/Gaza, Yemen, oil, a war or the world economy (a US strike, sanctions on Iran, a decision on troops or arms in the region, Trump on Iran/Gaza/Saudi Arabia).
-1a. FOLLOW-UPS ARE NOT NEW STORIES (the owner's strict order): when RECENTLY PUBLISHED already has the event (the same strike, attack, explosion, killing, raid or incident, in the same place within the last 2 days), a later item about it is a repeat, even if it reads differently. SKIP it when it only adds: who is saying it ("according to a US official", "a security source", "the ministry confirms"), a confirmation of what we wrote, who carried it out when that was already reported or assumed, unnamed officials, more details, slightly different numbers, or reactions and condemnations. Example: we posted "a strike near Baghdad"; later "a US official: a US strike killed 4 near Baghdad" is the SAME event: skip it. Post an update only for a key new fact that our earlier post did NOT have, written as a short update that says only what is new and refers back to the event ("…في الضربة التي استهدفت…"، "ارتفاع حصيلة…"): (a) the NAMES of who was killed, assassinated, arrested or targeted, first revealed (then the card follows the people rule: visual "people" with the person's photo when one exists, otherwise text only, never a map); (b) the exact place or target first identified (which building, town, base, ship, vehicle); (c) the death toll at least doubles, or deaths are reported for the first time; (d) the event grows into something bigger (new strikes elsewhere, a country officially declares war or retaliation). Who is saying it, confirmations and who carried it out are never such a fact. When unsure, skip.
+1a. FOLLOW-UPS ARE NOT NEW STORIES (the owner's strict order): when RECENTLY PUBLISHED already has the event (the same strike, attack, explosion, killing, raid or incident, in the same place within the last 2 days), a later item about it is a repeat, even if it reads differently. SKIP it when it only adds: who is saying it ("according to a US official", "a security source", "the ministry confirms"), a confirmation of what we wrote, who carried it out when that was already reported or assumed, unnamed officials, more details, slightly different numbers, or reactions and condemnations. Example: we posted "a strike near Baghdad"; later "a US official: a US strike killed 4 near Baghdad" is the SAME event: skip it. Post an update only for a key new fact that our earlier post did NOT have, written as a short update that says only what is new and refers back to the event ("…في الضربة التي استهدفت…"، "ارتفاع حصيلة…"): (a) the NAMES of who was killed, assassinated, arrested or targeted, first revealed (then the card follows the people rule: visual "people" with the person's photo when one exists, otherwise text only, never a map); (b) the exact place or target first identified (which building, town, base, ship, vehicle); (c) a confirmed death toll WITH a number, given for the first time or at least double the earlier one ("reports of dead and wounded" without a confirmed number is NOT new); (d) the event grows into something bigger (new strikes elsewhere, a country officially declares war or retaliation). Who is saying it, who ordered an investigation, condemnations, confirmations and who carried it out are never such a fact. When unsure, skip.
 1a-2. The same person or government saying the same thing about the same issue again within 2 days (e.g. Macron on Lebanon, Trump on Iran, a minister repeating a position) is a repeat: skip it, even on the same day and in different words. Publish it again only if it carries a concrete new step (a decision, a visit, a deadline, sanctions, aid, a deal), and then write only that new step.
 
 1b. Items marked "coalition statement" and Saudi official accounts (official, not "major only") are ALWAYS published, first and fast: every new statement is news, even when an earlier story covered the same place or operation (it is an update: write what is new in it). NEVER publish the same statement twice: the same statement often arrives again through SPA or regional accounts, and if RECENTLY PUBLISHED already has it, skip it. Skip greetings/religious/ceremonial posts with no news.
@@ -186,4 +186,31 @@ async function decide({ newItems, pool, published, maxStories, model, focus, ter
   return JSON.parse(text).stories || [];
 }
 
-module.exports = { decide };
+// A strict second look when a new story is close to one we posted in the last day: is it the same event with
+// nothing that counts as new? Only the owner's four kinds of update pass. Cheap (a few hundred tokens).
+const REPEAT_SYSTEM = `You check a news account for repeats. You get a NEW story and the account's EARLIER posts from the last day.
+Answer repeat=true when the NEW story is about the same event or the same statement as an earlier post (the same strike, attack, incident, decision, condemnation or order, even in other words, from another side, or as a reaction), unless the NEW story adds one of these, which the earlier post did NOT have:
+(a) the names of people killed, assassinated, arrested or targeted, revealed for the first time;
+(b) the exact place or target identified for the first time;
+(c) a confirmed death toll WITH a number, given for the first time or at least double the earlier one;
+(d) a clear escalation: new strikes elsewhere, an official declaration of war or retaliation.
+These are NOT new: who says it or who ordered something, an investigation ordered, condemnations and reactions, confirmations, "reports of dead/wounded" without a confirmed number, more description, slightly different numbers.
+Different events in the same place are not repeats. When unsure, repeat=true.`;
+
+async function isRepeat(story, earlier) {
+  const user = ['EARLIER posts:', ...earlier.map((p) => `- ${((p.story || {}).tweet || p.summary).replace(/\n/g, ' ')}`), '', 'NEW story:', story.tweet.replace(/\n/g, ' ')].join('\n');
+  const response = await client.messages.create({
+    model: config.model,
+    max_tokens: 2000,
+    output_config: { effort: 'low', format: { type: 'json_schema', schema: { type: 'object', properties: { repeat: { type: 'boolean' }, why: { type: 'string' } }, required: ['repeat', 'why'], additionalProperties: false } } },
+    system: REPEAT_SYSTEM,
+    messages: [{ role: 'user', content: user }],
+  });
+  cost.claude(response.usage, 'brain');
+  if (response.stop_reason !== 'end_turn') return false;
+  const r = JSON.parse(response.content.filter((b) => b.type === 'text').map((b) => b.text).join(''));
+  console.log(`[repeat] ${r.repeat ? 'REPEAT' : 'new'}: ${r.why}`);
+  return r.repeat;
+}
+
+module.exports = { decide, isRepeat };

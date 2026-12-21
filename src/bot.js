@@ -37,7 +37,7 @@ const { readXAccounts } = require('./xsources');
 const TG = require('./telegram');
 // Where a clip came from: a Telegram post or an X post.
 const srcLink = (c) => c.link || `https://x.com/${c.username || 'i'}/status/${c.tweetId || ''}`;
-const { decide } = require('./brain');
+const { decide, isRepeat } = require('./brain');
 const { publishStory, publishClip } = require('./publish');
 const { checkClip } = require('./clipcheck');
 const X = require('./x');
@@ -222,9 +222,12 @@ async function suggestClips(state, story, replyTo, hours = 6) {
 
 // Rough "same story" test: share of meaningful Arabic/English words two texts have in common.
 const STOP = new Set(['في', 'من', 'على', 'إلى', 'الى', 'عن', 'مع', 'بعد', 'قبل', 'التي', 'الذي', 'أن', 'ان', 'لا', 'لها', 'له', 'the', 'and', 'of', 'to', 'in']);
+// Arabic spelling evened out first (diacritics like the shadda in مسيّرة, hamza forms, ة/ه, ى/ي), so the
+// same word written two ways still matches.
 function words(t) {
-  return new Set(String(t || '').replace(/[^\p{L}\p{N}\s]/gu, ' ').split(/\s+/)
-    .map((w) => w.replace(/^(وال|بال|فال|لل|ال|و)/, '')).filter((w) => w.length > 2 && !STOP.has(w)));
+  return new Set(String(t || '').replace(/[\u064B-\u065F\u0670\u0640]/g, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي')
+    .replace(/[^\p{L}\p{N}\s]/gu, ' ').split(/\s+/)
+    .map((w) => w.replace(/^(وال|بال|فال|كال|لل|ال|و|ب)(?=\S{3})/, '').replace(/(ه|يه|ات)$/, '')).filter((w) => w.length > 2 && !STOP.has(w)));
 }
 function overlap(a, b) {
   if (!a.size || !b.size) return 0;
@@ -311,12 +314,23 @@ async function handleStory(state, s, its, opts = {}) {
     const clear = ALLCLEAR.test(s.summary + ' ' + s.card.headline + ' ' + s.tweet);
     const dup = state.published.find((p) => now - p.at < 48 * 3600e3 && overlap(mine, words(p.summary + ' ' + (p.headline || ''))) >= 0.5
       && clear === ALLCLEAR.test(p.summary + ' ' + (p.headline || '')));
-    if (dup) {
-      console.log('[bot] already published, skipped:', s.summary, '~', dup.summary);
+    // Close but not the same words (a follow-up of the same event retold): a strict, cheap second look.
+    let dup2 = null;
+    if (!dup && !clear) {
+      const near = state.published.filter((p) => now - p.at < 24 * 3600e3 && overlap(mine, words(p.summary + ' ' + (p.headline || '') + ' ' + ((p.story || {}).tweet || ''))) >= 0.25).slice(-5);
+      if (near.length) {
+        try { if (await isRepeat(s, near)) dup2 = near[near.length - 1]; } catch (e) { console.warn('[bot] repeat check failed:', e.message); }
+      }
+    }
+    if (dup || dup2) {
+      const d = dup || dup2;
+      console.log(`[bot] already published${dup2 ? ' (same event, nothing new)' : ''}, skipped:`, s.summary, '~', d.summary);
+      if (dup2) return false;
+      const dup_ = d;
       // The coalition posted its video/pictures after we had published the story without them (trusted accounts
       // are often faster): offer the coalition's media as its own post, one tap.
       const cm = its.find((i) => i.houthiOk && (i.mediaAll || []).length);
-      if (cm) await offerCoalitionMedia(state, cm, dup, s);
+      if (cm) await offerCoalitionMedia(state, cm, dup_, s);
       return false;
     }
   }
