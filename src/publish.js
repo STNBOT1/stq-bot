@@ -197,6 +197,7 @@ async function publishStory(story, { dryRun, makeVideo }) {
 // quoting the original news post (which stays as it is).
 // media: one item or a list (up to 4 photos/videos from the same post): all go in ONE standalone post (owner's choice: no quote, X would show our card next to the clip).
 const { addOutro } = require('./outro');
+const FP = require('./fingerprint');
 async function publishClip(story, media, replyTo, { dryRun }) {
   let list = (Array.isArray(media) ? media : [media]).slice(0, 4);
   // Last guard before posting: a photo that is a news card (often our own card reposted by someone) never goes out,
@@ -218,17 +219,27 @@ async function publishClip(story, media, replyTo, { dryRun }) {
   const card = { ...story.card, urgent: story.urgent, style: config.clipStyle };
   const overlay = await renderOverlay(card, dir);
   const files = [];
+  const prints = [];
+  let dupes = 0;
   for (const [i, m] of list.entries()) {
     const isPhoto = m.type === 'photo';
     const sub = path.join(dir, String(i));
     fs.mkdirSync(sub, { recursive: true });
     const src = await download(m.url, path.join(sub, isPhoto ? 'source.jpg' : 'source.mp4'));
+    // The same footage reposted by several channels, or already posted by us: only once.
+    const fp = FP.print(src, !isPhoto);
+    if (prints.some((q) => FP.same(fp, q)) || FP.posted(fp)) { dupes++; console.log('[clip] same footage, skipped:', m.url); continue; }
+    prints.push(fp);
     let made = composeMedia(overlay, src, sub, { video: !isPhoto });
     // Our animated logo at the end of every video; if it fails the clip still goes out without it.
     if (!isPhoto) {
       try { made = await addOutro(made); } catch (e) { console.warn('[clip] ending not added:', e.message); }
     }
     files.push({ path: made, type: isPhoto ? 'photo' : 'video' });
+  }
+  if (!files.length) {
+    await notify(`ℹ️ المقطع/الصور سبق نشرها، ما كررتها: ${story.summary}`, { title: 'STQ', priority: 2 });
+    return {};
   }
   const videos = files.filter((f) => f.type === 'video').length;
   const where = (story.card && (story.card.city || story.card.place)) || '';
@@ -250,6 +261,7 @@ async function publishClip(story, media, replyTo, { dryRun }) {
     console.warn('[clip] several media refused, posting the first:', e.message);
     id = await X.postWithMedia(text, files.slice(0, 1));
   }
+  FP.remember(prints);
   const url = `https://x.com/${config.brand.handle.replace('@', '')}/status/${id}`;
   await notify(`✅ نشرت ${files.length > 1 ? files.length + ' مقاطع/صور' : 'المقطع'} (تغريدة مستقلة): ${story.summary}\n${url}`, { title: 'STQ', click: url });
   return { files, url, tweetId: id };
