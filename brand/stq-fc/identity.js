@@ -29,6 +29,6 @@ const banner=`<div style="width:1500px;height:500px;background:${C.bg};position:
   const prof=(av)=>`<div style="position:relative;width:600px;height:330px;background:#000"><img src="${d('banner.png')}" style="width:600px;height:200px;display:block">
     <img src="${d(av)}" style="position:absolute;top:140px;right:16px;width:120px;height:120px;border-radius:50%;border:4px solid #000">
     <div dir="rtl" style="padding:70px 16px 0;color:#e7e9ea;font-family:'DejaVu Sans',sans-serif"><div style="font-weight:800;font-size:20px">STQ FC</div><div style="color:#71767b">@STQ_fc</div></div></div>`;
-  await shot('preview.png',`<div style="display:flex;gap:20px;background:#222;padding:20px">${prof('avatar.png')}${prof('avatar-fc.png')}</div>`,1260,370);
+  await shot('preview.png',`<div style="display:flex;gap:20px;background:#222;padding:20px">${prof('avatar.png')}</div>`,640,370);
   await b.close();
 })();
