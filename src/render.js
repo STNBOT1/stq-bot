@@ -21,7 +21,7 @@ P.qLight = config.brand.accentLight || '#ff6b5e';
 // and faint pitch lines behind the card. The news account keeps its own look.
 const PITCH = config.brand.theme === 'pitch';
 const SERIF = path.join(ROOT, 'assets', 'DejaVuSerif-Bold.ttf');
-const BALL = (col) => `<svg class="ball" viewBox="0 0 100 100"><circle cx="50" cy="50" r="46" fill="none" stroke="${col}" stroke-width="9"/><path d="M50 30 L66 42 L60 61 L40 61 L34 42Z" fill="${col}"/><path d="M50 30 L50 6 M66 42 L88 34 M60 61 L74 82 M40 61 L26 82 M34 42 L12 34" stroke="${col}" stroke-width="8"/></svg>`;
+// A classic black-and-white football (assets/ball-icon.png) next to FC.
 const LOGO_CSS = !PITCH ? '' : `@font-face{font-family:STQSerif;src:url(${url(SERIF)});font-weight:700}
 .fcl{display:inline-flex;flex-direction:column;border:.09em solid ${P.ink};background:${P.bg};color:${P.ink};font-family:STQSerif,serif;font-weight:700;line-height:1;direction:ltr;text-shadow:none;box-shadow:none;vertical-align:middle}
 .fcl .t{padding:.08em .2em .02em;text-align:center;letter-spacing:-.02em}.fcl .t span{color:${P.q}}
@@ -30,7 +30,7 @@ const LOGO_CSS = !PITCH ? '' : `@font-face{font-family:STQSerif;src:url(${url(SE
 .fcl .t span.tex{background:#f1e7d6 url(${url(path.join(ROOT, 'assets', 'ball-tex.png'))}) 50% 62%/.8em no-repeat;-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-stroke:.022em ${P.ink}}`;
 // The logo at a given size (px of "STQ."); cls/style are for the news box.
 const logoHtml = (px, cls = 'box', style = '') => PITCH
-  ? `<div class="fcl" style="font-size:${px}px"><div class="t">ST${px >= 60 ? `<span class="tex">Q</span><span>.</span>` : '<span>Q.</span>'}</div><div class="b">FC${BALL(P.bg)}</div></div>`
+  ? `<div class="fcl" style="font-size:${px}px"><div class="t">ST${px >= 60 ? `<span class="tex">Q</span><span>.</span>` : '<span>Q.</span>'}</div><div class="b">FC<img class="ball" src="${url(path.join(ROOT, 'assets', 'ball-icon.png'))}"></div></div>`
   : `<div class="${cls}"${style ? ` style="${style}"` : ''}>ST<span style="color:${P.q}">Q.</span></div>`;
 // Pitch lines, centred in the part of the card that is not covered by the side band.
 const pitchSvg = (w, h) => {
