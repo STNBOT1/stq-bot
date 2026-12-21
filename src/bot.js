@@ -103,7 +103,7 @@ async function findClips(story, hours) {
     const good = await lookAt(story, tgFound);
     if (good.length) return good;
     const fb = (config.telegram || {}).xFallback || 'urgent';
-    if (fb === 'never' || (fb === 'urgent' && (!story.urgent || story._clipTries))) {
+    if (!story.forceX && (fb === 'never' || (fb === 'urgent' && (!story.urgent || story._clipTries)))) {
       console.log('[clips] nothing on Telegram, X search skipped (saves money)');
       return [];
     }
@@ -490,7 +490,7 @@ async function clipRequest(state, req) {
   const [label, rest] = head.includes('|') ? head.split('|').map((x) => x.replace(/[🔴🚨]/gu, '').replace('عاجل', '').trim()) : ['', head];
   const body = [rest, ...lines.slice(1).filter((l) => !l.startsWith('#'))].join(' ').replace(/https?:\/\/\S+/g, '').trim();
   const story = {
-    summary: body.slice(0, 120), tweet: t.text, urgent: head.includes('🚨'), clip_query: req.query, photos: true,
+    summary: body.slice(0, 120), tweet: t.text, urgent: head.includes('🚨'), clip_query: req.query, photos: true, forceX: true,
     _since: Date.parse(t.created_at) - 6 * 3600e3,
     card: { place: label, city: req.place || '', headline: body.split(/[.،,]/)[0].split(/\s+/).slice(0, 12).join(' '), sub: '' },
   };
