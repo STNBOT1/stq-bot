@@ -11,13 +11,13 @@ const avatar=(fc)=>`<div style="width:1000px;height:1000px;background:${C.bg};po
   ${fc?`<span style="margin-top:14px;background:${C.g};color:${C.bg};font-size:96px;line-height:1;padding:6px 26px 14px;letter-spacing:4px">FC</span>`:''}</div>
  <div style="position:absolute;left:0;bottom:0">${sadu(1000,74,'a')}</div></div>`;
 const banner=`<div style="width:1500px;height:500px;background:${C.bg};position:relative;overflow:hidden;font-family:C">${pat(260,40,'60px 110px')}
- <div style="position:absolute;right:110px;top:22px;direction:rtl;text-align:right">
-  <div style="direction:ltr;font-size:205px;font-weight:900;line-height:.95;color:${C.ink};display:flex;justify-content:flex-end;align-items:flex-end">ST${Q()}<span style="color:${C.g}">.</span></div>
-  <div style="font-size:62px;font-weight:900;color:${C.ink};margin-top:0;line-height:1.3">ما نجنبك <span style="color:${C.g}">هدف.</span></div></div>
- <div style="position:absolute;left:740px;top:70px;width:4px;height:300px;background:${C.sub};opacity:.45"></div>
- <div style="position:absolute;right:820px;top:120px;direction:rtl;text-align:right">
-  <div style="font-size:110px;font-weight:900;color:${C.ink};line-height:1.1;border-bottom:8px solid ${C.g};padding-bottom:6px">كورة العالم</div>
-  <div style="font-size:40px;font-weight:800;color:${C.ink};margin-top:24px">أول بأول</div></div>
+ <div style="position:absolute;right:230px;top:40px;direction:rtl;text-align:right">
+  <div style="direction:ltr;font-size:175px;font-weight:900;line-height:.95;color:${C.ink};display:flex;justify-content:flex-end;align-items:flex-end">ST${Q()}<span style="color:${C.g}">.</span></div>
+  <div style="font-size:54px;font-weight:900;color:${C.ink};margin-top:0;line-height:1.3">ما نجنبك <span style="color:${C.g}">هدف.</span></div></div>
+ <div style="position:absolute;left:745px;top:70px;width:4px;height:260px;background:${C.sub};opacity:.45"></div>
+ <div style="position:absolute;right:835px;top:105px;direction:rtl;text-align:right">
+  <div style="font-size:90px;font-weight:900;color:${C.ink};line-height:1.1;border-bottom:7px solid ${C.g};padding-bottom:6px">كورة العالم</div>
+  <div style="font-size:34px;font-weight:800;color:${C.ink};margin-top:18px">أول بأول</div></div>
  <div style="position:absolute;left:0;bottom:0">${sadu(1500,60,'b')}</div></div>`;
 (async () => {
   const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium' });
