@@ -12,14 +12,18 @@ const { appClient, saveTokens, SCOPES, REDIRECT } = require('./x');
   console.log('2) Press "Authorize app". The browser will then show an error page (this is normal).');
   console.log('3) Copy the FULL address from the browser address bar and paste it here QUICKLY (within 30 seconds).\n');
   const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
-  const pasted = await new Promise((r) => rl.question('Paste the address: ', r));
-  rl.close();
+  // Web consoles (DigitalOcean) wrap a paste in hidden markers (ESC[200~ ... ESC[201~) or split it:
+  // take the code and state from wherever they are in what was pasted, and ask again on an empty line.
   let code, gotState;
-  try {
-    const u = new URL(pasted.trim());
-    code = u.searchParams.get('code');
-    gotState = u.searchParams.get('state');
-  } catch {}
+  for (let tries = 0; tries < 3 && !code; tries++) {
+    const pasted = String(await new Promise((r) => rl.question(tries ? 'Paste the address again: ' : 'Paste the address: ', r)))
+      .replace(/(\x1b|\^\[)\[20[01]~/g, '').trim();
+    if (!pasted) { console.log('(nothing was pasted)'); continue; }
+    const get = (k) => { const m = pasted.match(new RegExp(`[?&]${k}=([^&\\s#]+)`)); return m ? decodeURIComponent(m[1]) : null; };
+    code = get('code'); gotState = get('state');
+    if (!code) console.log('That has no code in it. Copy the address of the error page (it starts with http://localhost) and paste it.');
+  }
+  rl.close();
   if (!code || gotState !== state) {
     console.log('\nThat address does not contain a valid code. Run this again and paste the full address.');
     process.exit(1);
