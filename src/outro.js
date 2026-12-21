@@ -13,7 +13,7 @@ const config = require('./config');
 
 const ROOT = path.join(__dirname, '..');
 const FONT = pathToFileURL(path.join(ROOT, 'assets', 'Cairo.ttf')).href;
-const VERSION = 6; // bump to rebuild the ending after a design change
+const VERSION = 7; // bump to rebuild the ending after a design change
 const FPS = 30, DUR = 4.8, W = 1280, H = 720;
 // S and T are typed; then the Q is born from a globe: a close look at Saudi Arabia zooms out to the whole
 // Earth, it spins once, shrinks into the round of the Q and becomes the letter.
@@ -228,6 +228,18 @@ const tech = () => [
   `${at(T.slogan[0], T.slogan[1])}*${noise(2)}*0.04*sin(PI*${tt(T.slogan[0])}/${(T.slogan[1] - T.slogan[0]).toFixed(2)})`,
   ...[0, 0.07, 0.14, 0.21].map((o, i) => `${at(T.shine[0] + o, T.shine[0] + o + 0.3)}*${sine([1568, 2093, 2637, 3136][i], T.shine[0] + o)}*exp(-${tt(T.shine[0] + o)}*14)*0.1`),
 ];
+// STQ's own touches laid over a music file: the letter beeps and glitches, the city pings, the deep drop
+// on the dot, the X beep, the handle ticks and the shine notes (no air or noise, which would muddy the music).
+const stamp = () => [
+  ...KEYS.map((s, i) => `${at(s, s + 0.1)}*${sine([880, 1175, 1568][i], s)}*exp(-${tt(s)}*30)*0.3`),
+  ...KEYS.map((s) => `${at(s, s + 0.11)}*(${noise(8)}*0.12+0.1*sgn(sin(2*PI*180*${tt(s)})))*(0.5+0.5*sgn(sin(2*PI*40*${tt(s)})))`),
+  ...T.arcs.map((a, i) => { const e = +(a.start + a.dur).toFixed(3); return `${at(e, e + 0.12)}*${sine([1318, 1568, 1760, 2093, 2349, 2637][i % 6], e)}*exp(-${tt(e)}*35)*0.09`; }),
+  `${at(L, L + 0.9)}*${fall(L, 42, 160, 9)}*exp(-${tt(L)}*4)*0.95`,
+  ...[0.02, 0.09, 0.17, 0.26].map((o, i) => `${at(L + o, L + o + 0.08)}*${sine([3136, 3520, 2794, 3951][i], L + o)}*exp(-${tt(L + o)}*45)*0.07`),
+  `${at(T.xlogo[0], T.xlogo[0] + 0.12)}*${sine(2093, T.xlogo[0])}*exp(-${tt(T.xlogo[0])}*25)*0.22`,
+  ...HANDLE_TICKS.map((h) => `${at(h, h + 0.025)}*${sine(3000, h)}*exp(-${tt(h)}*150)*0.08`),
+  ...[0, 0.07, 0.14, 0.21].map((o, i) => `${at(T.shine[0] + o, T.shine[0] + o + 0.3)}*${sine([1568, 2093, 2637, 3136][i], T.shine[0] + o)}*exp(-${tt(T.shine[0] + o)}*14)*0.1`),
+];
 // A plucked string (oud, harp, marimba): a few harmonics, the high ones dying first.
 const pluck = (f, a, d = 6, v = 0.3) => `${at(a, a + 4 / d)}*(${sine(f, a)}+0.5*${sine(2 * f, a)}*exp(-${tt(a)}*${d * 2})+0.25*${sine(3 * f, a)}*exp(-${tt(a)}*${d * 3}))*exp(-${tt(a)}*${d})*${v}`;
 // A brassy chord stab: each note with its first harmonics.
@@ -337,8 +349,11 @@ Object.assign(SOUNDS, {
   ],
 });
 Object.assign(ECHO, { ardah: 'aecho=0.8:0.6:80|160:0.3|0.2,', samri: 'aecho=0.8:0.5:60:0.25,', rababa: 'aecho=0.8:0.6:90:0.3,' });
-const pick = (s) => (SOUNDS[s] ? s : 'tech');
+// Music from a file in assets/ (already cut to the ending's length and levelled)
+const FILE_SOUNDS = { sama: 'outro-sama.m4a' };
+const pick = (s) => (SOUNDS[s] || FILE_SOUNDS[s] ? s : 'tech');
 const soundExpr = (name) => SOUNDS[name]().join('+').replace(/,/g, '\\,');
+const stampExpr = () => stamp().join('+').replace(/,/g, '\\,');
 
 // --- Making the ending --------------------------------------------------------------------------
 async function renderFrames(dir) {
@@ -361,9 +376,17 @@ async function renderFrames(dir) {
 
 function mux(dir, out, sound) {
   const tmp = out + '.tmp.mp4';
-  execFileSync(ffmpeg, ['-loglevel', 'error', '-y', '-framerate', String(FPS), '-i', path.join(dir, 'f%03d.jpg'),
-    '-f', 'lavfi', '-i', `aevalsrc=${soundExpr(sound)}:s=44100:d=${DUR}`,
-    '-map', '0:v', '-map', '1:a', '-af', `${ECHO[sound]}lowpass=f=12000,loudnorm=I=-16:TP=-1.5,aresample=44100,alimiter=limit=0.9`,
+  const frames = ['-framerate', String(FPS), '-i', path.join(dir, 'f%03d.jpg')];
+  const audio = FILE_SOUNDS[sound]
+    // The music file (cut so its beats land on the letters, the Q and the dot) with STQ's touches over it.
+    ? ['-i', path.join(__dirname, '..', 'assets', FILE_SOUNDS[sound]), '-f', 'lavfi', '-i', `aevalsrc=${stampExpr()}:s=44100:d=${DUR}`,
+      '-filter_complex', `[1:a]aformat=sample_fmts=fltp:channel_layouts=stereo,apad,atrim=0:${DUR},volume=0.8[m];` +
+        `[2:a]aformat=sample_fmts=fltp:channel_layouts=stereo,volume=0.7[s];` +
+        `[m][s]amix=inputs=2:normalize=0,loudnorm=I=-16:TP=-1.5,aresample=44100,alimiter=limit=0.9[a]`,
+      '-map', '0:v', '-map', '[a]']
+    : ['-f', 'lavfi', '-i', `aevalsrc=${soundExpr(sound)}:s=44100:d=${DUR}`,
+      '-map', '0:v', '-map', '1:a', '-af', `${ECHO[sound]}lowpass=f=12000,loudnorm=I=-16:TP=-1.5,aresample=44100,alimiter=limit=0.9`];
+  execFileSync(ffmpeg, ['-loglevel', 'error', '-y', ...frames, ...audio,
     '-c:v', 'libx264', '-preset', 'medium', '-crf', '18', '-pix_fmt', 'yuv420p',
     '-c:a', 'aac', '-b:a', '128k', '-ac', '2', '-t', String(DUR), '-movflags', '+faststart', tmp]);
   fs.renameSync(tmp, out);

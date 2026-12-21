@@ -229,5 +229,6 @@
     "everySeconds": 30,
     "xFallback": "urgent",
     "channels": []
-  }
+  },
+  "outroSound": "sama"
 }
