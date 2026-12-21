@@ -296,6 +296,47 @@ const SOUNDS = {
   ],
 };
 const ECHO = { news: 'aecho=0.8:0.6:70|140:0.3|0.2,', soft: 'aecho=0.8:0.5:90:0.25,', arabic: 'aecho=0.8:0.5:60:0.25,', bass: '', tech: '', scifi: 'aecho=0.8:0.5:110:0.2,' };
+// --- Saudi sounds ---
+// Tabl (the big ardah drum) and tar (frame drum).
+const tabl = (a, v = 0.9) => `${kick(a, v, 4.5, 52, 115)}+${hit(a, v * 0.22, 45, 2)}`;
+const tar = (a, v = 0.5) => `${kick(a, v, 13, 150, 230)}+${hit(a, v * 0.4, 60, 3)}`;
+// A hand clap: three quick bursts.
+const clap = (a, v = 0.35) => [0, 0.009, 0.018].map((o, i) => hit(+(a + o).toFixed(3), v * (1 - i * 0.2), 70, 4 + i)).join('+');
+// Two swords touching: a metal ring with a sharp start.
+const sword = (a, v = 0.16) => `${at(a, a + 1.6)}*(${[[1180, 2.2], [2970, 3], [4430, 4], [6120, 6], [1795, 2.6]].map(([f, d]) => `${sine(f, a)}*exp(-${tt(a)}*${d})`).join('+')})*${v}+${hit(a, 0.4, 90, 9)}`;
+// A sword swung through the air.
+const swish = (a, b) => `${at(a, b)}*${noise(5)}*0.18*pow(sin(PI*${tt(a)}/${(b - a).toFixed(2)}),3)`;
+// The rababa, the Bedouin bowed string: slow bow attack, a little vibrato, rich harmonics.
+const bow = (f, a, b, v = 0.1) => `${at(a, b)}*(${[1, 2, 3, 4, 5].map((h) => `sin(2*PI*${f * h}*${tt(a)}+${(0.33 * h).toFixed(2)}*sin(2*PI*5.5*${tt(a)}))/${h}`).join('+')})*(1-exp(-${tt(a)}*18))*min(1,(${b}-t)*12)*${v}`;
+Object.assign(SOUNDS, {
+  // Najdi ardah: tar on the letters, the heavy tabl rhythm while the globe turns, a sword swish and clash on the dot.
+  ardah: () => [
+    tabl(0.02, 0.6),
+    ...KEYS.map((a) => tar(a, 0.55)),
+    // dum - dum tak dum - tak tak, slow and heavy, twice
+    ...[[0, 'D'], [2, 'D'], [3, 'T'], [4, 'D'], [6, 'T'], [7, 'T']].flatMap(([st, w]) => [T.zoom[0] - 0.2, T.spin[0] + 0.05].map((b) => { const a = +(b + st * 0.1).toFixed(3); return w === 'D' ? tabl(a, 0.75) : tar(a, 0.45); })),
+    swish(T.drop[0] - 0.05, L), tabl(L, 1), sword(L + 0.01),
+    tar(T.xlogo[0], 0.45), tabl(T.slogan[0] + 0.25, 0.7), tar(T.slogan[0] + 0.45, 0.4), tabl(T.shine[0] + 0.1, 0.8),
+  ],
+  // Samri: claps on the letters and the tar beating while the globe turns, a big tar and claps on the dot.
+  samri: () => [
+    ...KEYS.map((a) => clap(a, 0.4)),
+    ...grid(T.zoom[0], T.morph[1], 0.12).map((a, i) => (i % 4 === 0 ? tabl(a, 0.55) : i % 2 ? clap(a, 0.28) : tar(a, 0.4))),
+    tabl(L, 1), clap(L + 0.02, 0.45), clap(T.bounce, 0.3),
+    clap(T.xlogo[0], 0.35), ...HANDLE_TICKS.filter((_, i) => i % 3 === 0).map((h) => tar(h, 0.2)),
+    tar(T.slogan[0] + 0.2, 0.45), clap(T.slogan[0] + 0.4, 0.35), tabl(T.shine[0] + 0.1, 0.7), clap(T.shine[0] + 0.1, 0.4),
+  ],
+  // Rababa: short bowed notes on the letters, a Najdi phrase (maqam bayati) while the globe turns, the tabl on the dot.
+  rababa: () => [
+    ...KEYS.map((a, i) => bow([293.7, 349.2, 392][i], a, a + 0.18, 0.09)),
+    bow(392, T.globe[0], T.globe[0] + 0.32), bow(349.2, T.globe[0] + 0.32, T.globe[0] + 0.62), bow(320.2, T.globe[0] + 0.62, T.spin[0] + 0.05),
+    bow(293.7, T.spin[0] + 0.05, T.morph[1], 0.11), tar(T.spin[0] + 0.05, 0.35),
+    tabl(L, 1), bow(146.8, L, L + 1.1, 0.08),
+    tar(T.xlogo[0], 0.35), bow(440, T.slogan[0], T.slogan[0] + 0.25, 0.07), bow(392, T.slogan[0] + 0.25, T.slogan[1] + 0.2, 0.07),
+    tabl(T.shine[0] + 0.2, 0.6),
+  ],
+});
+Object.assign(ECHO, { ardah: 'aecho=0.8:0.6:80|160:0.3|0.2,', samri: 'aecho=0.8:0.5:60:0.25,', rababa: 'aecho=0.8:0.6:90:0.3,' });
 const pick = (s) => (SOUNDS[s] ? s : 'tech');
 const soundExpr = (name) => SOUNDS[name]().join('+').replace(/,/g, '\\,');
 
