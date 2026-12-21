@@ -174,12 +174,6 @@
       "strict": true
     },
     {
-      "username": "NewsNow4world1",
-      "name": "قناة الأحداث العالمية",
-      "trusted": true,
-      "noMedia": true
-    },
-    {
       "username": "spokespersonyem",
       "name": "الناطق الرسمي للقوات المسلحة اليمنية",
       "trusted": true,
@@ -190,24 +184,6 @@
       "name": "المركز الإعلامي للقوات المسلحة اليمنية",
       "trusted": true,
       "noMedia": true
-    },
-    {
-      "username": "mosha3324",
-      "name": "موشي جرادي",
-      "trusted": true,
-      "noMedia": true
-    },
-    {
-      "username": "ALyemennow",
-      "name": "اليمن الآن",
-      "trusted": true,
-      "noMedia": true
-    },
-    {
-      "username": "taha_saleh_taiz",
-      "name": "taha_saleh_taiz",
-      "trusted": true,
-      "mediaOk": true
     }
   ],
   "clipSearch": true,
