@@ -1,5 +1,5 @@
 #!/bin/bash
-# Second account (football, @STQ_kora) on the same server: a second copy of the bot in /opt/stq-sport.
+# Second account (football, @STQ_fc) on the same server: a second copy of the bot in /opt/stq-sport.
 # Same code, same X app and keys; its own settings (config.sport.json), X login, Telegram login, notifications and data.
 # Run once as root:  bash /opt/stq-bot/setup-sport.sh
 set -e
