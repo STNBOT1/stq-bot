@@ -1,7 +1,9 @@
-// A 3.6-second ending added after every clip: the sadu bands slide in, the box draws itself, our logo is
-// typed letter by letter, the dot drops into its place (a ripple and a small shake), then the X logo with
-// the handle and the slogan, and a shine across the logo. Colors and handle come from config.brand;
-// the sound from config.outroSound (keys | type | tech | daf | cinema). Made once and kept in data/.
+// A 4.8-second ending added after every clip: the sadu bands slide in, HUD brackets lock on, the box draws,
+// S and T are typed (with a glitch), then the Q is born from a globe: a close look at Saudi Arabia (with a
+// radar ping) zooms out to the whole Earth, lines fly from Riyadh to the world's capitals while it spins,
+// it shrinks into the round of the Q and becomes the letter. The dot drops in (ripple, sparks, shake),
+// the X logo pops with the handle typed out, the slogan is revealed, a shine crosses the logo.
+// Colors and handle come from config.brand. Made once and kept in data/.
 const fs = require('fs');
 const path = require('path');
 const { execFileSync, spawnSync } = require('child_process');
@@ -11,7 +13,7 @@ const config = require('./config');
 
 const ROOT = path.join(__dirname, '..');
 const FONT = pathToFileURL(path.join(ROOT, 'assets', 'Cairo.ttf')).href;
-const VERSION = 4; // bump to rebuild the ending after a design change
+const VERSION = 5; // bump to rebuild the ending after a design change
 const FPS = 30, DUR = 4.8, W = 1280, H = 720;
 // S and T are typed; then the Q is born from a globe: a close look at Saudi Arabia zooms out to the whole
 // Earth, it spins once, shrinks into the round of the Q and becomes the letter.
@@ -24,9 +26,10 @@ T.q = T.morph[1] - 0.08; // the moment the letter Q takes the globe's place
 const brand = config.brand;
 const C = { bg: '#ecdcc3', ink: '#3b2a1e', sub: '#6e5844', q: brand.accent || '#b3261e', c4: '#c8a06a' };
 const slogan = brand.slogan || 'ما نجنبك شي.';
-const SOUNDS = ['keys', 'type', 'tech', 'daf', 'cinema'];
-const soundName = (s) => (SOUNDS.includes(s) ? s : 'keys');
-const file = (sound) => path.join(ROOT, 'data', `outro-${brand.handle.replace('@', '')}-${soundName(sound)}-v${VERSION}.mp4`);
+const file = () => path.join(ROOT, 'data', `outro-${brand.handle.replace('@', '')}-v${VERSION}.mp4`);
+// Lines from Riyadh to these cities while the globe spins; each one pings when it arrives.
+const CITIES = [[-0.13, 51.5], [139.7, 35.7], [-74, 40.7], [37.6, 55.8], [116.4, 39.9], [31.2, 30], [151.2, -33.9], [-46.6, -23.5], [28, -26.2], [77.2, 28.6], [2.35, 48.86], [-99.1, 19.4]];
+T.arcs = CITIES.map((c, i) => ({ to: c, start: +(1.5 + i * 0.065).toFixed(3), dur: 0.32 }));
 
 const X_LOGO = '<svg viewBox="0 0 24 24" width="40" height="40"><path fill="currentColor" d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>';
 
@@ -47,6 +50,10 @@ svg.frame{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
 .l{display:inline-block;opacity:0}
 .q{color:${C.q}}
 .globe{position:absolute;z-index:5;pointer-events:none}
+.br{position:absolute;width:46px;height:46px;border:0 solid ${C.q};opacity:0}
+.br.a{left:-22px;top:-22px;border-left-width:8px;border-top-width:8px}.br.b{right:-22px;top:-22px;border-right-width:8px;border-top-width:8px}
+.br.c{left:-22px;bottom:-22px;border-left-width:8px;border-bottom-width:8px}.br.d{right:-22px;bottom:-22px;border-right-width:8px;border-bottom-width:8px}
+.spk{position:absolute;width:12px;height:12px;opacity:0;z-index:6}
 .caret{position:absolute;bottom:22px;width:10px;height:150px;background:${C.q}}
 .ring{position:absolute;width:60px;height:60px;border:6px solid ${C.q};border-radius:50%;opacity:0}
 .shine{position:absolute;inset:0;overflow:hidden;pointer-events:none}
@@ -58,12 +65,12 @@ svg.frame{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
 .s{direction:rtl;font-size:38px;font-weight:700;color:${C.sub};margin-top:4px;clip-path:inset(0 0 0 100%)}
 </style></head><body>
 <div class="sadu top" id="st"></div><div class="sadu bot" id="sb"></div>
-<div class="stage">
+<div class="stage" id="stage">
 <div class="wrap" id="wrap"><svg class="frame"><rect id="r" x="5" y="5" fill="none" stroke="${C.ink}" stroke-width="14"/></svg>
 <div class="logo"><span class="l" id="l0">S</span><span class="l" id="l1">T</span><span class="l q" id="l2">Q</span><span class="l q" id="dot">.</span><span class="caret" id="caret"></span><span class="ring" id="ring"></span></div>
 <canvas class="globe" id="gl" width="560" height="560"></canvas>
-<div class="shine"><i id="sh"></i></div></div>
-<div class="under"><div class="hrow" id="hrow"><div class="xl" id="xl">${X_LOGO}</div><div class="h">${brand.handle}</div></div><div class="s" id="sl">${slogan}</div></div>
+<div class="shine"><i id="sh"></i></div><i class="br a"></i><i class="br b"></i><i class="br c"></i><i class="br d"></i></div>
+<div class="under"><div class="hrow" id="hrow"><div class="xl" id="xl">${X_LOGO}</div><div class="h" id="hd"></div></div><div class="s" id="sl">${slogan}</div></div>
 </div>
 <script>
 const TOPO=${fs.readFileSync(path.join(NM, 'world-atlas', 'countries-50m.json'), 'utf8')};
@@ -73,6 +80,12 @@ const ksa=feats.find((f)=>String(f.id)==='682');
 const land=topojson.feature(TOPO,TOPO.objects.land);
 const COL=${JSON.stringify({ sea: C.ink, land: C.c4, ksa: C.q, rim: C.q })};
 const wrap=$('wrap'),r=$('r');
+const HANDLE=${JSON.stringify(brand.handle)};
+const RIYADH=[46.7,24.7];
+// Sparks for the dot's landing, fixed so every render is the same.
+const SPK=Array.from({length:16},(_,i)=>{const a=-Math.PI*(0.08+0.84*i/15)+(i%2?0.12:-0.12);const v=260+((i*37)%5)*70;
+  const e=document.createElement('i');e.className='spk';e.style.background=i%3?${JSON.stringify(C.q)}:${JSON.stringify(C.c4)};
+  document.querySelector('.logo').appendChild(e);return {e,vx:Math.cos(a)*v,vy:Math.sin(a)*v,rot:(i*47)%360};});
 const bw=wrap.offsetWidth-10,bh=wrap.offsetHeight-10;r.setAttribute('width',bw);r.setAttribute('height',bh);
 const per=2*(bw+bh);r.style.strokeDasharray=per;
 const T=${JSON.stringify(T)};
@@ -89,7 +102,7 @@ function globe(t){
   G.style.top=(cy-GS/2+parseFloat(getComputedStyle($('wrap')).paddingTop))+'px';
   const qe=$('l2');
   qe.style.opacity=t>=T.q?1:0;
-  const qp=k(t,T.q,T.q+0.18);qe.style.transform='scale('+(t>=T.q?1.25-0.25*ease(qp):1)+')';
+  const qp=k(t,T.q,T.q+0.18);qe.style.transform='scale('+(t>=T.q?1.25-0.25*ease(qp):1)+')';glitch(qe,t,T.q);
   if(t<T.globe[0]||t>=T.morph[1]){g.clearRect(0,0,GS,GS);G.style.opacity=0;return;}
   const RB=165, rq=q.offsetWidth*0.42;
   let R=RB*ease(k(t,T.globe[0],T.globe[1]));
@@ -107,17 +120,41 @@ function globe(t){
   g.beginPath();path(land);g.fillStyle=COL.land;g.fill();
   g.beginPath();path(d3.geoGraticule10());g.strokeStyle='rgba(236,220,195,.12)';g.lineWidth=1;g.stroke();
   g.beginPath();path(ksa);g.fillStyle=COL.ksa;g.fill();g.strokeStyle='#ecdcc3';g.lineWidth=2;g.stroke();
+  // Radar ping over Riyadh while we are close.
+  const rp=pr(RIYADH);
+  if(rp&&t<T.zoom[1]+0.1){for(let n=0;n<3;n++){const ph=((t-T.globe[0])/0.3-n/3)%1;if(ph<0)continue;
+    g.beginPath();g.arc(rp[0],rp[1],4+ph*48*(R/RB),0,2*Math.PI);g.strokeStyle='rgba(236,220,195,'+(0.9*(1-ph))+')';g.lineWidth=3;g.stroke();}
+    g.beginPath();g.arc(rp[0],rp[1],6*(R/RB),0,2*Math.PI);g.fillStyle='#ecdcc3';g.fill();}
+  // Lines from Riyadh to the world, drawn as the globe turns, a ping where each one arrives.
+  T.arcs.forEach((a)=>{const p=k(t,a.start,a.start+a.dur);if(p<=0)return;
+    const ip=d3.geoInterpolate(RIYADH,a.to);const pts=d3.range(0,1.0001,0.04).filter((u)=>u<=p).map(ip);pts.push(ip(p));
+    g.beginPath();path({type:'LineString',coordinates:pts});g.strokeStyle='rgba(236,220,195,.85)';g.lineWidth=2.5;g.stroke();
+    const head=pr(ip(p));const vis=d3.geoDistance(ip(p),[45-spin,24])<Math.PI/2;
+    if(head&&vis){const ph=k(t,a.start+a.dur,a.start+a.dur+0.3);
+      g.beginPath();g.arc(head[0],head[1],p<1?4:4+ph*16,0,2*Math.PI);
+      if(p<1){g.fillStyle='#fff';g.fill();}else{g.strokeStyle='rgba(255,255,255,'+(1-ph)+')';g.lineWidth=2;g.stroke();}}});
   // While it turns into the letter, the red of the Q floods in.
   if(mp>0){g.fillStyle=COL.rim;g.globalAlpha=mp;g.fillRect(0,0,GS,GS);g.globalAlpha=1;}
   g.restore();
   g.beginPath();g.arc(GS/2,GS/2,Math.max(R,0.1),0,2*Math.PI);g.strokeStyle=COL.rim;g.lineWidth=6;g.stroke();
 }
+// A short digital glitch when a letter arrives: split colors and a jump.
+function glitch(e,t,a){const g=t-a;
+  if(g>=0&&g<0.13){const dx=Math.round(10*Math.sin(g*170));e.style.textShadow=dx+'px 0 rgba(0,190,255,.75),'+(-dx)+'px 0 rgba(255,40,80,.75)';
+    e.style.transform+=' translateX('+(Math.round(6*Math.sin(g*230)))+'px)';}
+  else e.style.textShadow='none';}
 window.frame=(t)=>{
   const s=ease(k(t,T.sadu[0],T.sadu[1]));
   $('st').style.transform='translateX('+(-100*(1-s))+'%)';$('sb').style.transform='translateX('+(100*(1-s))+'%)';
+  $('st').style.backgroundPosition=(t*60)+'px 0';$('sb').style.backgroundPosition=(-t*60)+'px 0';
+  // HUD brackets fly in to the corners, then fade as the box locks on.
+  const bp=ease(k(t,0.05,0.35)),bo=t<0.05?0:1-k(t,0.55,0.75);
+  document.querySelectorAll('.br').forEach((b,i)=>{const sx=i%2?1:-1,sy=i<2?-1:1;
+    b.style.opacity=bo;b.style.transform='translate('+(sx*120*(1-bp))+'px,'+(sy*80*(1-bp))+'px)';});
   r.style.strokeDashoffset=per*(1-ease(k(t,T.box[0],T.box[1])));
   T.letters.forEach((a,i)=>{const e=$('l'+i);const p=k(t,a,a+0.16);
-    e.style.opacity=t>=a?1:0;e.style.transform='translateY('+(-50*(1-ease(p)))+'px) scale('+(1.3-0.3*ease(p))+')';});
+    e.style.opacity=t>=a?1:0;e.style.transform='translateY('+(-50*(1-ease(p)))+'px) scale('+(1.3-0.3*ease(p))+')';
+    glitch(e,t,a);});
   globe(t);
   const d=$('dot');
   if(t<T.drop[0]){d.style.opacity=0;}
@@ -130,6 +167,10 @@ window.frame=(t)=>{
   const ring=$('ring');const rp=k(t,T.drop[1],T.drop[1]+0.5);
   ring.style.left=(d.offsetLeft+d.offsetWidth/2-30)+'px';ring.style.top=(d.offsetTop+d.offsetHeight-75)+'px';
   ring.style.opacity=t>=T.drop[1]?(1-rp):0;ring.style.transform='scale('+(0.3+3.2*ease(rp))+')';
+  // Sparks fly from where the dot lands and fall back.
+  SPK.forEach((p)=>{const u=t-T.drop[1];if(u<0||u>0.7){p.e.style.opacity=0;return;}
+    const x=d.offsetLeft+d.offsetWidth/2+p.vx*u,y=d.offsetTop+d.offsetHeight-40+p.vy*u+700*u*u;
+    p.e.style.left=x+'px';p.e.style.top=y+'px';p.e.style.opacity=1-u/0.7;p.e.style.transform='rotate('+(p.rot+u*600)+'deg)';});
   const sp=t-T.drop[1];
   wrap.style.transform=(sp>0&&sp<0.3)?'translateX('+(9*Math.sin(sp*70)*Math.exp(-sp*14))+'px)':'none';
   const c=$('caret');const last=T.letters.filter((a)=>t>=a).length+(t>=T.q?1:0);
@@ -139,10 +180,14 @@ window.frame=(t)=>{
   // X logo pops in turning, the handle slides up with it.
   const xp=k(t,T.xlogo[0],T.xlogo[1]);const hr=$('hrow');
   hr.style.opacity=clamp(xp*3);hr.style.transform='translateY('+(30*(1-ease(xp)))+'px)';
+  const hn=Math.round(HANDLE.length*k(t,T.xlogo[0]+0.1,T.xlogo[1]+0.15));
+  $('hd').innerHTML=HANDLE.slice(0,hn)+'<span style="opacity:0">'+HANDLE.slice(hn)+'</span>';
   $('xl').style.transform='scale('+(t<T.xlogo[0]?0:back(xp))+') rotate('+(-90*(1-ease(xp)))+'deg)';
   // The slogan is revealed from the right, as Arabic is read.
   const sl=ease(k(t,T.slogan[0],T.slogan[1]));$('sl').style.clipPath='inset(0 0 0 '+(100*(1-sl))+'%)';
   const shp=k(t,T.shine[0],T.shine[1]);$('sh').style.left=(-20+140*shp)+'%';$('sh').style.opacity=(shp>0&&shp<1)?1:0;
+  // A slow push in on the finished logo.
+  $('stage').style.transform='scale('+(1+0.05*ease(k(t,T.shine[0]-0.3,${DUR})))+')';
 };
 </script></body></html>`;
 
@@ -156,60 +201,29 @@ const L = T.drop[1];
 // A tone whose pitch falls from f1 to f0 (a drum, a bloop).
 const fall = (a, f0, f1, speed) => `sin(2*PI*(${f0}*${tt(a)}+${f1 - f0}/${speed}*(1-exp(-${speed}*${tt(a)}))))`;
 
-// S, T and the Q (when it takes the globe's place) each get the letter sound.
+// S, T and the Q (when it takes the globe's place) each get a beep and a glitch zap.
 const KEYS = [...T.letters, T.q];
-// Under every sound: air while the globe zooms out and while it spins.
-const GLOBE = () => [
+const HANDLE_TICKS = Array.from({ length: brand.handle.length }, (_, i) => +(T.xlogo[0] + 0.1 + (i + 0.5) * (T.xlogo[1] + 0.05 - T.xlogo[0]) / brand.handle.length).toFixed(3));
+// The sound: digital beeps, air while the globe zooms and spins, pings as the lines arrive, a riser,
+// a deep drop with sparks when the dot lands, and a little arpeggio on the shine.
+const SOUND = () => [
+  `${at(0, 0.32)}*${fall(0, 1600, 300, 8)}*0.06`,
+  `${at(0.3, 0.36)}*${sine(2400, 0.3)}*exp(-${tt(0.3)}*60)*0.12`,
+  ...KEYS.map((s, i) => `${at(s, s + 0.1)}*${sine([880, 1175, 1568][i], s)}*exp(-${tt(s)}*30)*0.3`),
+  ...KEYS.map((s) => `${at(s, s + 0.11)}*(${noise(8)}*0.12+0.1*sgn(sin(2*PI*180*${tt(s)})))*(0.5+0.5*sgn(sin(2*PI*40*${tt(s)})))`),
   `${at(T.globe[0], T.zoom[1])}*${noise(6)}*0.09*sin(PI*${tt(T.globe[0])}/${(T.zoom[1] - T.globe[0]).toFixed(2)})`,
+  ...[0, 0.3, 0.6].map((o) => `${at(T.globe[0] + o, T.globe[0] + o + 0.2)}*${sine(1046, T.globe[0] + o)}*exp(-${tt(T.globe[0] + o)}*18)*0.12`),
   `${at(T.spin[0], T.spin[1])}*${noise(7)}*0.12*sin(PI*${tt(T.spin[0])}/${(T.spin[1] - T.spin[0]).toFixed(2)})*(0.6+0.4*sin(2*PI*9*${tt(T.spin[0])}))`,
+  ...T.arcs.map((a, i) => { const e = +(a.start + a.dur).toFixed(3); return `${at(e, e + 0.12)}*${sine([1318, 1568, 1760, 2093, 2349, 2637][i % 6], e)}*exp(-${tt(e)}*35)*0.09`; }),
+  `${at(T.drop[0], L)}*${noise(1)}*0.25*pow(${tt(T.drop[0])}/${(L - T.drop[0]).toFixed(2)},2)`,
+  `${at(L, L + 0.9)}*${fall(L, 42, 160, 9)}*exp(-${tt(L)}*4)*0.95`,
+  ...[0.02, 0.09, 0.17, 0.26].map((o, i) => `${at(L + o, L + o + 0.08)}*${sine([3136, 3520, 2794, 3951][i], L + o)}*exp(-${tt(L + o)}*45)*0.07`),
+  `${at(T.xlogo[0], T.xlogo[0] + 0.12)}*${sine(2093, T.xlogo[0])}*exp(-${tt(T.xlogo[0])}*25)*0.22`,
+  ...HANDLE_TICKS.map((h) => `${at(h, h + 0.025)}*${sine(3000, h)}*exp(-${tt(h)}*150)*0.08`),
+  `${at(T.slogan[0], T.slogan[1])}*${noise(2)}*0.04*sin(PI*${tt(T.slogan[0])}/${(T.slogan[1] - T.slogan[0]).toFixed(2)})`,
+  ...[0, 0.07, 0.14, 0.21].map((o, i) => `${at(T.shine[0] + o, T.shine[0] + o + 0.3)}*${sine([1568, 2093, 2637, 3136][i], T.shine[0] + o)}*exp(-${tt(T.shine[0] + o)}*14)*0.1`),
 ];
-const SOUND = {
-  // Soft keyboard clicks, a "bloop" and a chime when the dot lands.
-  keys: () => [
-    `${at(0, 0.3)}*${noise(0)}*0.06*sin(PI*t/0.3)`,
-    ...KEYS.map((s) => `${at(s, s + 0.06)}*(${noise(1)}*0.45+${sine(1900, s)}*0.35)*exp(-${tt(s)}*90)`),
-    `${at(L, L + 0.5)}*${fall(L, 180, 700, 22)}*exp(-${tt(L)}*8)*0.8`,
-    `${at(L, L + 1.4)}*(${sine(1318.5, L)}+0.6*${sine(1975.5, L)})*exp(-${tt(L)}*3.2)*0.16`,
-    `${at(T.bounce, T.bounce + 0.05)}*${sine(1400, T.bounce)}*exp(-${tt(T.bounce)}*80)*0.25`,
-    `${at(T.xlogo[0], T.xlogo[0] + 0.12)}*${fall(T.xlogo[0], 500, 1200, 30)}*exp(-${tt(T.xlogo[0])}*30)*0.3`,
-    `${at(T.slogan[0], T.slogan[1])}*${noise(2)}*0.05*sin(PI*${tt(T.slogan[0])}/0.5)`,
-    `${at(T.shine[0], T.shine[0] + 0.9)}*(${sine(2637, T.shine[0])}+${sine(3520, T.shine[0] + 0.08)})*exp(-${tt(T.shine[0])}*5)*0.06`,
-  ],
-  // An old typewriter: heavy clacks, and its bell when the dot lands.
-  type: () => [
-    ...KEYS.map((s) => `${at(s, s + 0.09)}*(${noise(1)}*0.55*exp(-${tt(s)}*60)+${fall(s, 120, 300, 60)}*0.5*exp(-${tt(s)}*45))`),
-    `${at(L, L + 0.09)}*${noise(3)}*0.5*exp(-${tt(L)}*55)`,
-    `${at(L, L + 2)}*(${sine(2400, L)}+0.5*${sine(5600, L)}+0.3*${sine(3800, L)})*exp(-${tt(L)}*2.6)*0.22`,
-    `${at(T.xlogo[0], T.xlogo[0] + 0.08)}*${noise(4)}*0.35*exp(-${tt(T.xlogo[0])}*60)`,
-    `${at(T.slogan[0], T.slogan[0] + 0.45)}*${noise(5)}*0.12*exp(-${tt(T.slogan[0])}*6)`,
-  ],
-  // Digital: rising beeps, a riser and a deep drop when the dot lands.
-  tech: () => [
-    ...KEYS.map((s, i) => `${at(s, s + 0.1)}*${sine([880, 1175, 1568][i], s)}*exp(-${tt(s)}*30)*0.3`),
-    `${at(T.drop[0], L)}*${noise(1)}*0.25*pow(${tt(T.drop[0])}/${(L - T.drop[0]).toFixed(2)},2)`,
-    `${at(L, L + 0.9)}*${fall(L, 42, 160, 9)}*exp(-${tt(L)}*4)*0.95`,
-    `${at(T.xlogo[0], T.xlogo[0] + 0.12)}*${sine(2093, T.xlogo[0])}*exp(-${tt(T.xlogo[0])}*25)*0.22`,
-    ...[0, 0.07, 0.14, 0.21].map((o, i) => `${at(T.shine[0] + o, T.shine[0] + o + 0.3)}*${sine([1568, 2093, 2637, 3136][i], T.shine[0] + o)}*exp(-${tt(T.shine[0] + o)}*14)*0.1`),
-  ],
-  // Najdi daf: a beat for each letter and a deep "dum" with a "tak" when the dot lands.
-  daf: () => [
-    ...KEYS.map((s, i) => `${at(s, s + 0.25)}*(${fall(s, i === 1 ? 180 : 95, 260, 25)}*0.7*exp(-${tt(s)}*16)+${noise(1)}*0.18*exp(-${tt(s)}*70))`),
-    `${at(L, L + 0.8)}*${fall(L, 62, 150, 12)}*exp(-${tt(L)}*5)*1`,
-    `${at(L, L + 0.08)}*${noise(2)}*0.35*exp(-${tt(L)}*60)`,
-    `${at(T.bounce, T.bounce + 0.15)}*(${fall(T.bounce, 210, 320, 30)}*0.4+${noise(3)}*0.2)*exp(-${tt(T.bounce)}*35)`,
-    `${at(T.xlogo[0], T.xlogo[0] + 0.15)}*(${fall(T.xlogo[0], 210, 320, 30)}*0.35+${noise(4)}*0.15)*exp(-${tt(T.xlogo[0])}*35)`,
-    `${at(T.slogan[0] + 0.3, T.slogan[0] + 0.55)}*${fall(T.slogan[0] + 0.3, 95, 260, 25)}*0.6*exp(-${tt(T.slogan[0] + 0.3)}*16)`,
-  ],
-  // Film trailer: deep thumps, a long whoosh and a big boom with a long tail.
-  cinema: () => [
-    ...KEYS.map((s) => `${at(s, s + 0.35)}*${fall(s, 55, 140, 18)}*exp(-${tt(s)}*11)*0.75`),
-    `${at(T.drop[0] - 0.5, L)}*${noise(1)}*0.22*pow(${tt(T.drop[0] - 0.5)}/${(L - T.drop[0] + 0.5).toFixed(2)},3)`,
-    `${at(L, L + 2)}*(${fall(L, 38, 120, 6)}*0.95+${noise(2)}*0.25*exp(-${tt(L)}*10))*exp(-${tt(L)}*2.2)`,
-    `${at(T.shine[0], T.shine[0] + 1)}*(${sine(1760, T.shine[0])}+${sine(2217, T.shine[0])})*exp(-${tt(T.shine[0])}*3.5)*0.05`,
-  ],
-};
-const FILTER = { keys: 'lowpass=f=9000', type: 'aecho=0.8:0.5:35:0.2,volume=6dB', tech: 'lowpass=f=12000', daf: 'aecho=0.8:0.4:70:0.25,lowpass=f=7000,volume=7dB', cinema: 'aecho=0.8:0.6:90|180:0.35|0.2,lowpass=f=8000,volume=3dB' };
-const soundExpr = (name) => [...GLOBE(), ...SOUND[name]()].join('+').replace(/,/g, '\\,');
+const soundExpr = () => SOUND().join('+').replace(/,/g, '\\,');
 
 // --- Making the ending --------------------------------------------------------------------------
 async function renderFrames(dir) {
@@ -230,20 +244,19 @@ async function renderFrames(dir) {
   } finally { await browser.close(); }
 }
 
-function mux(dir, sound, out) {
+function mux(dir, out) {
   const tmp = out + '.tmp.mp4';
   execFileSync(ffmpeg, ['-loglevel', 'error', '-y', '-framerate', String(FPS), '-i', path.join(dir, 'f%03d.jpg'),
-    '-f', 'lavfi', '-i', `aevalsrc=${soundExpr(sound)}:s=44100:d=${DUR}`,
-    '-map', '0:v', '-map', '1:a', '-af', `${FILTER[sound]},alimiter=limit=0.9`,
+    '-f', 'lavfi', '-i', `aevalsrc=${soundExpr()}:s=44100:d=${DUR}`,
+    '-map', '0:v', '-map', '1:a', '-af', 'lowpass=f=12000,alimiter=limit=0.9',
     '-c:v', 'libx264', '-preset', 'medium', '-crf', '18', '-pix_fmt', 'yuv420p',
     '-c:a', 'aac', '-b:a', '128k', '-ac', '2', '-t', String(DUR), '-movflags', '+faststart', tmp]);
   fs.renameSync(tmp, out);
 }
 
 let making = null;
-async function outroFile(sound = config.outroSound) {
-  sound = soundName(sound);
-  const out = file(sound);
+async function outroFile() {
+  const out = file();
   if (fs.existsSync(out)) return out;
   if (making) return making;
   making = (async () => {
@@ -251,7 +264,7 @@ async function outroFile(sound = config.outroSound) {
     try {
       await renderFrames(dir);
       fs.mkdirSync(path.dirname(out), { recursive: true });
-      mux(dir, sound, out);
+      mux(dir, out);
     } finally { fs.rmSync(dir, { recursive: true, force: true }); }
     console.log('[outro] made', out);
     return out;
@@ -284,19 +297,11 @@ async function addOutro(video) {
   return out;
 }
 
-module.exports = { addOutro, outroFile, SOUNDS };
+module.exports = { addOutro, outroFile };
 
-// node src/outro.js            -> the ending with the sound in config
-// node src/outro.js all <dir>  -> one preview per sound in <dir>
+// node src/outro.js         -> makes the ending (kept in data/)
+// node src/outro.js <file>  -> also copies it to <file> to watch
 if (require.main === module) {
-  (async () => {
-    if (process.argv[2] === 'all') {
-      const outDir = process.argv[3] || path.join(ROOT, 'output');
-      fs.mkdirSync(outDir, { recursive: true });
-      const dir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'outro-'));
-      await renderFrames(dir);
-      for (const s of SOUNDS) { mux(dir, s, path.join(outDir, `outro-${s}.mp4`)); console.log(path.join(outDir, `outro-${s}.mp4`)); }
-      fs.rmSync(dir, { recursive: true, force: true });
-    } else console.log(await outroFile());
-  })().catch((e) => { console.error(e); process.exit(1); });
+  outroFile().then((f) => { if (process.argv[2]) fs.copyFileSync(f, process.argv[2]); console.log(process.argv[2] || f); })
+    .catch((e) => { console.error(e); process.exit(1); });
 }
