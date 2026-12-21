@@ -124,7 +124,7 @@ async function deleteTweet(id) {
 const USERS_FILE = path.join(__dirname, '..', 'data', 'x-users.json');
 const userIds = new Map((() => { try { return Object.entries(JSON.parse(fs.readFileSync(USERS_FILE, 'utf8'))); } catch { return []; } })());
 const saveUserIds = () => { try { fs.writeFileSync(USERS_FILE, JSON.stringify(Object.fromEntries(userIds))); } catch {} };
-async function accountPosts(username, sinceId, { max = 5, hours } = {}) {
+async function accountPosts(username, sinceId, { max = 5, hours, media: withMedia = true } = {}) {
   const c = await x();
   let info = userIds.get(username);
   if (!info) {
@@ -136,10 +136,12 @@ async function accountPosts(username, sinceId, { max = 5, hours } = {}) {
     saveUserIds();
   }
   const id = info.id;
-  const opts = {
+  // X bills every media object it returns (a "Media" event, about as much as the post itself):
+  // ask for pictures/videos only for accounts whose media the bot can use (media: false for noMedia accounts).
+  const opts = withMedia ? {
     max_results: Math.max(5, Math.min(100, max)), exclude: ['retweets', 'replies'], 'tweet.fields': ['created_at', 'attachments'],
     expansions: ['attachments.media_keys'], 'media.fields': ['type', 'url', 'preview_image_url', 'variants', 'width', 'height'],
-  };
+  } : { max_results: Math.max(5, Math.min(100, max)), exclude: ['retweets', 'replies'], 'tweet.fields': ['created_at'] };
   if (sinceId) opts.since_id = sinceId;
   if (hours) opts.start_time = new Date(Date.now() - hours * 3600e3).toISOString();
   const tl = await c.v2.userTimeline(id, opts);
