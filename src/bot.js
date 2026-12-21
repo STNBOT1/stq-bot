@@ -562,7 +562,6 @@ async function tick(state) {
   await cost.creditCheck(notify).catch((e) => console.warn('[cost] credit', e.message));
   await handleApprovals(state);
   await handleRedo(state).catch((e) => console.error('[redo]', e));
-  await TG.handleRequests().catch((e) => console.error('[tg]', e.message));
   // Clip searches and checks take minutes: run them on the side so news is never held up by them.
   if (!clipBusy) {
     clipBusy = true;
@@ -645,6 +644,14 @@ async function main() {
   // On start, ignore anything that is no longer fresh (e.g. after the PC was off).
   console.log(`[bot] starting, DRY_RUN=${DRY}, model=${config.model}`);
   await notify(DRY ? '✅ البوت اشتغل (وضع التجربة - ما ينشر شي)' : '✅ البوت اشتغل وينشر الأخبار', { title: 'STQ' });
+
+  // Requests from node src/tg.js (find/add a channel): answered every few seconds, even while a news round is busy.
+  let tgBusy = false;
+  setInterval(() => {
+    if (tgBusy) return;
+    tgBusy = true;
+    TG.handleRequests().catch((e) => console.error('[tg]', e.message)).finally(() => { tgBusy = false; });
+  }, 3000);
 
   let lastError = 0;
   for (;;) {
