@@ -1,7 +1,7 @@
 // Telegram channels for the bot, on the server:
 //   node src/tg.js find العربية            -> search channels by name (shows @username, title, subscribers)
 //   node src/tg.js add AlArabiya_Brk news  -> add a channel: news | clips | both (default both); add "trusted" at the end
-//                                             when one report from it is enough to publish
+//                                             when one report from it is enough to publish, "strict" for a side of a war
 //   node src/tg.js remove AlArabiya_Brk
 //   node src/tg.js list
 // find/add are done by the running bot (one Telegram session), the answer shows here within a minute.
@@ -45,7 +45,8 @@ async function ask(req) {
     const [, title, msg] = r.split('|');
     const mine = readMine().filter((c) => c.username.toLowerCase() !== username.toLowerCase());
     // trusted: one report from this channel is enough to publish (like a trusted X account).
-    mine.push({ username, name: title, news: kind !== 'clips', clips: kind !== 'news', trusted: args.includes('trusted') });
+    // strict: a side of a war (an army's spokesman): its claims are always written as "says".
+    mine.push({ username, name: title, news: kind !== 'clips', clips: kind !== 'news', trusted: args.includes('trusted'), strict: args.includes('strict') });
     fs.writeFileSync(CHANS, JSON.stringify(mine, null, 1));
     console.log(msg + `\n✅ انضافت (${kind === 'news' ? 'أخبار' : kind === 'clips' ? 'مقاطع' : 'أخبار ومقاطع'}). البوت يبدأ يقراها خلال دقيقة.`);
   } else if (cmd === 'remove' && args[0]) {
@@ -57,7 +58,7 @@ async function ask(req) {
   } else if (cmd === 'list') {
     const all = channels();
     if (!all.length) return console.log('ما فيه قنوات للحين. أضف بـ: node src/tg.js add <username>');
-    for (const c of all) console.log(`@${c.username} | ${c.name || ''} | ${[c.news && 'أخبار', c.clips !== false && 'مقاطع'].filter(Boolean).join(' + ')}${c.trusted ? ' | موثوق' : ''}`);
+    for (const c of all) console.log(`@${c.username} | ${c.name || ''} | ${[c.news && 'أخبار', c.clips !== false && 'مقاطع'].filter(Boolean).join(' + ')}${c.trusted ? ' | موثوق' : ''}${c.strict ? ' | طرف (ينقل بـ"يقول")' : ''}`);
   } else {
     console.log('node src/tg.js find <اسم>  |  add <username> [news|clips|both]  |  remove <username>  |  list');
   }
