@@ -45,7 +45,8 @@ const lib = (p) => `<script src="${pathToFileURL(path.join(NM, p)).href}"></scri
 const html = () => `<html><head><meta charset="utf-8">
 ${lib('d3-array/dist/d3-array.min.js')}${lib('d3-geo/dist/d3-geo.min.js')}${lib('topojson-client/dist/topojson-client.min.js')}
 <style>
-@font-face{font-family:C;src:url(${FONT})}
+@font-face{font-family:C;src:url(${FONT})}${BALL ? `@font-face{font-family:STQSerif;src:url(${pathToFileURL(path.join(ROOT, 'assets', 'DejaVuSerif-Bold.ttf')).href});font-weight:700}
+.logo{font-family:STQSerif,serif;font-weight:700!important;letter-spacing:-.02em}` : ''}
 *{margin:0;box-sizing:border-box}
 body{width:${W}px;height:${H}px;background:${C.bg};font-family:C;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;position:relative}
 .sadu{position:absolute;left:-46px;width:${W + 92}px;height:46px;line-height:0}
@@ -74,7 +75,7 @@ svg.frame{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
 <div class="sadu top" id="st">${SADU('pt')}</div><div class="sadu bot" id="sb">${SADU('pb')}</div>
 <div class="stage" id="stage">
 <div class="wrap" id="wrap"><svg class="frame"><rect id="r" x="5" y="5" fill="none" stroke="${C.ink}" stroke-width="14"/></svg>
-<div class="logo"><span class="l" id="l0">S</span><span class="l" id="l1">T</span><span class="l q" id="l2"${BALL ? ` style="background:#f1e7d6 url(${pathToFileURL(path.join(ROOT, 'assets', 'ball-tex.png')).href}) 50% 60%/.82em no-repeat;-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-stroke:5px ${C.ink}"` : ''}>Q</span><span class="l q" id="dot">.</span><span class="caret" id="caret"></span><span class="ring" id="ring"></span></div>
+<div class="logo"><span class="l" id="l0">S</span><span class="l" id="l1">T</span><span class="l q" id="l2"${BALL ? ` style="background:#f1e7d6 url(${pathToFileURL(path.join(ROOT, 'assets', 'ball-tex.png')).href}) 50% 62%/.8em no-repeat;-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-stroke:.022em ${C.ink}"` : ''}>Q</span><span class="l q" id="dot">.</span><span class="caret" id="caret"></span><span class="ring" id="ring"></span></div>
 <canvas class="globe" id="gl" width="560" height="560"></canvas>
 <div class="shine"><i id="sh"></i></div><i class="br a"></i><i class="br b"></i><i class="br c"></i><i class="br d"></i></div>
 <div class="under"><div class="hrow" id="hrow"><div class="xl" id="xl">${X_LOGO}</div><div class="h" id="hd"></div></div><div class="s" id="sl">${slogan}</div></div>
