@@ -69,9 +69,13 @@ function setEnv(key, value) {
 async function setup() {
   const rl = require('readline').createInterface({ input: process.stdin, output: process.stdout });
   const ask = (q) => new Promise((r) => rl.question(q, (a) => r(a.trim())));
-  if (!token() || (await ask('A bot token is already saved. Replace it? (y/N) ')).toLowerCase() === 'y') {
-    const t = await ask('Paste the bot token from @BotFather (it stays on this server): ');
-    if (!/^\d+:[\w-]{30,}$/.test(t)) { console.log('That does not look like a bot token. Nothing saved.'); rl.close(); return; }
+  // A token pasted straight in (also at the "replace?" question) is taken as the new token.
+  const isToken = (t) => /^\d+:[\w-]{30,}$/.test(t);
+  let t = token() ? await ask('Paste the NEW bot token from @BotFather (or just press Enter to keep the saved one): ') : '';
+  if (!token() || t) {
+    if (!t) t = await ask('Paste the bot token from @BotFather (it stays on this server): ');
+    t = t.replace(/[^\w:-]/g, ''); // drops stray paste characters
+    if (!isToken(t)) { console.log('That does not look like a bot token. Nothing saved.'); rl.close(); return; }
     setEnv('TG_BOT_TOKEN', t);
   }
   rl.close();
