@@ -18,7 +18,7 @@ const MIN = 60 * 1000;
 const tcfg = () => config.telegram || {};
 
 // Houthi media and outlets aligned with Iran: never read, never added.
-const HOUTHI_RE = /houthi|ansar|masirah|الحوثي|أنصار ?الله|انصار ?الله|المسيرة|سبأ|saba|mayadeen|الميادين|almanar|المنار|press ?tv|alalam|قناة العالم|tasnim|تسنيم|farsnews|وكالة فارس|yemen_?armed|يحيى سريع|saree|hezbollah|حزب ?الله|irna|ارنا|إرنا|kayhan|كيهان|resistance|المقاومة الإسلامية|الإعلام الحربي|حماس|qassam|القسام/i;
+const HOUTHI_RE = /houthi|ansar|masirah|الحوثي|أنصار ?الله|انصار ?الله|المسيرة|سبأ|saba|mayadeen|الميادين|almanar|المنار|press ?tv|alalam|قناة العالم|tasnim|تسنيم|farsnews|وكالة فارس|yemen_?armed|يحيى سريع|saree|hezbollah|حزب ?الله|irna|ارنا|إرنا|kayhan|كيهان|resistance|المقاومة الإسلامية|الإعلام الحربي|حماس|qassam|القسام|yemen_news_21|صدى اليمن/i;
 
 const enabled = () => !!((process.env.TG_API_ID || '').trim() && (process.env.TG_API_HASH || '').trim() && fs.existsSync(SESSION));
 
