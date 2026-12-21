@@ -69,6 +69,13 @@ function setEnv(key, value) {
 async function setup() {
   const rl = require('readline').createInterface({ input: process.stdin, output: process.stdout });
   const ask = (q) => new Promise((r) => rl.question(q, (a) => r(a.trim())));
+  // Ctrl+C here is usually a "copy" pressed in the wrong window: do not quit (the paste would then land at the shell).
+  let stops = 0;
+  rl.on('SIGINT', () => {
+    if (++stops >= 3) process.exit(1);
+    console.log('\n(Do not press Ctrl+C here. Press Copy in Telegram, then right-click here and choose Paste. Ctrl+C 3 times quits.)');
+    rl.prompt();
+  });
   // A token pasted straight in (also at the "replace?" question) is taken as the new token.
   const isToken = (t) => /^\d+:[\w-]{30,}$/.test(t);
   let t = token() ? await ask('Paste the NEW bot token from @BotFather (or just press Enter to keep the saved one): ') : '';
