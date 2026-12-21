@@ -167,6 +167,14 @@ function scheduleClipRetry(state, story, replyTo, hours) {
   state.clipRetry = (state.clipRetry || []).concat({ at: Date.now() + (tries === 1 ? 15 : 30) * MIN, story: { ...story, _clipTries: tries }, replyTo, hours });
 }
 
+// What the editor compares new items with: everything of the last 2 days (a story repeated the next day
+// is still a repeat), with the time so it can tell yesterday's from an hour ago.
+function recentPublished(state) {
+  const now = Date.now();
+  return state.published.filter((p) => now - p.at < 48 * 3600e3).slice(-150)
+    .map((p) => ({ ...p, summary: `[${Math.round((now - p.at) / 3600e3)}h ago] ${p.summary}` }));
+}
+
 async function suggestClips(state, story, replyTo, hours = 6) {
   if (!config.clipSearch) return;
   if (!story.clip_query) { console.log('[clips] no clip search for:', story.summary); return; }
@@ -302,7 +310,7 @@ async function handleStory(state, s, its, opts = {}) {
     // An all-clear is never a duplicate of the warning before it (same words, opposite news).
     const ALLCLEAR = /زوال|انتهاء|رفع (?:الإنذار|التحذير|الحظر)|عودة الوضع|إعادة فتح|استئناف/;
     const clear = ALLCLEAR.test(s.summary + ' ' + s.card.headline + ' ' + s.tweet);
-    const dup = state.published.find((p) => now - p.at < 18 * 3600e3 && overlap(mine, words(p.summary + ' ' + (p.headline || ''))) >= 0.5
+    const dup = state.published.find((p) => now - p.at < 48 * 3600e3 && overlap(mine, words(p.summary + ' ' + (p.headline || ''))) >= 0.5
       && clear === ALLCLEAR.test(p.summary + ' ' + (p.headline || '')));
     if (dup) {
       console.log('[bot] already published, skipped:', s.summary, '~', dup.summary);
@@ -422,7 +430,7 @@ async function handleStory(state, s, its, opts = {}) {
   try {
     const r = await publishStory(s, { dryRun: DRY, makeVideo: config.makeVideo });
     state.published.push({ at: now, summary: s.summary, headline: s.card.headline, url: r.url, media: !!s.media, story: { summary: s.summary, tweet: s.tweet, card: s.card, urgent: s.urgent } });
-    state.published = state.published.slice(-200);
+    state.published = state.published.slice(-300);
     if (s.clipSource) await notify(`ℹ️ مصدر المقطع: ${s.clipSource}\nإذا فيه مشكلة احذف الخبر من X.`, { title: 'STQ', priority: 2 });
     if (!s.media) {
       if (searched) scheduleClipRetry(state, s, r.tweetId, opts.clipHours || 6);
@@ -460,7 +468,7 @@ async function handleAccountClips(state) {
       if (!it) continue;
       state.seen[it.id] = Date.now();
       try {
-        const stories = await decide({ newItems: [it], pool: [], published: state.published.slice(-40), maxStories: 1, model: config.model, terms: config.terms });
+        const stories = await decide({ newItems: [it], pool: [], published: recentPublished(state), maxStories: 1, model: config.model, terms: config.terms });
         const st = stories[0];
         if (!st || st.action === 'skip') { console.log('[acctclips] editor skipped:', it.title.slice(0, 100)); continue; }
         st.clip_query = '';
@@ -617,7 +625,7 @@ async function tick(state) {
 
   const newIds = new Set(newItems.map((i) => i.id));
   const pool = state.pool.filter((p) => !newIds.has(p.id)).slice(-150);
-  const published = state.published.slice(-40);
+  const published = recentPublished(state);
   const stories = await decide({ newItems, pool, published, maxStories: left, model: config.model, terms: config.terms });
 
   const byId = new Map(state.pool.map((p) => [p.id, p]));
