@@ -73,10 +73,16 @@ async function setup() {
   const isToken = (t) => /^\d+:[\w-]{30,}$/.test(t);
   let t = token() ? await ask('Paste the NEW bot token from @BotFather (or just press Enter to keep the saved one): ') : '';
   if (!token() || t) {
-    if (!t) t = await ask('Paste the bot token from @BotFather (it stays on this server): ');
     // Drops stray paste characters (the terminal's paste markers ESC[200~ / ESC[201~ first, so their digits go too).
-    t = t.replace(/(\x1b|\^\[)\[20[01]~/g, '').replace(/[^\w:-]/g, '');
-    if (!isToken(t)) { console.log('That does not look like a bot token. Nothing saved.'); rl.close(); return; }
+    const clean = (x) => x.replace(/(\x1b|\^\[)\[20[01]~/g, '').replace(/[^\w:-]/g, '');
+    t = clean(t);
+    // A paste that starts with an empty line (copied from Telegram) sends Enter first: ignore empty lines and
+    // wrong lines and ask again, so the token never ends up typed at the shell.
+    for (let tries = 0; !isToken(t) && tries < 5; tries++) {
+      if (t) console.log('That does not look like a bot token (numbers, a colon, then about 35 letters). Paste it again.');
+      t = clean(await ask('Paste the bot token from @BotFather (it stays on this server): '));
+    }
+    if (!isToken(t)) { console.log('No token pasted. Nothing saved.'); rl.close(); return; }
     setEnv('TG_BOT_TOKEN', t);
   }
   rl.close();
