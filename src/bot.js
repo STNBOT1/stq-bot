@@ -2,6 +2,8 @@
 require('dotenv').config({ path: require('path').join(__dirname, '..', '.env') });
 const crypto = require('crypto');
 const config = require('../config.json');
+// Saudi official accounts (config xAccounts): their own statements are never held by the Saudi or Houthi rules.
+const SAUDI_ACCOUNTS = /^(SPAregions|spagov|KSAMOFA|modgovksa|SaudiDCD|MoEnergy_Saudi|CJFCSpox)$/i;
 
 // Yemeni cities/governorates (and Gaza): a story about one gets its hashtag (the owner's choice), coalition posts too.
 // [hashtag, words that name it in the text]. Ambiguous names (البيضاء, الجوف, إب) only with "محافظة".
@@ -231,7 +233,13 @@ async function handleStory(state, s, its, opts = {}) {
     console.log('[bot] not a Houthi claim (government side, against the militia):', s.summary);
     s.speaker = 'other_government'; s.action = 'publish';
   }
-  const trusted = s.speaker !== 'houthi' && (its.some((i) => i.houthiOk) || s.speaker === 'coalition' || isAgainstHouthi(srcText));
+  // A Saudi official statement about a Houthi attack (e.g. the Energy Ministry on Jazan port) is Saudi news,
+  // not a Houthi claim: publish, unless the sources carry the Houthis' own voice.
+  const saudiStatement = /((وزارة|وزير) (الطاقة|الدفاع|الداخلية|الخارجية)|الدفاع المدني|المتحدث (الرسمي|الأمني))[^.\n]{0,40}(السعودي|السعودية|بالمملكة|في المملكة)|وكالة الأنباء السعودية|\(واس\)|واس:/.test(srcText);
+  const saudiOfficial = its.some((i) => i.official && SAUDI_ACCOUNTS.test(i.username || '')) || s.speaker === 'saudi_government' || saudiStatement;
+  const houthiVoice = /(يحيى سريع|أنصار الله|انصار الله|المسيرة نت|قناة المسيرة|yahya saree|ansar ?allah|al-?masirah)/i.test(srcText);
+  if (saudiOfficial && !houthiVoice && s.speaker === 'houthi') s.speaker = 'saudi_government';
+  const trusted = s.speaker !== 'houthi' && (its.some((i) => i.houthiOk) || s.speaker === 'coalition' || isAgainstHouthi(srcText) || (saudiOfficial && !houthiVoice));
   if (s.speaker === 'houthi' || (!trusted && (s.action === 'hold_houthi' || isHouthiClaim(allText)))) {
     const id = crypto.randomBytes(3).toString('hex');
     state.held.push({ id, at: now, story: s, clipHours: opts.clipHours });
@@ -241,12 +249,15 @@ async function handleStory(state, s, its, opts = {}) {
   }
   // The owner's Saudi rule: anything against or negative about Saudi Arabia waits for approval,
   // unless it is an official Saudi or coalition statement.
-  const saudiOk = s.speaker === 'saudi_government' || s.speaker === 'coalition';
+  // Our own attribution never counts as "naming Saudi Arabia", and is dropped (the owner's rule: no sources).
+  s.tweet = s.tweet.replace(/[،,]?\s*(?:بحسب|وفقا ل|وفقًا ل|حسب|نقلا عن|نقلًا عن)\s*(?:وكالة الأنباء السعودية|واس)(?:\s*\(?واس\)?)?/g, '');
+  const saudiOk = s.speaker === 'saudi_government' || s.speaker === 'coalition' || its.some((i) => i.official && SAUDI_ACCOUNTS.test(i.username || ''));
   // Only our own words count (tweet, card, summary): source text carries unrelated headlines
   // and publisher names, which held a Turkey earthquake as a Saudi story.
   const ownText = [s.tweet, s.summary, s.card.headline, s.card.sub, s.card.place].join(' ');
   const srcTitles = its.map((i) => i.title).join(' ');
-  const saudiNamed = SAUDI_WORD.test(ownText) || SAUDI_WORD.test(srcTitles);
+  const noAttr = (t) => t.replace(/وكالة الأنباء السعودية|واس/g, '');
+  const saudiNamed = SAUDI_WORD.test(noAttr(ownText)) || SAUDI_WORD.test(noAttr(srcTitles));
   if (!saudiOk && ((s.action === 'hold_saudi' && saudiNamed) || isSaudiSensitive(ownText))) {
     const id = crypto.randomBytes(3).toString('hex');
     state.held.push({ id, at: now, story: s, clipHours: opts.clipHours });
