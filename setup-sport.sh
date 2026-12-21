@@ -16,6 +16,8 @@ if [ ! -f .env ]; then
   setv STQ_CONFIG config.sport.json
   setv NTFY_TOPIC "${MAIN_TOPIC}-kora"
   setv DRY_RUN true
+  # Its own Telegram notification bot (node src/tg-bot.js in $DIR): two bots reading one Telegram bot steal each other's button presses.
+  sed -i '/^TG_BOT_TOKEN=/d;/^TG_CHAT_ID=/d' .env
   setv STQ_SERVICE stq-sport
   echo "notifications topic: ${MAIN_TOPIC}-kora"
 fi

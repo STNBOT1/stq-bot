@@ -1,4 +1,6 @@
-// Phone notifications through ntfy (free app: ntfy.sh). Never throws.
+// Phone notifications: through the owner's Telegram bot when it is set up (src/tg-bot.js), otherwise
+// (or if Telegram fails) through ntfy (free app: ntfy.sh). Never throws.
+const TGB = require('./tg-bot');
 // JSON publishing keeps Arabic titles and buttons intact.
 const topic = () => process.env.NTFY_TOPIC;
 const approveTopic = () => (topic() ? topic() + '-approve' : null);
@@ -6,6 +8,9 @@ const approveUrl = (id) => `https://ntfy.sh/${approveTopic()}/publish?message=${
 
 async function notify(message, { title = 'STQ', priority = 3, click, approveId, approveLabel = '✅' } = {}) {
   console.log(`[notify] ${message}`);
+  if (TGB.enabled()) {
+    try { return await TGB.send(message, { title, priority, click, approveId, approveLabel }); } catch (e) { console.error('[notify] telegram failed:', e.message); }
+  }
   if (!topic()) return;
   const body = { topic: topic(), title, message, priority };
   if (click) body.click = click;
@@ -29,6 +34,12 @@ async function notify(message, { title = 'STQ', priority = 3, click, approveId, 
 
 // Returns approval ids sent since `sinceSec` (unix seconds).
 async function readApprovals(sinceSec) {
+  const ids = [];
+  if (TGB.enabled()) { try { ids.push(...(await TGB.readApprovals())); } catch (e) { console.warn('[approve] telegram read failed:', e.message); } }
+  return ids.concat(await readNtfyApprovals(sinceSec).catch(() => []));
+}
+
+async function readNtfyApprovals(sinceSec) {
   if (!approveTopic()) return [];
   const res = await fetch(`https://ntfy.sh/${approveTopic()}/json?poll=1&since=${sinceSec}`);
   const text = await res.text();
