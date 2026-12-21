@@ -3,6 +3,7 @@ const path = require('path');
 const fs = require('fs');
 const { renderImage, renderVideo, renderOverlay, composeMedia } = require('./render');
 const X = require('./x');
+const TG = require('./telegram');
 const { notify } = require('./notify');
 const { portraits } = require('./portraits');
 const { topicImage } = require('./images');
@@ -24,6 +25,7 @@ function cleanup() {
 }
 
 async function download(u, file, maxBytes = 300 * 1024 * 1024) {
+  if (TG.isTg(u)) return TG.download(u.replace(/\?.*$/, ''), file);
   const r = await fetch(u, { signal: AbortSignal.timeout(120000) });
   if (!r.ok) throw new Error('download ' + r.status);
   const n = Number(r.headers.get('content-length') || 0);

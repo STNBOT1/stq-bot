@@ -274,5 +274,10 @@
     }
   ],
   "clipBeforeNews": false,
-  "watermark": "bug"
+  "watermark": "bug",
+  "telegram": {
+    "everySeconds": 60,
+    "xFallback": "urgent",
+    "channels": []
+  }
 }

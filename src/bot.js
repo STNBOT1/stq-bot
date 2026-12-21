@@ -34,6 +34,9 @@ function addYemenTags(tweet) {
 const store = require('./store');
 const { readAll, readFeed } = require('./feeds');
 const { readXAccounts } = require('./xsources');
+const TG = require('./telegram');
+// Where a clip came from: a Telegram post or an X post.
+const srcLink = (c) => c.link || `https://x.com/${c.username || 'i'}/status/${c.tweetId || ''}`;
 const { decide } = require('./brain');
 const { publishStory, publishClip } = require('./publish');
 const { checkClip } = require('./clipcheck');
@@ -92,6 +95,19 @@ const TV = ['aljazeera', 'الجزيرة', 'alarabiya', 'العربية', 'alhad
 const BAD_SOURCE = new RegExp((config.clipAllowWatermark ? HOUTHI_MEDIA : HOUTHI_MEDIA.concat(TV)).join('|'), 'i');
 // Eyewitness videos for a story, safest first: not ours, not Houthi or TV/agency accounts, no Houthi claim.
 async function findClips(story, hours) {
+  // Telegram channels first: free. X search (paid) only when Telegram has nothing,
+  // and then only as config.telegram.xFallback says: "always", "urgent" (default: urgent stories, first try) or "never".
+  if (TG.enabled()) {
+    const tgFound = TG.searchClips(story.clip_query, { hours, max: 10, photos: !!story.photos });
+    console.log(`[clips] telegram "${story.clip_query}": ${tgFound.length}`);
+    const good = await lookAt(story, tgFound);
+    if (good.length) return good;
+    const fb = (config.telegram || {}).xFallback || 'urgent';
+    if (fb === 'never' || (fb === 'urgent' && (!story.urgent || story._clipTries))) {
+      console.log('[clips] nothing on Telegram, X search skipped (saves money)');
+      return [];
+    }
+  }
   let found = [];
   try { found = await X.searchClips(story.clip_query, { hours, max: 10, photos: !!story.photos }); } catch (e) { console.warn('[clips] search failed:', e.message); return []; }
   // Accounts the owner picked as clip sources (never news sources): searched too, their posts first.
@@ -104,6 +120,11 @@ async function findClips(story, hours) {
       found = extra.filter((c) => !seen.has(c.tweetId)).map((c) => ({ ...c, picked: true })).concat(found);
     } catch (e) { console.warn('[clips] picked accounts search failed:', e.message); }
   }
+  return lookAt(story, found);
+}
+
+// Filters and Claude's look over candidate posts (X or Telegram), best first.
+async function lookAt(story, found) {
   const all = found.length;
   // Short clips only (long ones are usually compilations), never ours, never Houthi or TV/agency accounts.
   found = found.filter((c) => c.username.toLowerCase() !== 'stq_sa' && !/stq_sa/i.test(c.text) && !BAD_SOURCE.test(c.username + ' ' + c.name) && !isHouthiClaim(c.text)
@@ -159,7 +180,7 @@ async function suggestClips(state, story, replyTo, hours = 6) {
     const srcs = found.filter((c) => (c.items || [c.media]).some((m) => all.includes(m)));
     try {
       const r = await publishClip(story, all, replyTo, { dryRun: DRY });
-      if (r && r.tweetId) await notify(`ℹ️ مصدر المقطع:\n${srcs.map((c) => `@${c.username} https://x.com/${c.username || 'i'}/status/${c.tweetId}`).join('\n')}\nإذا فيه مشكلة احذفه من X.`, { title: 'STQ', priority: 2 });
+      if (r && r.tweetId) await notify(`ℹ️ مصدر المقطع:\n${srcs.map((c) => `@${c.username} ${srcLink(c)}`).join('\n')}\nإذا فيه مشكلة احذفه من X.`, { title: 'STQ', priority: 2 });
     } catch (e) {
       await notify(`❌ فشل نشر المقطع: ${e.message}`, { title: 'STQ - خطأ', priority: 4 });
     }
@@ -169,7 +190,7 @@ async function suggestClips(state, story, replyTo, hours = 6) {
   for (const [i, c] of found.entries()) {
     const id = 'clip:' + crypto.randomBytes(3).toString('hex');
     state.clips.push({ id, at: Date.now(), story, media: c.media, items: c.items, replyTo, src: c.tweetId });
-    const link = `https://x.com/${c.username || 'i'}/status/${c.tweetId}`;
+    const link = srcLink(c);
     const nv = c.items.filter((m) => m.type === 'video').length, np = c.items.length - nv;
     const what = [nv ? `${nv} مقطع` : '', np ? `${np} صورة` : ''].filter(Boolean).join(' و');
     await notify(`${nv ? '🎥' : '📸'} مقترح ${i + 1}/${found.length} (${what} سليمة، تنزل كلها في تغريدة وحدة) لخبر: ${story.summary}\nمن @${c.username} (${c.name})${c.picked ? ' ⭐ من حساباتك' : ''}\n👁️ ${c.why || ''}\n${c.text.replace(/https?:\/\/\S+/g, '').slice(0, 160)}\n\nاضغط الإشعار تشوف المقطع. تأكد إنه جديد ومن المكان، وإن ناشره ما يمانع. إذا ضغطت استخدمه: ينزل المقطع داخل إطارنا مقتبس للخبر (رتويت مع تعليق "مشاهد من...").`,
@@ -324,7 +345,7 @@ async function handleStory(state, s, its, opts = {}) {
       try {
         const v = await checkClip(s, { username: i.username, text: i.title, media: i.media }, config.model);
         console.log(`[bot] @${i.username} own media: ${v.ok ? 'OK' : 'rejected'} - ${v.reason}`);
-        if (v.ok && !v.card) { offMedia.push(i); s.clipSource = `@${i.username} https://x.com/${i.username}/status/${i.tweetId || ''}`; break; }
+        if (v.ok && !v.card) { offMedia.push(i); s.clipSource = `${i.username ? '@' + i.username : i.source} ${srcLink(i)}`; break; }
       } catch (e) { console.warn('[bot] own media check failed:', e.message); }
     }
   }
@@ -365,7 +386,7 @@ async function handleStory(state, s, its, opts = {}) {
   if (config.clipBeforeNews && config.clipSearch && !s.media && s.clip_query) {
     searched = true;
     const c = (await findClips(s, opts.clipHours || 3))[0];
-    if (c) { s.media = c.media; s.clipSource = `@${c.username} https://x.com/${c.username || 'i'}/status/${c.tweetId}`; }
+    if (c) { s.media = c.media; s.clipSource = `@${c.username} ${srcLink(c)}`; }
   }
   // Official statement without media: the account's logo on the card (unless the story is about named people).
   const GOV = ['coalition', 'saudi_government', 'other_government'];
@@ -540,6 +561,7 @@ async function tick(state) {
   await cost.dailyReport(notify).catch((e) => console.warn('[cost]', e.message));
   await handleApprovals(state);
   await handleRedo(state).catch((e) => console.error('[redo]', e));
+  await TG.handleRequests().catch((e) => console.error('[tg]', e.message));
   // Clip searches and checks take minutes: run them on the side so news is never held up by them.
   if (!clipBusy) {
     clipBusy = true;
@@ -554,6 +576,9 @@ async function tick(state) {
   const xs = await readXAccounts(config.xAccounts, state, config.xEverySeconds || 60);
   items.unshift(...xs.items);
   errors.push(...xs.errors);
+  const tgs = await TG.readChannels(state).catch((e) => ({ items: [], errors: ['Telegram: ' + e.message] }));
+  items.push(...tgs.items);
+  errors.push(...tgs.errors);
   if (errors.length) console.warn('[feeds] failed:', errors.join(' | '));
 
   // Drop old pool entries; normalize missing times to "first seen".

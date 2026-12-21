@@ -14,6 +14,16 @@ const { readFeed } = require('./feeds');
       console.log(`FAIL ${f.name}: ${e.message}`);
     }
   }
+  console.log('\n== Telegram ==');
+  try {
+    const TG = require('./telegram');
+    if (!(process.env.TG_API_ID || '').trim() || !(process.env.TG_API_HASH || '').trim()) console.log('--   مو مربوط (TG_API_ID / TG_API_HASH مو موجودة في .env)');
+    else if (!TG.enabled()) console.log('FAIL المفاتيح موجودة بس ما سويت تسجيل الدخول: node src/tg-login.js');
+    else {
+      const ch = TG.channels();
+      console.log(`OK   مربوط، ${ch.length} قناة` + (ch.length ? ': ' + ch.map((c) => '@' + c.username).join(' ') : ' (أضف بـ node src/tg.js add <username>)'));
+    }
+  } catch (e) { console.log('FAIL Telegram:', e.message); }
   console.log('\n== Leader photos (Wikipedia) ==');
   try {
     const m = await require('./portraits').portrait('Isaac Herzog');

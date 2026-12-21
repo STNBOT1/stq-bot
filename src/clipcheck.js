@@ -8,6 +8,7 @@ const ffmpeg = require('ffmpeg-static');
 const Anthropic = require('@anthropic-ai/sdk');
 
 const cost = require('./cost');
+const TG = require('./telegram');
 const client = new Anthropic({ apiKey: (process.env.ANTHROPIC_API_KEY || '').trim() });
 
 const SCHEMA = {
@@ -27,9 +28,13 @@ const SCHEMA = {
 async function frames(url, durationMs) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'clip-'));
   try {
-    const r = await fetch(url, { signal: AbortSignal.timeout(60000) });
-    if (!r.ok) throw new Error('download ' + r.status);
-    const buf = Buffer.from(await r.arrayBuffer());
+    let buf;
+    if (TG.isTg(url)) buf = fs.readFileSync(await TG.download(url.replace(/\?.*$/, '')));
+    else {
+      const r = await fetch(url, { signal: AbortSignal.timeout(60000) });
+      if (!r.ok) throw new Error('download ' + r.status);
+      buf = Buffer.from(await r.arrayBuffer());
+    }
     if (buf.length > 80e6) throw new Error('too big');
     const src = path.join(dir, 'v.mp4');
     fs.writeFileSync(src, buf);
