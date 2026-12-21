@@ -12,7 +12,7 @@ const avatar=(fc)=>`<div style="width:1000px;height:1000px;background:${C.bg};po
  <div style="position:absolute;left:0;bottom:0">${sadu(1000,74,'a')}</div></div>`;
 const banner=`<div style="width:1500px;height:500px;background:${C.bg};position:relative;overflow:hidden;font-family:C">${pat(260,40,'60px 110px')}
  <div style="position:absolute;right:230px;top:40px;direction:rtl;text-align:right">
-  <div style="direction:ltr;font-size:175px;font-weight:900;line-height:.95;color:${C.ink};display:flex;justify-content:flex-end;align-items:flex-end">ST${Q()}<span style="color:${C.g}">.</span></div>
+  <div style="direction:ltr;font-size:175px;font-weight:900;line-height:.95;color:${C.ink};display:flex;justify-content:flex-end;align-items:flex-end">ST${Q()}<span style="color:${C.g}">.</span><span style="font-size:.42em;line-height:1;background:${C.g};color:${C.bg};padding:.04em .22em .14em;margin-left:.14em;margin-bottom:.12em;letter-spacing:.04em">FC</span></div>
   <div style="font-size:54px;font-weight:900;color:${C.ink};margin-top:0;line-height:1.3">ما نجنبك <span style="color:${C.g}">هدف.</span></div></div>
  <div style="position:absolute;left:745px;top:70px;width:4px;height:260px;background:${C.sub};opacity:.45"></div>
  <div style="position:absolute;right:835px;top:105px;direction:rtl;text-align:right">
