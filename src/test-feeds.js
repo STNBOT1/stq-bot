@@ -40,7 +40,8 @@ const { readFeed } = require('./feeds');
   }
   if ((config.clipAccounts || []).length) {
     console.log('\n== Clip source accounts (X) ==');
-    for (const u of config.clipAccounts) {
+    for (const raw of config.clipAccounts) {
+      const u = String(raw).split(':')[0]; // "name:ye" = only for Yemen stories
       try {
         const i = await require('./x').userInfo(u);
         console.log(i ? `OK   @${u}: ${i.name}, ${i.followers.toLocaleString()} followers, badge ${i.verified}` : `FAIL @${u}: not found`);
