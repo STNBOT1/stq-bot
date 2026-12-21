@@ -120,7 +120,10 @@ async function deleteTweet(id) {
 }
 
 // Read the newest posts of a public account (for official sources such as the coalition).
-const userIds = new Map();
+// Account ids are kept on disk: looking them up again after every restart is billed by X.
+const USERS_FILE = path.join(__dirname, '..', 'data', 'x-users.json');
+const userIds = new Map((() => { try { return Object.entries(JSON.parse(fs.readFileSync(USERS_FILE, 'utf8'))); } catch { return []; } })());
+const saveUserIds = () => { try { fs.writeFileSync(USERS_FILE, JSON.stringify(Object.fromEntries(userIds))); } catch {} };
 async function accountPosts(username, sinceId, { max = 5, hours } = {}) {
   const c = await x();
   let info = userIds.get(username);
@@ -130,6 +133,7 @@ async function accountPosts(username, sinceId, { max = 5, hours } = {}) {
     if (!u.data) throw new Error(`@${username} not found`);
     info = { id: u.data.id, verifiedType: u.data.verified_type || 'none' }; // 'government' = grey check
     userIds.set(username, info);
+    saveUserIds();
   }
   const id = info.id;
   const opts = {
