@@ -238,8 +238,6 @@
   "autoClips": true,
   "autoClipMinScore": 3,
   "clipAccounts": [
-    "visegrad24",
-    "clashreport",
     "taha_saleh_taiz"
   ],
   "terms": {
@@ -276,7 +274,7 @@
   "clipBeforeNews": false,
   "watermark": "bug",
   "telegram": {
-    "everySeconds": 60,
+    "everySeconds": 30,
     "xFallback": "urgent",
     "channels": []
   }
