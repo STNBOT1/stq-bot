@@ -12,6 +12,13 @@ const { appClient, saveTokens, SCOPES, REDIRECT } = require('./x');
   console.log('2) Press "Authorize app". The browser will then show an error page (this is normal).');
   console.log('3) Copy the FULL address from the browser address bar and paste it here QUICKLY (within 30 seconds).\n');
   const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
+  // Ctrl+C here is usually a "copy" pressed in the wrong window: do not quit, say how to paste.
+  let stops = 0;
+  rl.on('SIGINT', () => {
+    if (++stops >= 3) process.exit(1);
+    console.log('\n(Ctrl+C does not copy here. Copy the address in the browser, then right-click here and choose Paste. Ctrl+C 3 times quits.)');
+    rl.prompt();
+  });
   // Web consoles (DigitalOcean) wrap a paste in hidden markers (ESC[200~ ... ESC[201~) or split it:
   // take the code and state from wherever they are in what was pasted, and ask again on an empty line.
   let code, gotState;
