@@ -28,7 +28,7 @@ const C = { bg: '#ecdcc3', ink: '#3b2a1e', sub: '#6e5844', q: brand.accent || '#
 // The same sadu band as on the account's news cards (render.js), a little wider so it can scroll.
 const SADU = (id) => `<svg width="${W + 92}" height="46"><defs><pattern id="${id}" width="46" height="46" patternUnits="userSpaceOnUse"><rect width="46" height="46" fill="${C.ink}"/><rect width="46" height="5" fill="${C.c4}"/><rect y="41" width="46" height="5" fill="${C.c4}"/><path d="M0 41 L11.5 23 L23 41Z M23 5 L34.5 23 L46 5Z" fill="${C.c1}"/><path d="M23 12 L30 23 L23 34 L16 23Z" fill="${C.bg}"/><path d="M23 18 L26 23 L23 28 L20 23Z" fill="${C.c1}"/></pattern></defs><rect width="${W + 92}" height="46" fill="url(#${id})"/></svg>`;
 const slogan = brand.slogan || 'ما نجنبك شي.';
-const file = () => path.join(ROOT, 'data', `outro-${brand.handle.replace('@', '')}-v${VERSION}.mp4`);
+const file = (sound) => path.join(ROOT, 'data', `outro-${brand.handle.replace('@', '')}-${sound}-v${VERSION}.mp4`);
 // Lines from Riyadh to these cities while the globe spins; each one pings when it arrives.
 const CITIES = [[-0.13, 51.5], [139.7, 35.7], [-74, 40.7], [37.6, 55.8], [116.4, 39.9], [31.2, 30], [151.2, -33.9], [-46.6, -23.5], [28, -26.2], [77.2, 28.6], [2.35, 48.86], [-99.1, 19.4]];
 T.arcs = CITIES.map((c, i) => ({ to: c, start: +(1.5 + i * 0.065).toFixed(3), dur: 0.32 }));
@@ -211,7 +211,7 @@ const KEYS = [...T.letters, T.q];
 const HANDLE_TICKS = Array.from({ length: brand.handle.length }, (_, i) => +(T.xlogo[0] + 0.1 + (i + 0.5) * (T.xlogo[1] + 0.05 - T.xlogo[0]) / brand.handle.length).toFixed(3));
 // The sound: digital beeps, air while the globe zooms and spins, pings as the lines arrive, a riser,
 // a deep drop with sparks when the dot lands, and a little arpeggio on the shine.
-const SOUND = () => [
+const tech = () => [
   `${at(0, 0.32)}*${fall(0, 1600, 300, 8)}*0.06`,
   `${at(0.3, 0.36)}*${sine(2400, 0.3)}*exp(-${tt(0.3)}*60)*0.12`,
   ...KEYS.map((s, i) => `${at(s, s + 0.1)}*${sine([880, 1175, 1568][i], s)}*exp(-${tt(s)}*30)*0.3`),
@@ -228,7 +228,76 @@ const SOUND = () => [
   `${at(T.slogan[0], T.slogan[1])}*${noise(2)}*0.04*sin(PI*${tt(T.slogan[0])}/${(T.slogan[1] - T.slogan[0]).toFixed(2)})`,
   ...[0, 0.07, 0.14, 0.21].map((o, i) => `${at(T.shine[0] + o, T.shine[0] + o + 0.3)}*${sine([1568, 2093, 2637, 3136][i], T.shine[0] + o)}*exp(-${tt(T.shine[0] + o)}*14)*0.1`),
 ];
-const soundExpr = () => SOUND().join('+').replace(/,/g, '\\,');
+// A plucked string (oud, harp, marimba): a few harmonics, the high ones dying first.
+const pluck = (f, a, d = 6, v = 0.3) => `${at(a, a + 4 / d)}*(${sine(f, a)}+0.5*${sine(2 * f, a)}*exp(-${tt(a)}*${d * 2})+0.25*${sine(3 * f, a)}*exp(-${tt(a)}*${d * 3}))*exp(-${tt(a)}*${d})*${v}`;
+// A brassy chord stab: each note with its first harmonics.
+const stab = (fs, a, d = 7, v = 0.12) => fs.map((f) => `${at(a, a + 4 / d)}*(${sine(f, a)}+0.6*${sine(2 * f, a)}+0.35*${sine(3 * f, a)}+0.2*${sine(4 * f, a)})*exp(-${tt(a)}*${d})*${v}`).join('+');
+// A short burst of noise (hi-hat, tak, jingle).
+const hit = (a, v = 0.2, d = 80, i = 3) => `${at(a, a + 5 / d)}*${noise(i)}*exp(-${tt(a)}*${d})*${v}`;
+const kick = (a, v = 0.8, d = 6, f0 = 48, f1 = 170) => `${at(a, a + 5 / d)}*${fall(a, f0, f1, 28)}*exp(-${tt(a)}*${d})*${v}`;
+const grid = (a, b, step) => { const r = []; for (let x = a; x < b - 1e-6; x += step) r.push(+x.toFixed(3)); return r; };
+const ARRIVE = T.arcs.map((a) => +(a.start + a.dur).toFixed(3));
+const SOUNDS = {
+  tech,
+  // News intro: brass stabs on the letters, a timpani roll while the globe turns, an orchestra hit on the dot.
+  news: () => [
+    `${at(0, 0.35)}*${noise(0)}*0.1*pow(t/0.35,2)`,
+    ...KEYS.map((a, i) => stab([[293.7, 370, 440], [329.6, 415.3, 493.9], [392, 493.9, 587.3]][i], a, 8)),
+    ...grid(T.zoom[0], T.spin[1], 0.07).map((a, i, all) => kick(a, 0.12 + 0.35 * i / all.length, 14, 85, 130)),
+    ...ARRIVE.filter((_, i) => i % 2 === 0).map((a, i) => pluck([1174.7, 1318.5, 1480, 1760, 1975.5, 2349.3][i % 6], a, 10, 0.08)),
+    stab([73.4, 146.8, 220, 293.7, 370], L, 2.2, 0.16), kick(L, 1, 3.5, 40, 120), hit(L, 0.5, 25, 4),
+    pluck(1760, T.xlogo[0], 8, 0.12),
+    ...[0, 0.08, 0.16, 0.24].map((o, i) => pluck([1174.7, 1480, 1760, 2349.3][i], T.shine[0] + o, 6, 0.08)),
+  ],
+  // Deep 808 kicks, hi-hats rolling faster while the globe spins, a long 808 and a clap on the dot.
+  bass: () => [
+    `${at(0, 0.3)}*${fall(0, 200, 1200, 6)}*0.05`,
+    ...KEYS.map((a) => kick(a, 0.75, 6) + '+' + hit(a, 0.15, 120, 5)),
+    ...grid(T.zoom[0], T.spin[0], 0.12).map((a) => hit(a, 0.1, 140, 6)),
+    ...grid(T.spin[0], T.spin[1], 0.06).map((a) => hit(a, 0.12, 160, 6)),
+    ...grid(T.morph[0], T.drop[1], 0.03).map((a, i, all) => hit(a, 0.05 + 0.15 * i / all.length, 150, 7)),
+    kick(L, 1, 1.8, 38, 150), hit(L, 0.45, 40, 8), hit(L + 0.012, 0.35, 40, 9), hit(L + 0.025, 0.3, 35, 8),
+    hit(T.xlogo[0], 0.2, 60, 5),
+    ...HANDLE_TICKS.map((h) => hit(h, 0.07, 180, 6)),
+    kick(T.slogan[0] + 0.25, 0.4, 7),
+  ],
+  // Soft: marimba notes, a warm swell under the globe, bells as the lines arrive, a gentle pluck on the dot.
+  soft: () => [
+    ...KEYS.map((a, i) => pluck([523.3, 659.3, 784][i], a, 7, 0.3)),
+    `${at(T.globe[0], T.morph[1])}*(${sine(261.6, T.globe[0])}+${sine(329.6, T.globe[0])}+${sine(392, T.globe[0])})*0.05*sin(PI*${tt(T.globe[0])}/${(T.morph[1] - T.globe[0]).toFixed(2)})`,
+    ...ARRIVE.map((a, i) => pluck([1046.5, 1174.7, 1318.5, 1568, 1760][i % 5], a, 9, 0.07)),
+    pluck(261.6, L, 3, 0.45), pluck(1046.5, L + 0.05, 4, 0.12), pluck(1568, L + 0.12, 4, 0.08),
+    pluck(1318.5, T.xlogo[0], 8, 0.12),
+    ...[0, 0.09, 0.18, 0.27].map((o, i) => pluck([1046.5, 1318.5, 1568, 2093][i], T.shine[0] + o, 5, 0.09)),
+  ],
+  // Arabic: oud notes in maqam hijaz on the letters, a darbuka rhythm while the globe turns, a big doum on the dot.
+  arabic: () => [
+    hit(0.05, 0.15, 30, 2),
+    ...KEYS.map((a, i) => pluck([293.7, 311.1, 370][i], a, 5, 0.4)),
+    // Maqsum: doum tak - tak doum - tak - (each step 0.1 s)
+    ...[0, 1, 3, 4, 6].map((st, i) => { const a = +(T.zoom[0] + st * 0.1).toFixed(3); return [0, 4].includes(st) ? kick(a, 0.45, 9, 80, 140) : hit(a, 0.22, 70, 3) + '+' + `${at(a, a + 0.05)}*${sine(420, a)}*exp(-${tt(a)}*70)*0.15`; }),
+    ...[0, 1, 3, 4, 6].map((st) => { const a = +(T.spin[0] + st * 0.085).toFixed(3); return [0, 4].includes(st) ? kick(a, 0.5, 9, 80, 140) : hit(a, 0.25, 70, 3) + '+' + `${at(a, a + 0.05)}*${sine(420, a)}*exp(-${tt(a)}*70)*0.15`; }),
+    ...ARRIVE.filter((_, i) => i % 3 === 0).map((a) => hit(a, 0.08, 50, 5)),
+    kick(L, 1, 3, 55, 130), pluck(146.8, L, 2.5, 0.35), pluck(220, L + 0.02, 3, 0.2),
+    hit(T.xlogo[0], 0.22, 70, 3),
+    ...[0, 0.12, 0.24, 0.36].map((o, i) => pluck([587.3, 466.2, 440, 370][i], T.slogan[0] + o, 5, 0.18)),
+  ],
+  // Sci-fi: laser zaps on the letters, a rising sweep while zooming out, a wobble while spinning, a sub drop.
+  scifi: () => [
+    `${at(0, 0.35)}*${fall(0, 2000, 200, 9)}*0.06`,
+    ...KEYS.map((a) => `${at(a, a + 0.2)}*${fall(a, 300, 2600, 22)}*exp(-${tt(a)}*14)*0.22`),
+    `${at(T.zoom[0], T.zoom[1])}*sin(2*PI*(120*${tt(T.zoom[0])}+500*pow(${tt(T.zoom[0])},2)))*0.08*sin(PI*${tt(T.zoom[0])}/${(T.zoom[1] - T.zoom[0]).toFixed(2)})`,
+    `${at(T.spin[0], T.spin[1])}*${sine(70, T.spin[0])}*(0.5+0.5*sin(2*PI*10*${tt(T.spin[0])}))*0.3*sin(PI*${tt(T.spin[0])}/${(T.spin[1] - T.spin[0]).toFixed(2)})`,
+    ...ARRIVE.map((a, i) => `${at(a, a + 0.06)}*${sine([2400, 3000, 2700, 3300][i % 4], a)}*exp(-${tt(a)}*60)*0.07`),
+    `${at(T.drop[0] - 0.2, L)}*sin(2*PI*(300*${tt(T.drop[0] - 0.2)}+1500*pow(${tt(T.drop[0] - 0.2)},2)))*0.06`,
+    `${at(L, L + 1.4)}*${fall(L, 30, 220, 5)}*exp(-${tt(L)}*2.4)*0.95`, hit(L, 0.3, 12, 4),
+    `${at(T.xlogo[0], T.xlogo[0] + 0.25)}*${fall(T.xlogo[0], 600, 2400, 18)}*exp(-${tt(T.xlogo[0])}*12)*0.15`,
+    ...[0, 0.06, 0.12, 0.18, 0.24].map((o, i) => `${at(T.shine[0] + o, T.shine[0] + o + 0.2)}*${sine([3136, 3520, 3951, 4186, 4699][i], T.shine[0] + o)}*exp(-${tt(T.shine[0] + o)}*20)*0.06`),
+  ],
+};
+const ECHO = { news: 'aecho=0.8:0.6:70|140:0.3|0.2,', soft: 'aecho=0.8:0.5:90:0.25,', arabic: 'aecho=0.8:0.5:60:0.25,', bass: '', tech: '', scifi: 'aecho=0.8:0.5:110:0.2,' };
+const pick = (s) => (SOUNDS[s] ? s : 'tech');
+const soundExpr = (name) => SOUNDS[name]().join('+').replace(/,/g, '\\,');
 
 // --- Making the ending --------------------------------------------------------------------------
 async function renderFrames(dir) {
@@ -249,19 +318,20 @@ async function renderFrames(dir) {
   } finally { await browser.close(); }
 }
 
-function mux(dir, out) {
+function mux(dir, out, sound) {
   const tmp = out + '.tmp.mp4';
   execFileSync(ffmpeg, ['-loglevel', 'error', '-y', '-framerate', String(FPS), '-i', path.join(dir, 'f%03d.jpg'),
-    '-f', 'lavfi', '-i', `aevalsrc=${soundExpr()}:s=44100:d=${DUR}`,
-    '-map', '0:v', '-map', '1:a', '-af', 'lowpass=f=12000,alimiter=limit=0.9',
+    '-f', 'lavfi', '-i', `aevalsrc=${soundExpr(sound)}:s=44100:d=${DUR}`,
+    '-map', '0:v', '-map', '1:a', '-af', `${ECHO[sound]}lowpass=f=12000,loudnorm=I=-16:TP=-1.5,aresample=44100,alimiter=limit=0.9`,
     '-c:v', 'libx264', '-preset', 'medium', '-crf', '18', '-pix_fmt', 'yuv420p',
     '-c:a', 'aac', '-b:a', '128k', '-ac', '2', '-t', String(DUR), '-movflags', '+faststart', tmp]);
   fs.renameSync(tmp, out);
 }
 
 let making = null;
-async function outroFile() {
-  const out = file();
+async function outroFile(sound = config.outroSound) {
+  sound = pick(sound);
+  const out = file(sound);
   if (fs.existsSync(out)) return out;
   if (making) return making;
   making = (async () => {
@@ -269,7 +339,7 @@ async function outroFile() {
     try {
       await renderFrames(dir);
       fs.mkdirSync(path.dirname(out), { recursive: true });
-      mux(dir, out);
+      mux(dir, out, sound);
     } finally { fs.rmSync(dir, { recursive: true, force: true }); }
     console.log('[outro] made', out);
     return out;
@@ -302,11 +372,24 @@ async function addOutro(video) {
   return out;
 }
 
-module.exports = { addOutro, outroFile };
+module.exports = { addOutro, outroFile, SOUNDS: Object.keys(SOUNDS) };
 
-// node src/outro.js         -> makes the ending (kept in data/)
-// node src/outro.js <file>  -> also copies it to <file> to watch
+// node src/outro.js           -> makes the ending with the sound in config ("outroSound", default tech)
+// node src/outro.js <file>    -> also copies it to <file> to watch
+// node src/outro.js all <dir> -> one preview per sound in <dir>
 if (require.main === module) {
-  outroFile().then((f) => { if (process.argv[2]) fs.copyFileSync(f, process.argv[2]); console.log(process.argv[2] || f); })
-    .catch((e) => { console.error(e); process.exit(1); });
+  (async () => {
+    if (process.argv[2] === 'all') {
+      const outDir = process.argv[3] || path.join(ROOT, 'output');
+      fs.mkdirSync(outDir, { recursive: true });
+      const dir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'outro-'));
+      await renderFrames(dir);
+      for (const s of Object.keys(SOUNDS)) { const f = path.join(outDir, `outro-${s}.mp4`); mux(dir, f, s); console.log(f); }
+      fs.rmSync(dir, { recursive: true, force: true });
+      return;
+    }
+    const f = await outroFile();
+    if (process.argv[2]) fs.copyFileSync(f, process.argv[2]);
+    console.log(process.argv[2] || f);
+  })().catch((e) => { console.error(e); process.exit(1); });
 }
