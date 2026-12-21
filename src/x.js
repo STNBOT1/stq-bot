@@ -147,6 +147,7 @@ async function accountPosts(username, sinceId, { max = 5, hours, media: withMedi
   const tl = await c.v2.userTimeline(id, opts);
   const posts = (tl.data && tl.data.data) || [];
   cost.xRead(posts.length, 'timeline');
+  cost.xRead((((tl.data && tl.data.includes) || {}).media || []).length, 'extra');
   const media = new Map((((tl.data && tl.data.includes) || {}).media || []).map((m) => [m.media_key, m]));
   for (const p of posts) {
     const keys = (p.attachments && p.attachments.media_keys) || [];
@@ -185,18 +186,14 @@ async function searchClips(query, opts = {}) {
   for (const p of parts) (groups[scriptOf(p)] = groups[scriptOf(p)] || []).push(p);
   const seen = new Set(), out = [];
   const add = (r) => { for (const c of r) if (!seen.has(c.tweetId)) { seen.add(c.tweetId); out.push(c); } };
+  // Each search is billed per post, picture and user it returns: one search per script (Arabic, Latin),
+  // no Hebrew and no part-by-part retries (they multiplied the bill for little).
   for (const [sc, ps] of Object.entries(groups)) {
+    if (sc === 'he') continue;
     let r = [];
     try { r = await searchClipsOnce(ps.join(' OR ') + tail, opts); } catch (e) { console.warn('[clips] group failed:', sc, e.message); }
     console.log(`[clips] ${sc} "${ps.join(' OR ')}"${tail ? ' (picked)' : ''}: ${r.length}`);
     add(r);
-    if (!r.length && ps.length > 1) {
-      for (const p of ps.slice(0, 3)) {
-        try { r = await searchClipsOnce(p + tail, opts); } catch (e) { r = []; }
-        console.log(`[clips] part "${p}": ${r.length}`);
-        add(r);
-      }
-    }
   }
   return out.sort((x1, x2) => x2.score - x1.score).slice(0, opts.max || 3);
 }
@@ -213,6 +210,8 @@ async function searchClipsOnce(query, { hours = 6, max = 3, photos = false } = {
   });
   const raw = res.data || {};
   cost.xRead((raw.data || []).length, 'search');
+  // X also bills each media object and each user it returns (Media and User events).
+  cost.xRead(((raw.includes || {}).media || []).length + ((raw.includes || {}).users || []).length, 'extra');
   const media = new Map(((raw.includes || {}).media || []).map((m) => [m.media_key, m]));
   const users = new Map(((raw.includes || {}).users || []).map((u) => [u.id, u]));
   const out = [];

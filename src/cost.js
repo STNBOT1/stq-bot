@@ -84,7 +84,7 @@ function report(key) {
   const c = dollars(d);
   return [
     `💰 تكلفة ${key} (تقريبية): ${f(c.total)}`,
-    `• X: ${f(c.xUsd)} — قراءة ${d.xRead || 0} تغريدة (حسابات ${d.read_timeline || 0}، بحث مقاطع ${d.read_search || 0})، نشر ${d.xPost || 0}`,
+    `• X: ${f(c.xUsd)} — قراءة ${d.xRead || 0} تغريدة (حسابات ${d.read_timeline || 0}، بحث مقاطع ${d.read_search || 0}، صور ومستخدمين ${d.read_extra || 0})، نشر ${d.xPost || 0}`,
     `• Claude: ${f(c.claudeUsd)} — ${d.claudeCalls || 0} استدعاء (أخبار ${d.calls_brain || 0}، فحص مقاطع ${d.calls_clips || 0})`,
     `• السيرفر: ${f(c.serverUsd)}`,
     `• هذا الشهر حتى الآن: ${f(monthTotal(key.slice(0, 7)))}`,
