@@ -95,7 +95,7 @@ async function publishStory(story, { dryRun, makeVideo }) {
         return { tweetId: null, url: null, dir, ...r };
       }
       const url = `https://x.com/${config.brand.handle.replace('@', '')}/status/${r.tweetId}`;
-      await notify(`✅ نشرت خبر مع ${story.media.type === 'video' ? 'فيديو' : 'صورة'}: ${firstLine}\n${url}`, { title: story.urgent ? 'STQ - عاجل' : 'STQ', priority: story.urgent ? 4 : 3, click: url });
+      await notify(`✅ نشرت خبر مع ${story.media.type === 'video' ? 'فيديو' : 'صورة'}: ${firstLine}\n${url}${story.clipSource ? '\nالمصدر: ' + story.clipSource : ''}`, { title: story.urgent ? 'STQ - عاجل' : 'STQ', priority: story.urgent ? 4 : 3, click: url });
       return { tweetId: r.tweetId, url, dir };
     } catch (e) {
       console.warn('[publish] media failed, using the normal card:', e.message);
@@ -198,7 +198,7 @@ async function publishStory(story, { dryRun, makeVideo }) {
 // media: one item or a list (up to 4 photos/videos from the same post): all go in ONE standalone post (owner's choice: no quote, X would show our card next to the clip).
 const { addOutro } = require('./outro');
 const FP = require('./fingerprint');
-async function publishClip(story, media, replyTo, { dryRun }) {
+async function publishClip(story, media, replyTo, { dryRun, source } = {}) {
   let list = (Array.isArray(media) ? media : [media]).slice(0, 4);
   // Last guard before posting: a photo that is a news card (often our own card reposted by someone) never goes out,
   // even from a suggestion made before this check existed.
@@ -263,7 +263,7 @@ async function publishClip(story, media, replyTo, { dryRun }) {
   }
   FP.remember(prints);
   const url = `https://x.com/${config.brand.handle.replace('@', '')}/status/${id}`;
-  await notify(`✅ نشرت ${files.length > 1 ? files.length + ' مقاطع/صور' : 'المقطع'} (تغريدة مستقلة): ${story.summary}\n${url}`, { title: 'STQ', click: url });
+  await notify(`✅ نشرت ${files.length > 1 ? files.length + ' مقاطع/صور' : 'المقطع'} (تغريدة مستقلة): ${story.summary}\n${url}${source ? '\nالمصدر:\n' + source : ''}`, { title: 'STQ', click: url });
   return { files, url, tweetId: id };
 }
 

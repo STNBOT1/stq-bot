@@ -19,7 +19,9 @@ async function notify(message, { title = 'STQ', priority = 3, click, approveId, 
       : [{ action: 'view', label: approveLabel, url: approveUrl(approveId), clear: true }];
   }
   try {
-    await fetch('https://ntfy.sh/', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const r = await fetch('https://ntfy.sh/', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    // ntfy.sh answers 429 when the server's free daily message allowance is used up: say so in the log.
+    if (!r.ok) console.error(`[notify] ntfy refused (${r.status}): ${(await r.text().catch(() => '')).slice(0, 200)}`);
   } catch (e) {
     console.error('[notify] failed:', e.message);
   }

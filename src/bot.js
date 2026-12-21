@@ -190,8 +190,8 @@ async function suggestClips(state, story, replyTo, hours = 6) {
     const all = found.flatMap((c) => c.items || [c.media]).slice(0, 4);
     const srcs = found.filter((c) => (c.items || [c.media]).some((m) => all.includes(m)));
     try {
-      const r = await publishClip(story, all, replyTo, { dryRun: DRY });
-      if (r && r.tweetId) await notify(`ℹ️ مصدر المقطع:\n${srcs.map((c) => `@${c.username} ${srcLink(c)}`).join('\n')}\nإذا فيه مشكلة احذفه من X.`, { title: 'STQ', priority: 2 });
+      // The source goes in the same notification as the post (one message, not two: ntfy's daily allowance).
+      await publishClip(story, all, replyTo, { dryRun: DRY, source: srcs.map((c) => `@${c.username} ${srcLink(c)}`).join('\n') });
     } catch (e) {
       await notify(`❌ فشل نشر المقطع: ${e.message}`, { title: 'STQ - خطأ', priority: 4 });
     }
@@ -430,7 +430,6 @@ async function handleStory(state, s, its, opts = {}) {
     const r = await publishStory(s, { dryRun: DRY, makeVideo: config.makeVideo });
     state.published.push({ at: now, summary: s.summary, headline: s.card.headline, url: r.url, media: !!s.media, story: { summary: s.summary, tweet: s.tweet, card: s.card, urgent: s.urgent } });
     state.published = state.published.slice(-300);
-    if (s.clipSource) await notify(`ℹ️ مصدر المقطع: ${s.clipSource}\nإذا فيه مشكلة احذف الخبر من X.`, { title: 'STQ', priority: 2 });
     if (!s.media) {
       if (searched) scheduleClipRetry(state, s, r.tweetId, opts.clipHours || 6);
       else await suggestClips(state, s, r.tweetId, opts.clipHours || 6);
