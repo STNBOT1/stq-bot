@@ -241,15 +241,23 @@ function overlap(a, b) {
 async function offerCoalitionMedia(state, cm, dup, s) {
   if (dup.media || dup.mediaOffered) return;
   const base = s || dup.story;
-  if (!base || !base.tweet) return;
+  if (!base) return;
   dup.mediaOffered = true;
-  const st = { ...base, speaker: 'coalition', media: cm.media, mediaAll: cm.mediaAll, mediaRaw: cm.mediaAll, mediaFromSpeaker: true, card: { ...(base.card || {}), place: 'التحالف' } };
-  st.tweet = st.tweet.split('\n').filter((l) => !/^\s*(#\S+\s*)+$/.test(l)).join('\n').trim();
-  const id = crypto.randomBytes(3).toString('hex');
-  state.held.push({ id, at: Date.now(), story: st });
-  state.held = state.held.slice(-50);
-  const kinds = cm.mediaAll.map((m) => (m.type === 'video' ? 'مقطع' : 'صورة'));
-  await notify(`🎬 التحالف نزل ${kinds.length > 1 ? kinds.length + ' مرفقات' : kinds[0]} للخبر اللي نشرناه بدونها:\n${base.summary || ''}\n\n${st.tweet}\n\nتبيها تنزل في تغريدة؟ اضغط ✅`, { title: 'STQ - مرفقات التحالف', click: dup.url || undefined, approveId: id, priority: 4 });
+  // The owner's choice: published straight away, in the coalition's own words (only Yemeni place hashtags kept).
+  const own = String(cm.text || cm.title || '').split('\n')
+    .map((l) => (/^\s*(#\S+\s*)+$/.test(l) ? l.split(/\s+/).filter((t) => YEMEN_TAGS.has(t)).join(' ') : l))
+    .join('\n').replace(/\n{3,}/g, '\n\n').trim();
+  if (!own) return;
+  const st = { ...base, speaker: 'coalition', media: cm.media, mediaAll: cm.mediaAll, mediaRaw: cm.mediaAll, mediaFromSpeaker: true,
+    card: { ...(base.card || {}), place: 'التحالف' }, tweet: `🔴 التحالف | ${own}` };
+  try {
+    const r = await publishStory(st, { dryRun: DRY, makeVideo: config.makeVideo });
+    dup.media = true;
+    state.published.push({ at: Date.now(), summary: st.summary, headline: st.card.headline, url: r.url, media: true, story: { summary: st.summary, tweet: st.tweet, card: st.card, urgent: st.urgent } });
+    state.published = state.published.slice(-300);
+  } catch (e) {
+    await notify(`❌ فشل نشر مرفقات التحالف: ${e.message}`, { title: 'STQ - خطأ', priority: 4 });
+  }
 }
 
 // One story from the editor: Houthi rule, verification, publish, clip suggestions. Returns true if posted.

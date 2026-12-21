@@ -4,6 +4,8 @@ const crypto = require('crypto');
 const X = require('./x');
 
 let lastRun = 0;
+// The post's own text with its line breaks, links dropped.
+const rawText = (t) => String(t || '').replace(/https?:\/\/\S+/g, '').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
 
 // One post of an account as a news item (also used to go through an account's recent videos on request).
 function toItem(acc, p, now = Date.now()) {
@@ -12,7 +14,7 @@ function toItem(acc, p, now = Date.now()) {
   return {
     id: crypto.createHash('sha1').update('x:' + p.id).digest('hex').slice(0, 12),
     source: acc.name || '@' + acc.username, official: !!acc.official, trusted: !!acc.trusted, strict: !!acc.strict,
-    username: acc.username, mediaOk: !!acc.mediaOk, houthiOk: !!acc.houthiOk, title: text.slice(0, 400), summary: '',
+    username: acc.username, mediaOk: !!acc.mediaOk, houthiOk: !!acc.houthiOk, title: text.slice(0, 400), summary: '', text: rawText(p.text),
     time: Date.parse(p.created_at) || now, tweetId: p.id,
     mediaAll: acc.noMedia ? null : p.mediaAll || null, media: acc.noMedia ? null : p.media || null,
   };
@@ -45,6 +47,7 @@ async function readXAccounts(accounts, state, everySeconds = 60) {
           houthiOk: !!acc.houthiOk, // the owner allowed this account's posts about the Houthis to publish directly
           title: text.slice(0, 400),
           summary: '',
+          text: rawText(p.text), // the post as written (lines kept), for posting the coalition's own words
           time: Date.parse(p.created_at) || now,
           mediaAll: acc.noMedia ? null : p.mediaAll || null,
           media: acc.noMedia ? null : p.media || null, // noMedia: the account's pictures carry its own logo (SPA) // the account's own photo/video, used inside our frame
