@@ -316,7 +316,9 @@ async function handleStory(state, s, its, opts = {}) {
       && clear === ALLCLEAR.test(p.summary + ' ' + (p.headline || '')));
     // Close but not the same words (a follow-up of the same event retold): a strict, cheap second look.
     let dup2 = null;
-    if (!dup && !clear) {
+    // Coalition and Saudi official statements: every new statement is news (the owner's rule), only the exact same one is a repeat.
+    const official = s.speaker === 'coalition' || s.speaker === 'saudi_government' || its.some((i) => i.houthiOk);
+    if (!dup && !clear && !official) {
       const near = state.published.filter((p) => now - p.at < 24 * 3600e3 && overlap(mine, words(p.summary + ' ' + (p.headline || '') + ' ' + ((p.story || {}).tweet || ''))) >= 0.25).slice(-5);
       if (near.length) {
         try { if (await isRepeat(s, near)) dup2 = near[near.length - 1]; } catch (e) { console.warn('[bot] repeat check failed:', e.message); }
