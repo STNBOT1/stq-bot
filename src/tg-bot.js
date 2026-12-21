@@ -74,7 +74,8 @@ async function setup() {
   let t = token() ? await ask('Paste the NEW bot token from @BotFather (or just press Enter to keep the saved one): ') : '';
   if (!token() || t) {
     if (!t) t = await ask('Paste the bot token from @BotFather (it stays on this server): ');
-    t = t.replace(/[^\w:-]/g, ''); // drops stray paste characters
+    // Drops stray paste characters (the terminal's paste markers ESC[200~ / ESC[201~ first, so their digits go too).
+    t = t.replace(/(\x1b|\^\[)\[20[01]~/g, '').replace(/[^\w:-]/g, '');
     if (!isToken(t)) { console.log('That does not look like a bot token. Nothing saved.'); rl.close(); return; }
     setEnv('TG_BOT_TOKEN', t);
   }
