@@ -67,6 +67,7 @@
   "terms": {},
   "clipStyle": "c",
   "cardLayout": "visual",
+  "noMap": true,
   "clipAllowWatermark": true,
   "prices": {
     "claudeIn": 0.1,
