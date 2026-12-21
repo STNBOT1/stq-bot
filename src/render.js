@@ -17,6 +17,35 @@ const P = { bg: '#ecdcc3', ink: '#3b2a1e', acc: '#b3261e', sub: '#6e5844', c1: (
 P.q = config.brand.accent || P.acc; // the Q of the logo: red for @STQ_sa, green for the football account
 P.qLight = config.brand.accentLight || '#ff6b5e';
 
+// The football account (brand.theme "pitch"): the split logo (STQ. over FC and a ball, like its avatar)
+// and faint pitch lines behind the card. The news account keeps its own look.
+const PITCH = config.brand.theme === 'pitch';
+const SERIF = path.join(ROOT, 'assets', 'DejaVuSerif-Bold.ttf');
+const BALL = (col) => `<svg class="ball" viewBox="0 0 100 100"><circle cx="50" cy="50" r="46" fill="none" stroke="${col}" stroke-width="9"/><path d="M50 30 L66 42 L60 61 L40 61 L34 42Z" fill="${col}"/><path d="M50 30 L50 6 M66 42 L88 34 M60 61 L74 82 M40 61 L26 82 M34 42 L12 34" stroke="${col}" stroke-width="8"/></svg>`;
+const LOGO_CSS = !PITCH ? '' : `@font-face{font-family:STQSerif;src:url(${url(SERIF)});font-weight:700}
+.fcl{display:inline-flex;flex-direction:column;border:.09em solid ${P.ink};background:${P.bg};color:${P.ink};font-family:STQSerif,serif;font-weight:700;line-height:1;direction:ltr;text-shadow:none;box-shadow:none;vertical-align:middle}
+.fcl .t{padding:.08em .2em .02em;text-align:center;letter-spacing:-.02em}.fcl .t span{color:${P.q}}
+.fcl .b{background:${P.q};color:${P.bg};border-top:.09em solid ${P.ink};display:flex;justify-content:center;align-items:center;gap:.16em;font-size:.6em;padding:.1em 0 .12em}
+.fcl .ball{width:.82em;height:.82em}`;
+// The logo at a given size (px of "STQ."); cls/style are for the news box.
+const logoHtml = (px, cls = 'box', style = '') => PITCH
+  ? `<div class="fcl" style="font-size:${px}px">${'<div class="t">ST<span>Q.</span></div>'}<div class="b">FC${BALL(P.bg)}</div></div>`
+  : `<div class="${cls}"${style ? ` style="${style}"` : ''}>ST<span style="color:${P.q}">Q.</span></div>`;
+// Pitch lines, centred in the part of the card that is not covered by the side band.
+const pitchSvg = (w, h) => {
+  const m = 40, cx = w / 2, cy = h / 2, pw = 160, ph = 380, gw = 56, gh = 170;
+  const st = `fill="none" stroke="${P.ink}" stroke-width="4"`;
+  return `<svg width="${w}" height="${h}" style="position:absolute;left:0;top:0;opacity:.1">
+<rect x="${m}" y="${m}" width="${w - 2 * m}" height="${h - 2 * m}" ${st}/><line x1="${cx}" y1="${m}" x2="${cx}" y2="${h - m}" ${st}/>
+<circle cx="${cx}" cy="${cy}" r="92" ${st}/><circle cx="${cx}" cy="${cy}" r="7" fill="${P.ink}"/>
+<rect x="${m}" y="${cy - ph / 2}" width="${pw}" height="${ph}" ${st}/><rect x="${w - m - pw}" y="${cy - ph / 2}" width="${pw}" height="${ph}" ${st}/>
+<rect x="${m}" y="${cy - gh / 2}" width="${gw}" height="${gh}" ${st}/><rect x="${w - m - gw}" y="${cy - gh / 2}" width="${gw}" height="${gh}" ${st}/>
+<circle cx="${m + 110}" cy="${cy}" r="6" fill="${P.ink}"/><circle cx="${w - m - 110}" cy="${cy}" r="6" fill="${P.ink}"/>
+<path d="M${m + pw} ${cy - 70} A92 92 0 0 1 ${m + pw} ${cy + 70}" ${st}/><path d="M${w - m - pw} ${cy - 70} A92 92 0 0 0 ${w - m - pw} ${cy + 70}" ${st}/>
+<path d="M${m} ${m + 22} A22 22 0 0 0 ${m + 22} ${m}" ${st}/><path d="M${w - m - 22} ${m} A22 22 0 0 0 ${w - m} ${m + 22}" ${st}/>
+<path d="M${m} ${h - m - 22} A22 22 0 0 1 ${m + 22} ${h - m}" ${st}/><path d="M${w - m - 22} ${h - m} A22 22 0 0 1 ${w - m} ${h - m - 22}" ${st}/></svg>`;
+};
+
 let TOPO_JSON = null;
 const topo = () => TOPO_JSON || (TOPO_JSON = fs.readFileSync(path.join(NM, 'world-atlas', 'countries-50m.json'), 'utf8'));
 const countries = require('i18n-iso-countries');
@@ -69,7 +98,7 @@ function buildHtml(it) {
   // The owner's choice: our handle, see-through, on every picture and map (not on logos).
   // Design picked in config "watermark": center | bug | pill.
   const WST = config.watermark || 'center';
-  const BOX = `<span class="wbox">ST<b>Q.</b></span>`;
+  const BOX = PITCH ? `<span class="wbox fc">${logoHtml(WST === 'pill' ? 14 : 20)}</span>` : `<span class="wbox">ST<b>Q.</b></span>`;
   const WM = WST === 'center' ? `<div class="wm">${HANDLE}</div>`
     : `<div class="wm w${WST}">${BOX}<span>${HANDLE}</span></div>`;
   const WMAP = WST === 'center' ? `<div class="wm wmap">${HANDLE}</div>` : WM;
@@ -86,6 +115,8 @@ function buildHtml(it) {
 <script src="${url(path.join(NM, 'd3-geo', 'dist', 'd3-geo.min.js'))}"></script>
 <script src="${url(path.join(NM, 'topojson-client', 'dist', 'topojson-client.min.js'))}"></script>
 <style>@font-face{font-family:Cairo;src:url(${url(FONT)});font-weight:200 1000}
+${LOGO_CSS}
+.wbox.fc{border:none;padding:0}
 body{margin:0;font-family:Cairo}.c{--p:1;--b:1;--pin:1;width:1280px;height:720px;position:relative;overflow:hidden;direction:rtl;background:${P.bg};color:${P.ink}}
 .pat{position:absolute;inset:-200px;display:flex;flex-wrap:wrap;gap:60px 110px;transform:rotate(-20deg);direction:ltr;align-content:flex-start}.pat span{font-weight:900;font-size:34px;color:${P.ink};opacity:.035;line-height:1}
 .side{position:absolute;left:22px;top:50%;transform:translateY(-50%) rotate(-90deg);transform-origin:left center;font-size:18px;font-weight:700;letter-spacing:8px;color:${P.sub};opacity:.7;direction:ltr;white-space:nowrap;margin-left:10px}
@@ -132,11 +163,11 @@ p{margin:18px 0 0;font-size:${med ? 30 : 38}px;line-height:1.45;font-weight:700;
 .vsadu{position:absolute;top:0;right:96px;line-height:0;z-index:5}.vh{writing-mode:vertical-rl;transform:rotate(180deg);font-size:22px;font-weight:700}
 .vbox{border:3px solid ${P.ink};padding:0 6px 3px;font-size:26px;font-weight:900;line-height:.9}
 .vtag{font-size:24px;font-weight:800;padding:4px 10px;color:${P.bg};background:${u ? P.acc : P.ink}}
-.vplace{position:absolute;top:34px;right:166px;padding:2px 22px;font-size:30px;font-weight:700;background:${P.bg};box-shadow:0 6px 18px rgba(0,0,0,.35);z-index:5}` : ''}</style></head><body><div class="c" id="c"><div class="pat">${'<span>STQ.</span>'.repeat(220)}</div><div class="side">STQ. · ${HANDLE} · STQ.</div>
+.vplace{position:absolute;top:34px;right:166px;padding:2px 22px;font-size:30px;font-weight:700;background:${P.bg};box-shadow:0 6px 18px rgba(0,0,0,.35);z-index:5}` : ''}</style></head><body><div class="c" id="c">${PITCH ? pitchSvg(V ? 1144 : 1280, 720) : `<div class="pat">${'<span>STQ.</span>'.repeat(220)}</div>`}<div class="side">STQ. · ${HANDLE} · STQ.</div>
 <div class="top">${najdi(1280)}</div><div class="tag">${u ? 'عاجل' : 'خبر'}</div><div class="place">${esc(it.place)}</div><div class="rule"></div><div class="txt"><h1>${esc(it.headline)}</h1><p>${esc(it.sub)}</p></div>
 ${med ? `<div class="media"><img src="${url(med)}">${WM}</div>` : ''}${peopleHtml}${flagBox && !hasFlag2 ? `<div class="flagbox"><img src="${url(flagF)}"></div>` : ''}${flagBox && hasFlag2 ? `<div class="flags2"><img src="${url(flagF)}"><img src="${url(flag2F)}"></div>` : ''}${!flagBox && hasFlag2 && V && hasFlag ? `<div class="badges"><img src="${url(flagF)}"><img src="${url(flag2F)}"></div>` : ''}${vis ? `<div class="mapbox"><svg id="m" width="${MW}" height="${MH}"></svg>${WMAP}${hasPin ? `<div class="ring" id="ring"></div><svg class="pin" id="pin" width="34" height="46" viewBox="0 0 34 46"><path d="M17 45 C17 45 2 27 2 17 A15 15 0 1 1 32 17 C32 27 17 45 17 45Z" fill="${P.acc}" stroke="${P.bg}" stroke-width="3"/><circle cx="17" cy="17" r="6" fill="${P.bg}"/></svg><div class="lbl" id="lbl">${esc(it.city)}</div>` : ''}${hasFlag ? `<img class="flag" src="${url(flagF)}">` : ''}</div>` : ''}
-${V && !box ? `<div style="position:absolute;left:0;right:136px;top:0;bottom:0;display:flex;align-items:center;justify-content:center"><div class="box" style="font-size:150px;border-width:12px;padding:6px 34px 18px;direction:ltr">ST<span style="color:${P.q}">Q.</span></div></div>` : ''}${V ? `<svg class="vsadu" width="40" height="720"><defs><pattern id="sv" width="40" height="40" patternUnits="userSpaceOnUse"><rect width="40" height="40" fill="${P.ink}"/><rect width="4" height="40" fill="${P.c4}"/><rect x="36" width="4" height="40" fill="${P.c4}"/><path d="M20 10 L27 20 L20 30 L13 20Z" fill="${P.bg}"/><path d="M20 15 L23 20 L20 25 L17 20Z" fill="${P.c1}"/></pattern></defs><rect width="40" height="720" fill="url(#sv)"/></svg><div class="vband"><div class="vbox">ST<span style="color:${P.q}">Q.</span></div><span class="vh">${HANDLE}</span><div class="vtag">${u ? 'عاجل' : 'خبر'}</div></div>${it.place ? `<div class="vplace">${esc(it.place)}</div>` : ''}` : ''}
-<div class="brand"><div class="box">ST<span style="color:${P.q}">Q.</span></div><span class="h">${HANDLE}</span></div><div class="date"><bdi>${esc(it.date)}</bdi></div><div class="bot">${sadu(1280, 46, 'sd')}</div>${u ? '<div class="frame"></div>' : ''}</div>
+${V && !box ? `<div style="position:absolute;left:0;right:136px;top:0;bottom:0;display:flex;align-items:center;justify-content:center">${logoHtml(130, 'box', 'font-size:150px;border-width:12px;padding:6px 34px 18px;direction:ltr')}</div>` : ''}${V ? `<svg class="vsadu" width="40" height="720"><defs><pattern id="sv" width="40" height="40" patternUnits="userSpaceOnUse"><rect width="40" height="40" fill="${P.ink}"/><rect width="4" height="40" fill="${P.c4}"/><rect x="36" width="4" height="40" fill="${P.c4}"/><path d="M20 10 L27 20 L20 30 L13 20Z" fill="${P.bg}"/><path d="M20 15 L23 20 L20 25 L17 20Z" fill="${P.c1}"/></pattern></defs><rect width="40" height="720" fill="url(#sv)"/></svg><div class="vband">${logoHtml(26, 'vbox')}<span class="vh">${HANDLE}</span><div class="vtag">${u ? 'عاجل' : 'خبر'}</div></div>${it.place ? `<div class="vplace">${esc(it.place)}</div>` : ''}` : ''}
+<div class="brand">${logoHtml(40)}<span class="h">${HANDLE}</span></div><div class="date"><bdi>${esc(it.date)}</bdi></div><div class="bot">${sadu(1280, 46, 'sd')}</div>${u ? '<div class="frame"></div>' : ''}</div>
 <script>window.TOPO=${vis ? topo() : 'null'};
 const W=${MW},H=${MH},NUM=${JSON.stringify(num)},LAT=${hasPin ? Number(it.lat) : 'null'},LON=${hasPin ? Number(it.lon) : 'null'};
 let feats,target,s0,c0,s1;
@@ -265,8 +296,8 @@ function overlayHtml(it) {
   const sadu = (w, h) => `<svg width="${w}" height="${h}"><defs><pattern id="sd" width="40" height="40" patternUnits="userSpaceOnUse"><rect width="40" height="40" fill="${P.ink}"/><rect width="40" height="4" fill="${P.c4}"/><rect y="36" width="40" height="4" fill="${P.c4}"/><path d="M20 10 L27 20 L20 30 L13 20Z" fill="${P.bg}"/><path d="M20 15 L23 20 L20 25 L17 20Z" fill="${P.c1}"/></pattern></defs><rect width="${w}" height="${h}" fill="url(#sd)"/></svg>`;
   const saduV = `<svg width="40" height="720"><defs><pattern id="sv" width="40" height="40" patternUnits="userSpaceOnUse"><rect width="40" height="40" fill="${P.ink}"/><rect width="4" height="40" fill="${P.c4}"/><rect x="36" width="4" height="40" fill="${P.c4}"/><path d="M20 10 L27 20 L20 30 L13 20Z" fill="${P.bg}"/><path d="M20 15 L23 20 L20 25 L17 20Z" fill="${P.c1}"/></pattern></defs><rect width="40" height="720" fill="url(#sv)"/></svg>`;
   const tag = `<div class="tag">${u ? 'عاجل' : 'خبر'}</div>${it.place ? `<div class="place">${esc(it.place)}</div>` : ''}`;
-  const logo = `<div class="box">ST<span style="color:${P.q}">Q.</span></div>`;
-  const css = `@font-face{font-family:Cairo;src:url(${url(FONT)});font-weight:200 1000}
+  const logo = logoHtml(st === 'c' ? 26 : 28);
+  const css = `@font-face{font-family:Cairo;src:url(${url(FONT)});font-weight:200 1000}${LOGO_CSS}
 html,body{margin:0;background:transparent;font-family:Cairo}
 .c{width:1280px;height:720px;position:relative;overflow:hidden;direction:rtl;color:${P.ink}}
 .top{position:absolute;top:0;left:0;right:0;line-height:0}.bot{position:absolute;bottom:0;left:0;right:0;line-height:0}
