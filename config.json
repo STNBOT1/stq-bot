@@ -198,12 +198,6 @@
       "noMedia": true
     },
     {
-      "username": "OKAZ_online",
-      "name": "عكاظ",
-      "trusted": true,
-      "noMedia": true
-    },
-    {
       "username": "YemenAFMedia",
       "name": "المركز الإعلامي للقوات المسلحة اليمنية",
       "trusted": true,
@@ -212,12 +206,6 @@
     {
       "username": "mosha3324",
       "name": "موشي جرادي",
-      "trusted": true,
-      "noMedia": true
-    },
-    {
-      "username": "SaudiNews50",
-      "name": "أخبار السعودية",
       "trusted": true,
       "noMedia": true
     },
