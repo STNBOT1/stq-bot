@@ -18,6 +18,7 @@ const { readFeed } = require('./feeds');
   try {
     const TG = require('./telegram');
     if (!(process.env.TG_API_ID || '').trim() || !(process.env.TG_API_HASH || '').trim()) console.log('--   مو مربوط (TG_API_ID / TG_API_HASH مو موجودة في .env)');
+    else if (!TG.enabled() && !(((require('./config').telegram || {}).channels || []).length)) console.log('--   مو مستخدم في هذا الحساب (ما فيه قنوات)');
     else if (!TG.enabled()) console.log('FAIL المفاتيح موجودة بس ما سويت تسجيل الدخول: node src/tg-login.js');
     else {
       const ch = TG.channels();

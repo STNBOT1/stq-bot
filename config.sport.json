@@ -52,10 +52,6 @@
       "url": "https://www.skysports.com/rss/12040"
     },
     {
-      "name": "ESPN Soccer",
-      "url": "https://www.espn.com/espn/rss/soccer/news"
-    },
-    {
       "name": "Transfers (Romano)",
       "google": true,
       "everySeconds": 180,
