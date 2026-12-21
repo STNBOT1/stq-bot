@@ -559,6 +559,7 @@ async function retryClips(state) {
 let clipBusy = false;
 async function tick(state) {
   await cost.dailyReport(notify).catch((e) => console.warn('[cost]', e.message));
+  await cost.creditCheck(notify).catch((e) => console.warn('[cost] credit', e.message));
   await handleApprovals(state);
   await handleRedo(state).catch((e) => console.error('[redo]', e));
   await TG.handleRequests().catch((e) => console.error('[tg]', e.message));

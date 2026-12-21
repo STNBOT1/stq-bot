@@ -42,6 +42,11 @@ function add(fields) {
   const db = load();
   const d = (db.days[dayKey()] = db.days[dayKey()] || {});
   for (const [k, v] of Object.entries(fields)) if (v) d[k] = (d[k] || 0) + v;
+  // X credit left (set by the owner after a top-up: node src/cost.js credit 25): goes down with every X call.
+  if (db.credit) {
+    const p = prices();
+    db.credit.left -= (fields.xRead || 0) * p.xRead + (fields.xPost || 0) * p.xPost + (fields.xLookup || 0) * p.xLookup;
+  }
   // keep 120 days
   const keys = Object.keys(db.days).sort();
   for (const k of keys.slice(0, Math.max(0, keys.length - 120))) delete db.days[k];
@@ -102,9 +107,45 @@ async function dailyReport(notify) {
   await notify(report(key), { title: 'STQ - التكلفة', priority: 2 });
 }
 
-module.exports = { claude, xRead, xPost, xLookup, dailyReport, report, dayKey };
+// Warns by ntfy before the X credit runs out: at $10, $5, $2 and $0.5 left, with the days it still lasts.
+const STEPS = [10, 5, 2, 0.5];
+function xPerDay() {
+  const db = load();
+  const p = prices();
+  const last = Object.keys(db.days).sort().filter((k) => k !== dayKey()).slice(-3);
+  if (!last.length) return 0;
+  return last.reduce((s, k) => s + dollars(db.days[k], p).xUsd, 0) / last.length;
+}
+async function creditCheck(notify) {
+  const db = load();
+  if (!db.credit) return;
+  const left = db.credit.left;
+  const step = STEPS.find((v) => left <= v && !(db.credit.warned || []).includes(v));
+  if (step === undefined) return;
+  db.credit.warned = STEPS.filter((v) => left <= v);
+  save(db);
+  const per = xPerDay();
+  const days = per > 0 ? Math.max(0, left / per) : null;
+  await notify(`⚠️ رصيد X قرب يخلص: باقي تقريباً $${Math.max(0, left).toFixed(2)}${days !== null ? ` (يكفي تقريباً ${days < 1 ? Math.round(days * 24) + ' ساعة' : days.toFixed(1) + ' يوم'})` : ''}.\nاشحن من console.x.com وبعدها اكتب في السيرفر: node src/cost.js credit <المبلغ>`,
+    { title: 'STQ - الرصيد', priority: left <= 2 ? 5 : 4 });
+}
+function setCredit(amount) {
+  const db = load();
+  db.credit = { left: amount, at: Date.now(), warned: STEPS.filter((v) => amount <= v) };
+  save(db);
+}
 
-if (require.main === module) {
+module.exports = { claude, xRead, xPost, xLookup, dailyReport, report, dayKey, creditCheck };
+
+if (require.main === module && process.argv[2] === 'credit') {
+  const a = Number(process.argv[3]);
+  if (!(a > 0)) { const c = load().credit; console.log(c ? `باقي رصيد X تقريباً: $${c.left.toFixed(2)}` : 'اكتب: node src/cost.js credit 25'); process.exit(0); }
+  setCredit(a);
+  const per = xPerDay();
+  console.log(`✅ رصيد X: $${a}. بنبهك لما يوصل $10 و$5 و$2.${per ? ` (يكفي تقريباً ${(a / per).toFixed(0)} يوم على صرف آخر الأيام)` : ''}`);
+} else if (require.main === module) {
+  const c = load().credit;
+  if (c) console.log(`💳 باقي رصيد X تقريباً: $${c.left.toFixed(2)}\n`);
   const days = Object.keys(load().days).sort().slice(-7);
   if (!days.length) console.log('ما فيه بيانات تكلفة بعد.');
   for (const k of days) console.log(report(k) + '\n');
