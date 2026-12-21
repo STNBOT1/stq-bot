@@ -229,6 +229,20 @@ function words(t) {
     .replace(/[^\p{L}\p{N}\s]/gu, ' ').split(/\s+/)
     .map((w) => w.replace(/^(وال|بال|فال|كال|لل|ال|و|ب)(?=\S{3})/, '').replace(/(ه|يه|ات)$/, '')).filter((w) => w.length > 2 && !STOP.has(w)));
 }
+// The facts that tell two official statements apart: weapon, target, numbers. Returned as one sorted string.
+const WEAPONS = [[/باليستي|بالستي/, 'ballistic'], [/كروز|مجنح/, 'cruise'], [/مسير(?:تين|ات|تان)|طائرات/, 'drones'], [/مسيرة|مسيّرة|طائرة/, 'drone'],
+  [/زورق|زوارق/, 'boat'], [/لغم|ألغام|الغام/, 'mine'], [/صاروخين|صواريخ/, 'missiles'], [/صاروخ/, 'missile']];
+const TARGETS = ['الرياض', 'جازان', 'جيزان', 'نجران', 'أبها', 'ابها', 'خميس مشيط', 'عسير', 'الشرقية', 'شرق المملكة', 'المنطقة الشرقية', 'جدة', 'مكة', 'الطائف', 'ينبع', 'تبوك', 'الظهران', 'الدمام', 'ظهران الجنوب', 'البحر الأحمر', 'باب المندب'];
+const ARNUM = { 'اثنين': 2, 'اثنتين': 2, 'ثلاث': 3, 'أربع': 4, 'اربع': 4, 'خمس': 5, 'ست': 6, 'سبع': 7, 'ثمان': 8, 'تسع': 9, 'عشر': 10 };
+function facts(t) {
+  t = String(t || '').replace(/[\u064B-\u065F\u0670\u0640]/g, '');
+  const f = new Set();
+  for (const [re, k] of WEAPONS) if (re.test(t)) { f.add(k); break; }
+  for (const p of TARGETS) if (t.includes(p)) f.add(p.replace(/^ا(?=بها)/, 'أ').replace('جيزان', 'جازان').replace(/المنطقة الشرقية|شرق المملكة/, 'الشرقية'));
+  for (const n of t.match(/\d+/g) || []) f.add(n);
+  for (const [w, n] of Object.entries(ARNUM)) if (new RegExp('(^|\\s)' + w + '(ة|ه)?(\\s|$)').test(t)) f.add(String(n));
+  return [...f].sort().join(',');
+}
 function overlap(a, b) {
   if (!a.size || !b.size) return 0;
   let n = 0;
@@ -320,12 +334,16 @@ async function handleStory(state, s, its, opts = {}) {
     // An all-clear is never a duplicate of the warning before it (same words, opposite news).
     const ALLCLEAR = /زوال|انتهاء|رفع (?:الإنذار|التحذير|الحظر)|عودة الوضع|إعادة فتح|استئناف/;
     const clear = ALLCLEAR.test(s.summary + ' ' + s.card.headline + ' ' + s.tweet);
-    const dup = state.published.find((p) => now - p.at < 48 * 3600e3 && overlap(mine, words(p.summary + ' ' + (p.headline || ''))) >= 0.5
-      && clear === ALLCLEAR.test(p.summary + ' ' + (p.headline || '')));
-    // Close but not the same words (a follow-up of the same event retold): a strict, cheap second look.
-    let dup2 = null;
     // Coalition and Saudi official statements: every new statement is news (the owner's rule), only the exact same one is a repeat.
     const official = s.speaker === 'coalition' || s.speaker === 'saudi_government' || its.some((i) => i.houthiOk);
+    // They all read alike ("اعتراض وتدمير ... أطلقته ميليشيا الحوثي باتجاه ..."), so for them the key facts must match
+    // too: the weapon, the target and the numbers. A cruise missile at Riyadh is not a ballistic missile at the east.
+    const myFacts = facts(s.summary + ' ' + s.card.headline + ' ' + s.tweet);
+    const dup = state.published.find((p) => now - p.at < 48 * 3600e3 && overlap(mine, words(p.summary + ' ' + (p.headline || ''))) >= 0.5
+      && clear === ALLCLEAR.test(p.summary + ' ' + (p.headline || ''))
+      && (!official || myFacts === facts(p.summary + ' ' + (p.headline || '') + ' ' + ((p.story || {}).tweet || ''))));
+    // Close but not the same words (a follow-up of the same event retold): a strict, cheap second look.
+    let dup2 = null;
     if (!dup && !clear && !official) {
       const near = state.published.filter((p) => now - p.at < 24 * 3600e3 && overlap(mine, words(p.summary + ' ' + (p.headline || '') + ' ' + ((p.story || {}).tweet || ''))) >= 0.25).slice(-5);
       if (near.length) {
