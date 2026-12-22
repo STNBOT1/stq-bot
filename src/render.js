@@ -340,6 +340,13 @@ html,body{margin:0;background:transparent;font-family:Cairo}
     extra = `.head{top:44px;right:44px}.brand{left:36px;bottom:62px}`;
     body = `<div class="top">${najdi}</div><div class="head">${tag}</div><div class="brand">${logo}<span class="h">${HANDLE}</span></div><div class="bot">${sadu(1280, 40)}</div>`;
   }
+  // Our mark on the picture itself too (the owner's choice), small in the bottom-left corner: "STQ. 𝕏 @STQ_sa".
+  // It sits beside the source's own logo, never over it on purpose (their mark stays visible).
+  if (st === 'c') {
+    extra += `.vbug{position:absolute;left:18px;bottom:18px;display:flex;align-items:center;gap:6px;direction:ltr;color:#fff;opacity:.88;font-size:21px;font-weight:800;text-shadow:0 1px 4px rgba(0,0,0,.8);z-index:3}
+.vbug .b{border:2px solid #fff;padding:0 5px 1px;font-weight:900;line-height:.95;font-size:19px}.vbug .b i{font-style:normal;color:${P.qLight}}.vbug svg{width:19px;height:19px;filter:drop-shadow(0 1px 3px rgba(0,0,0,.8))}`;
+    body += `<div class="vbug"><span class="b">ST<i>Q.</i></span><svg viewBox="0 0 24 24"><path fill="currentColor" d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg><span>${HANDLE}</span></div>`;
+  }
   return `<!DOCTYPE html><html><head><meta charset="utf-8"><style>${css}
 ${extra}</style></head><body><div class="c" id="c">${body}${u && st !== 'b' ? '<div class="frame"></div>' : ''}</div></body></html>`;
 }
