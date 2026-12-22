@@ -100,8 +100,10 @@ function buildHtml(it) {
   // Design picked in config "watermark": center | bug | pill.
   const WST = config.watermark || 'center';
   const BOX = PITCH ? `<span class="wbox fc">${logoHtml(WST === 'pill' ? 14 : 20)}</span>` : `<span class="wbox">ST<b>Q.</b></span>`;
+  // The X logo before the handle (the owner's choice): "STQ. 𝕏 @STQ_sa", small and in one line.
+  const XL = '<svg class="wx" viewBox="0 0 24 24"><path fill="currentColor" d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>';
   const WM = WST === 'center' ? `<div class="wm">${HANDLE}</div>`
-    : `<div class="wm w${WST}">${BOX}<span>${HANDLE}</span></div>`;
+    : `<div class="wm w${WST}">${BOX}${WST === 'bug' ? XL : ''}<span>${HANDLE}</span></div>`;
   const WMAP = WST === 'center' ? `<div class="wm wmap">${HANDLE}</div>` : WM;
   const peopleHtml = !ppl.length ? '' : `<div class="ppl n${ppl.length}${wide ? ' wide' : ''}">${ppl.map((x) => `<figure><img src="${url(x.file)}"${x.logo ? ` style="object-fit:contain;background:${P.bg}"` : ""}>${x.logo ? "" : WM}<figcaption>${esc(x.name)}</figcaption></figure>`).join('')}${ppl.length === 2 && PH[it.link] ? `<div class="lnk">${PH[it.link]}</div>` : ''}</div>`;
   const hasPin = vis && it.lat != null && it.lon != null;
@@ -134,9 +136,10 @@ p{margin:18px 0 0;font-size:${med ? 30 : 38}px;line-height:1.45;font-weight:700;
 .wm{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) rotate(-14deg);font-size:46px;font-weight:900;color:#fff;opacity:.38;text-shadow:0 2px 6px rgba(0,0,0,.55);direction:ltr;white-space:nowrap;pointer-events:none;z-index:3;letter-spacing:1px}
 .wm.wmap{left:auto;top:auto;right:auto;left:36px;bottom:30px;transform:none;font-size:40px;opacity:.45}
 .wbox{display:inline-block;border:3px solid currentColor;padding:0 6px 2px;font-weight:900;line-height:.95;margin-right:10px}.wbox b{color:${P.acc}}
-.wm.wbug{left:20px;top:auto;bottom:20px;transform:none;opacity:.85;font-size:28px;display:flex;align-items:center;text-shadow:0 1px 4px rgba(0,0,0,.7)}.wm.wbug .wbox{font-size:28px}.wm.wbug .wbox b{color:${P.qLight}}
+.wm.wbug{left:16px;top:auto;bottom:16px;transform:none;opacity:.85;font-size:19px;letter-spacing:0;display:flex;align-items:center;text-shadow:0 1px 4px rgba(0,0,0,.7)}.wm.wbug .wbox{font-size:18px;border-width:2px;padding:0 4px 1px;margin-right:8px}.wm.wbug .wbox b{color:${P.qLight}}
+.wm .wx{width:.95em;height:.95em;margin-right:5px;filter:drop-shadow(0 1px 3px rgba(0,0,0,.7))}
 .wm.wpill{left:16px;top:16px;bottom:auto;transform:none;opacity:.9;font-size:20px;display:flex;align-items:center;color:${P.ink};text-shadow:none;background:rgba(236,220,195,.82);padding:5px 14px 5px 8px;border-radius:999px;box-shadow:0 3px 10px rgba(0,0,0,.25)}.wm.wpill .wbox{font-size:18px;border-width:2px}
-.ppl figure .wm.wbug{bottom:74px}
+.ppl figure .wm.wbug{bottom:58px}
 .ppl figcaption{position:absolute;left:0;right:0;bottom:0;background:${P.ink};color:${P.bg};font-size:32px;font-weight:900;text-align:center;padding:4px 6px 6px;direction:rtl;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ppl .lnk{position:absolute;left:50%;top:150px;transform:translateX(-50%);width:68px;height:68px;border-radius:50%;background:${P.acc};border:4px solid ${P.bg};display:flex;align-items:center;justify-content:center;box-shadow:0 4px 12px rgba(0,0,0,.3)}
 .ppl .cr{position:absolute;left:0;right:0;top:368px;font-size:12px;line-height:1.2;color:${P.sub};opacity:.8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -156,8 +159,11 @@ p{margin:18px 0 0;font-size:${med ? 30 : 38}px;line-height:1.45;font-weight:700;
 .top,.bot,.tag,.place,.rule,.txt,.brand,.date,.side,.lbl,.flag{display:none!important}
 .mapbox{left:0;top:0;width:${MW}px;height:${MH}px;border:none}
 .flagbox{left:262px;top:120px;width:620px;height:465px;box-shadow:0 10px 30px rgba(0,0,0,.25)}
-.ppl{left:372px;top:150px;transform:scale(1.25);transform-origin:center top}
-.ppl.wide{left:212px;top:110px;width:720px;height:500px;transform:none}.ppl.wide figure{width:712px;height:492px;top:0;box-shadow:0 10px 30px rgba(0,0,0,.25)}.ppl.wide figcaption{font-size:36px}
+.ppl{left:372px;top:92px;transform:scale(1.52);transform-origin:center top}
+.ppl figure .wm.wbug{font-size:12px;left:10px;bottom:54px}.ppl figure .wm.wbug .wbox{font-size:11px;border-width:1.5px;margin-right:5px}.ppl figcaption{font-size:26px}
+.ppl.n2 figure .wm.wbug{font-size:10px}.ppl.n2 figure .wm.wbug .wbox{font-size:9px}
+.badges img{width:100px;height:75px}
+.ppl.wide{left:52px;top:100px;width:1040px;height:590px;transform:none}.ppl.wide figure{width:1032px;height:582px;top:0;box-shadow:0 10px 30px rgba(0,0,0,.25)}.ppl.wide figcaption{font-size:38px}.ppl.wide figure .wm.wbug{font-size:24px;left:16px;bottom:100px}.ppl.wide figure .wm.wbug .wbox{font-size:22px;border-width:2px}
 .flags2{left:80px;top:190px;width:auto;gap:60px}.flags2 img{width:460px;height:345px;box-shadow:0 10px 30px rgba(0,0,0,.25)}
 .pin{transform:translate(-50%,-100%) translateY(calc((1 - var(--pin))*-80px)) scale(1.6);transform-origin:50% 100%}.ring{width:34px;height:34px;border-width:4px}
 .vband{position:absolute;top:0;bottom:0;right:0;width:96px;background:${P.bg};display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:26px 0;box-sizing:border-box;direction:ltr;z-index:5}
