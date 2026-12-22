@@ -456,7 +456,9 @@ async function handleStory(state, s, its, opts = {}) {
   const houthiVoice = /(يحيى سريع|أنصار الله|انصار الله|المسيرة نت|قناة المسيرة|yahya saree|ansar ?allah|al-?masirah)/i.test(srcText);
   if (saudiOfficial && !houthiVoice && s.speaker === 'houthi') s.speaker = 'saudi_government';
   const trusted = s.speaker !== 'houthi' && (its.some((i) => i.houthiOk) || s.speaker === 'coalition' || isAgainstHouthi(srcText) || (saudiOfficial && !houthiVoice));
-  if (s.speaker === 'houthi' || (!trusted && (s.action === 'hold_houthi' || isHouthiClaim(allText)))) {
+  // The Houthi hold only for a story that is really about them (the editor once held "North Korea threatens Japan").
+  const houthiRelated = /حوث|أنصار الله|انصار الله|يحيى سريع|المسيرة|صنعاء|اليمن|يمني|houthi|ansar ?allah|yemen|sanaa/i.test(allText);
+  if (houthiRelated && (s.speaker === 'houthi' || (!trusted && (s.action === 'hold_houthi' || isHouthiClaim(allText))))) {
     const id = crypto.randomBytes(3).toString('hex');
     state.held.push({ id, at: now, story: s, clipHours: opts.clipHours });
     state.held = state.held.slice(-50);
