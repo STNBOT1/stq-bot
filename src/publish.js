@@ -294,7 +294,8 @@ async function publishClip(story, media, replyTo, { dryRun, source, quote, extra
     } catch (e) { console.warn('[clip] photo check failed, dropped:', e.message); continue; }
     kept.push(m);
   }
-  if (!kept.length) { await notify('⚠️ الصور المختارة طلعت بطاقات أخبار (مو صور من الحدث)، ما نشرت شي.', { title: 'STQ' }); return {}; }
+  // Nothing to do for the owner: only in the log (the owner found the phone note noise).
+  if (!kept.length) { console.log('[clip] all chosen photos were news cards, nothing posted:', story.summary); return {}; }
   list = kept;
   const dir = path.join(OUT, 'clip-' + new Date().toISOString().replace(/[:.]/g, '-'));
   fs.mkdirSync(dir, { recursive: true });
