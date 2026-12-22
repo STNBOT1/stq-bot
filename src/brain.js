@@ -240,22 +240,30 @@ async function newFact(story, texts) {
   return String(r.new_fact || '').trim().slice(0, 200);
 }
 
-// The nightly "أبرز أخبار اليوم": pick the day's most important stories and write a short line for each.
+// The nightly "أبرز أخبار اليوم": group the day's posts by EVENT (a strike and, hours later, its interception
+// or the official statement are one event), pick the most important, and write what is said over each.
 async function pickDigest(list, n) {
-  const user = list.map((p, i) => `${i + 1}. ${p.urgent ? '[urgent] ' : ''}${p.place ? p.place + ' | ' : ''}${p.headline || p.summary}`).join('\n');
+  const user = list.map((p, i) => `${i + 1}. [${new Date(p.at + 3 * 3600e3).toISOString().slice(11, 16)}]${p.urgent ? ' [urgent]' : ''}${p.video ? ' [video]' : ''} ${p.place ? p.place + ' | ' : ''}${p.headline || p.summary} — ${String(p.tweet || p.summary || '').replace(/\s+/g, ' ').slice(0, 260)}`).join('\n');
   const response = await client.messages.create({
     model: config.model,
-    max_tokens: 3000,
+    max_tokens: 6000,
     output_config: { effort: 'low', format: { type: 'json_schema', schema: { type: 'object', properties: {
-      picks: { type: 'array', items: { type: 'object', properties: { n: { type: 'integer' }, line: { type: 'string' } }, required: ['n', 'line'], additionalProperties: false } },
-    }, required: ['picks'], additionalProperties: false } } },
-    system: `You edit a Saudi news account's nightly video "أبرز أخبار اليوم". From today's posts, pick the ${n} most important for a Saudi and Gulf audience (big regional events, Saudi decisions, wars and major world news first; one per event, no two about the same event), in the order they should be shown (most important first). For each write "line": a short Arabic headline of 5 to 9 words, our neutral wording (ميليشيا الحوثي الإرهابية for the Houthis, never against Saudi Arabia), no hashtags, no emojis.`,
+      events: { type: 'array', items: { type: 'object', properties: {
+        ns: { type: 'array', items: { type: 'integer' } }, place: { type: 'string' }, line: { type: 'string' }, say: { type: 'string' },
+      }, required: ['ns', 'place', 'line', 'say'], additionalProperties: false } },
+    }, required: ['events'], additionalProperties: false } } },
+    system: `You edit a Saudi news account's nightly one-minute video "أبرز أخبار اليوم". Today's posts are listed with their Riyadh time.
+1. Group posts about the SAME event together (a strike, then hours later its interception, the coalition's statement, the toll, the response: one event). ns = all its post numbers.
+2. Pick the ${n} most important events for a Saudi and Gulf audience (wars and attacks in the region, Saudi decisions and the Crown Prince, big world news), most important first.
+3. For each: place = the short place name; line = an Arabic headline of 5 to 9 words; say = what the narrator says, the WHOLE story in order as it unfolded today (what happened, then what came after: interception, statement, toll), 16 to 26 words, simple spoken Modern Standard Arabic, numbers written as words.
+Our wording always: ميليشيا الحوثي الإرهابية for the Houthis, never against Saudi Arabia or its leaders, never a Houthi or Iranian claim as fact. No hashtags, no emojis, never mention photos or videos.`,
     messages: [{ role: 'user', content: user }],
   });
   cost.claude(response.usage, 'brain');
   if (response.stop_reason !== 'end_turn') return [];
   const r = JSON.parse(response.content.filter((b) => b.type === 'text').map((b) => b.text).join(''));
-  return (r.picks || []).filter((x) => list[x.n - 1]).slice(0, n).map((x) => ({ ...list[x.n - 1], line: x.line }));
+  return (r.events || []).map((e) => ({ ...e, posts: (e.ns || []).map((k) => list[k - 1]).filter(Boolean) }))
+    .filter((e) => e.posts.length).slice(0, n);
 }
 
 module.exports = { decide, isRepeat, newFact, pickDigest };

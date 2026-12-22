@@ -42,28 +42,122 @@ h1{margin:26px 0 0;font-size:84px;font-weight:900}.d{font-size:36px;font-weight:
   return htmlShot(body, css, path.join(dir, 'title.png'), { transparent: false });
 }
 
-async function lineCard(dir, i, total, p) {
-  const css = `.band{position:absolute;left:0;right:0;bottom:0;height:150px;background:linear-gradient(transparent,rgba(20,12,6,.92) 38%)}
+async function lineCard(dir, i, total, e) {
+  const css = `.band{position:absolute;left:0;right:0;bottom:0;height:170px;background:linear-gradient(transparent,rgba(20,12,6,.92) 40%)}
 .row{position:absolute;right:40px;left:40px;bottom:30px;display:flex;align-items:center;gap:20px;color:#fff}
 .num{flex:none;width:74px;height:74px;border-radius:50%;background:${P.acc};color:#fff;font-size:40px;font-weight:900;display:flex;align-items:center;justify-content:center}
 .tx{flex:1}.pl{display:inline-block;background:${P.bg};color:${P.ink};font-size:22px;font-weight:800;padding:0 12px;margin-bottom:4px}
-.ln{font-size:40px;font-weight:800;line-height:1.25;text-shadow:0 2px 6px rgba(0,0,0,.7)}.of{flex:none;font-size:22px;font-weight:700;opacity:.8;direction:ltr}`;
-  const body = `<div class="band"></div><div class="row"><div class="num">${i}</div><div class="tx">${p.place ? `<div class="pl">${esc(p.place)}</div>` : ''}<div class="ln">${esc(p.line)}</div></div><div class="of">${i}/${total}</div></div>`;
+.ln{font-size:40px;font-weight:800;line-height:1.25;text-shadow:0 2px 6px rgba(0,0,0,.7)}.of{flex:none;font-size:22px;font-weight:700;opacity:.8;direction:ltr}
+.bug{position:absolute;top:24px;left:24px;display:flex;align-items:center;gap:8px;direction:ltr;color:#fff;font-size:20px;font-weight:800;text-shadow:0 1px 4px rgba(0,0,0,.8)}
+.bug .b{border:2px solid #fff;padding:0 5px 1px;font-weight:900}.bug .b i{font-style:normal;color:#e0574d}`;
+  const body = `<div class="bug"><span class="b">ST<i>Q.</i></span><span>${esc(HANDLE)}</span></div><div class="band"></div><div class="row"><div class="num">${i}</div><div class="tx">${e.place ? `<div class="pl">${esc(e.place)}</div>` : ''}<div class="ln">${esc(e.line)}</div></div><div class="of">${i}/${total}</div></div>`;
   return htmlShot(body, css, path.join(dir, `line${i}.png`));
 }
 
-// One part: the story's own picture or video (first seconds), our headline band on top, sound kept (silence for pictures).
-function segment(src, overlay, out, { video, seconds }) {
-  const fit = `scale=${W}:${H}:force_original_aspect_ratio=decrease,pad=${W}:${H}:(ow-iw)/2:(oh-ih)/2:color=0x140c06,setsar=1,fps=${FPS}`;
-  const audio = video && hasAudio(src);
-  const inputs = video ? ['-t', String(seconds), '-i', src] : ['-loop', '1', '-t', String(seconds), '-i', src];
-  const zoom = video ? '' : `,zoompan=z='min(zoom+0.0009,1.06)':d=${Math.round(seconds * FPS)}:s=${W}x${H}:fps=${FPS}`;
-  run([...inputs, '-loop', '1', '-t', String(seconds), '-i', overlay,
-    ...(audio ? [] : ['-f', 'lavfi', '-t', String(seconds), '-i', 'anullsrc=r=44100:cl=stereo']),
-    '-filter_complex', `[0:v]${fit}${zoom}[b];[1:v]scale=${W}:${H},format=rgba[o];[b][o]overlay=0:0,format=yuv420p[v]` +
-      (audio ? `;[0:a]aresample=44100,aformat=sample_fmts=fltp:channel_layouts=stereo,apad,atrim=0:${seconds}[a]` : ''),
-    '-map', '[v]', '-map', audio ? '[a]' : '2:a', '-t', String(seconds),
-    '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '24', '-r', String(FPS), '-c:a', 'aac', '-b:a', '128k', '-ar', '44100', '-ac', '2', out]);
+// ---- the voice: a Saudi Arabic voice reads each story (free Edge read-aloud voice); without it, music only.
+async function speak(text, file) {
+  const { MsEdgeTTS, OUTPUT_FORMAT } = require('msedge-tts');
+  const tts = new MsEdgeTTS({ connectionTimeoutMs: 15000, synthesisTimeoutMs: 60000 });
+  await tts.setMetadata((config.digest || {}).voiceName || 'ar-SA-HamedNeural', OUTPUT_FORMAT.AUDIO_24KHZ_96KBITRATE_MONO_MP3);
+  const { audioStream } = tts.toStream(esc(text), { rate: (config.digest || {}).voiceRate || '+8%' });
+  await new Promise((ok, bad) => {
+    const out = fs.createWriteStream(file);
+    audioStream.on('error', bad); out.on('error', bad); out.on('finish', ok);
+    audioStream.pipe(out);
+  });
+  try { tts.close(); } catch {}
+  if (!fs.existsSync(file) || fs.statSync(file).size < 2000) throw new Error('no audio');
+  return file;
+}
+function duration(f) {
+  try { execFileSync(ffmpeg, ['-hide_banner', '-i', f], { stdio: ['ignore', 'ignore', 'pipe'] }); } catch (e) {
+    const m = String(e.stderr || '').match(/Duration: (\d+):(\d+):([\d.]+)/);
+    if (m) return +m[1] * 3600 + +m[2] * 60 + +m[3];
+  }
+  return 0;
+}
+
+// A soft news bed under the whole video (made here, no rights needed): a low pulse and a slow pad.
+function musicBed(file, seconds) {
+  const b = 0.6;
+  const pad = [[110, 164.8, 220], [98, 146.8, 196], [87.3, 130.8, 174.6], [98, 146.8, 196]];
+  const bar = 4 * b;
+  const chord = (k) => pad[k].map((f) => `sin(2*PI*${f}*t)`).join('+');
+  const sel = pad.map((_, k) => `between(mod(t\\,${(bar * 4).toFixed(3)})\\,${(bar * k).toFixed(3)}\\,${(bar * (k + 1)).toFixed(3)})*(${chord(k)})`).join('+');
+  const kick = `0.9*sin(2*PI*(55+90*exp(-mod(t\\,${b})*30))*mod(t\\,${b}))*exp(-mod(t\\,${b})*9)`;
+  const tick = `0.05*sin(2*PI*3000*t)*exp(-mod(t+${b / 2}\\,${b})*60)`;
+  run(['-f', 'lavfi', '-i', `aevalsrc=0.10*(${sel})*(0.6+0.4*sin(2*PI*0.25*t))+0.35*${kick}+${tick}:s=44100:d=${seconds.toFixed(2)}`,
+    '-af', `lowpass=f=4000,afade=t=in:d=0.6,afade=t=out:st=${Math.max(0, seconds - 1.2).toFixed(2)}:d=1.2,aformat=channel_layouts=stereo`,
+    '-c:a', 'aac', '-b:a', '128k', file]);
+  return file;
+}
+
+const FIT = `scale=${W}:${H}:force_original_aspect_ratio=increase,crop=${W}:${H},setsar=1,fps=${FPS}`;
+// One shot, d seconds: a video (looped if short) or a picture with a slow push-in (direction varies).
+function piece(src, video, d, out, k) {
+  if (video) {
+    run(['-stream_loop', '-1', '-t', d.toFixed(2), '-i', src, '-vf', `${FIT},format=yuv420p`, '-an', '-t', d.toFixed(2),
+      '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '22', '-r', String(FPS), out]);
+  } else {
+    const fr = Math.round(d * FPS);
+    const pan = [`x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)'`, `x='(iw-iw/zoom)*on/${fr}':y='ih/2-(ih/zoom/2)'`, `x='(iw-iw/zoom)*(1-on/${fr})':y='ih/2-(ih/zoom/2)'`][k % 3];
+    run(['-loop', '1', '-t', d.toFixed(2), '-i', src, '-vf', `scale=${W * 2}:${H * 2}:force_original_aspect_ratio=increase,crop=${W * 2}:${H * 2},zoompan=z='1.04+0.08*on/${fr}':${pan}:d=${fr}:s=${W}x${H}:fps=${FPS},setsar=1,format=yuv420p`,
+      '-t', d.toFixed(2), '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '22', '-r', String(FPS), out]);
+  }
+  return out;
+}
+
+// One event: its footage cut together (up to 3 shots, videos first), our band on top, the narrator's voice.
+function segment(dir, k, e, overlay, voice) {
+  const vd = voice ? duration(voice) : 0;
+  const D = Math.min(16, Math.max(4.5, vd + 0.9));
+  const media = [...new Map(e.posts.map((p) => [p.file, p])).values()].sort((a, b) => b.video - a.video).slice(0, D > 8 ? 3 : 2);
+  const shot = D / media.length;
+  const shots = media.map((m, j) => piece(m.file, m.video, shot + 0.05, path.join(dir, `p${k}-${j}.mp4`), k + j));
+  const out = path.join(dir, `s${k}.mp4`);
+  const vIn = shots.flatMap((f) => ['-i', f]);
+  const cat = shots.map((_, j) => `[${j}:v]`).join('') + `concat=n=${shots.length}:v=1:a=0[b]`;
+  const ov = shots.length;
+  const aIn = voice ? ['-i', voice] : ['-f', 'lavfi', '-t', D.toFixed(2), '-i', 'anullsrc=r=44100:cl=stereo'];
+  run([...vIn, '-loop', '1', '-t', D.toFixed(2), '-i', overlay, ...aIn,
+    '-filter_complex', `${cat};[${ov}:v]scale=${W}:${H},format=rgba[o];[b][o]overlay=0:0,format=yuv420p,trim=0:${D.toFixed(2)},setpts=PTS-STARTPTS[v];` +
+      `[${ov + 1}:a]aresample=44100,aformat=sample_fmts=fltp:channel_layouts=stereo,adelay=350|350,apad,atrim=0:${D.toFixed(2)}[a]`,
+    '-map', '[v]', '-map', '[a]', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '22', '-r', String(FPS), '-c:a', 'aac', '-b:a', '128k', out]);
+  return { file: out, d: D };
+}
+
+// The title: short (the owner wants a fast start), a quick pull-back and the narrator's opening.
+function titleSegment(dir, png, voice) {
+  const vd = voice ? duration(voice) : 0;
+  const D = Math.max(1.8, Math.min(3, vd + 0.4));
+  const fr = Math.round(D * FPS);
+  const out = path.join(dir, 's0.mp4');
+  const aIn = voice ? ['-i', voice] : ['-f', 'lavfi', '-t', D.toFixed(2), '-i', 'anullsrc=r=44100:cl=stereo'];
+  run(['-loop', '1', '-t', D.toFixed(2), '-i', png, ...aIn, '-filter_complex',
+    `[0:v]scale=${W * 2}:${H * 2},zoompan=z='1.18-0.18*min(on/${Math.round(fr * 0.5)}\\,1)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=${fr}:s=${W}x${H}:fps=${FPS},setsar=1,format=yuv420p[v];` +
+    `[1:a]aresample=44100,aformat=sample_fmts=fltp:channel_layouts=stereo,apad,atrim=0:${D.toFixed(2)}[a]`,
+    '-map', '[v]', '-map', '[a]', '-t', D.toFixed(2), '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '22', '-r', String(FPS), '-c:a', 'aac', out]);
+  return { file: out, d: D };
+}
+
+// All parts joined with real transitions (slide, wipe, circle, fade) and the music bed under the voice.
+const TRANS = ['slideleft', 'wipeleft', 'circleopen', 'slideup', 'fade', 'smoothleft', 'radial', 'wiperight'];
+function join(parts, out, bed) {
+  const T = 0.45;
+  const ins = parts.flatMap((p) => ['-i', p.file]);
+  let f = '', v = '[0:v]', a = '[0:a]', off = 0;
+  for (let i = 1; i < parts.length; i++) {
+    off += parts[i - 1].d - T;
+    const vo = `[v${i}]`, ao = `[a${i}]`;
+    f += `${v}[${i}:v]xfade=transition=${TRANS[(i - 1) % TRANS.length]}:duration=${T}:offset=${off.toFixed(3)}${vo};`;
+    f += `${a}[${i}:a]acrossfade=d=${T}${ao};`;
+    v = vo; a = ao;
+  }
+  const total = parts.reduce((n, p) => n + p.d, 0) - T * (parts.length - 1);
+  musicBed(bed, total);
+  f += `[${parts.length}:a]volume=${(config.digest || {}).musicVolume || 0.35}[m];${a}volume=1.6[vo];[vo][m]amix=inputs=2:duration=first:normalize=0[af]`;
+  run([...ins, '-i', bed, '-filter_complex', f, '-map', v, '-map', '[af]', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '23', '-r', String(FPS),
+    '-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart', out]);
   return out;
 }
 
@@ -87,7 +181,7 @@ function fromOutput(state) {
     const file = vid || img;
     if (!file) continue;
     const st = p.story || {};
-    out.push({ at: p.at, summary: p.summary, headline: p.headline || p.summary, place: (st.card && (st.card.city || st.card.place)) || '', urgent: !!st.urgent, file, video: !!vid, url: p.url });
+    out.push({ at: p.at, summary: p.summary, headline: p.headline || p.summary, tweet: st.tweet, place: (st.card && (st.card.city || st.card.place)) || '', urgent: !!st.urgent, file, video: !!vid, url: p.url });
   }
   return out;
 }
@@ -97,31 +191,36 @@ async function makeDigest(state, { force = false } = {}) {
   const day = (state.dayMedia || []).concat(fromOutput(state));
   const list = day.filter((m) => Date.now() - m.at < 24 * 3600e3 && fs.existsSync(m.file));
   const seen = new Set();
-  const uniq = list.filter((m) => { const k = m.summary; if (seen.has(k)) return false; seen.add(k); return true; });
+  const uniq = list.filter((m) => { const k = m.summary; if (seen.has(k)) return false; seen.add(k); return true; }).sort((a, b) => a.at - b.at);
   if (uniq.length < 3 && !force) { console.log('[digest] too few stories with media:', uniq.length); return null; }
   if (!uniq.length) throw new Error('ما فيه أخبار بصور أو مقاطع آخر 24 ساعة');
-  const picks = await pickDigest(uniq, Math.min(dc.stories || 7, uniq.length));
-  if (!picks.length) throw new Error('ما قدرت أختار الأخبار');
+  const events = await pickDigest(uniq, Math.min(dc.stories || 7, uniq.length));
+  if (!events.length) throw new Error('ما قدرت أختار الأخبار');
   const label = dayLabel();
   const dir = path.join(OUT, 'digest-' + riyadhDate(Date.now() - 3600e3));
+  fs.rmSync(dir, { recursive: true, force: true });
   fs.mkdirSync(dir, { recursive: true });
+  // The narrator: if the voice service fails, the video still goes out with music only.
+  let voiceOk = dc.voice !== false;
+  const say = async (t, f) => {
+    if (!voiceOk) return null;
+    try { return await speak(t, f); } catch (e) { console.warn('[digest] voice failed, music only:', e.message); voiceOk = false; return null; }
+  };
   const parts = [];
-  const title = await titleCard(dir, label, picks.length);
-  parts.push(segment(title, title, path.join(dir, 's0.mp4'), { video: false, seconds: 3 }));
-  for (const [k, p] of picks.entries()) {
+  const title = await titleCard(dir, label, events.length);
+  parts.push(titleSegment(dir, title, await say('أبرزُ أخبارِ اليوم', path.join(dir, 'v0.mp3'))));
+  for (const [k, e] of events.entries()) {
     try {
-      const ov = await lineCard(dir, k + 1, picks.length, p);
-      parts.push(segment(p.file, ov, path.join(dir, `s${k + 1}.mp4`), { video: p.video, seconds: p.video ? 7 : 5.5 }));
-    } catch (e) { console.warn('[digest] part failed:', p.summary, e.message); }
+      const ov = await lineCard(dir, k + 1, events.length, e);
+      parts.push(segment(dir, k + 1, e, ov, await say(e.say, path.join(dir, `v${k + 1}.mp3`))));
+    } catch (err) { console.warn('[digest] part failed:', e.line, err.message); }
   }
   await closeBrowser().catch(() => {});
-  const listFile = path.join(dir, 'parts.txt');
-  fs.writeFileSync(listFile, parts.map((f) => `file '${f.replace(/'/g, "'\\''")}'`).join('\n'));
-  let video = path.join(dir, 'digest.mp4');
-  run(['-f', 'concat', '-safe', '0', '-i', listFile, '-c', 'copy', '-movflags', '+faststart', video]);
+  if (parts.length < 2) throw new Error('ما قدرت أركّب المقاطع');
+  let video = join(parts, path.join(dir, 'digest.mp4'), path.join(dir, 'bed.m4a'));
   try { video = await addOutro(video); } catch (e) { console.warn('[digest] ending not added:', e.message); }
-  const text = `🗞️ أبرز أخبار اليوم | ${label}\n\n${picks.map((p) => '▪️ ' + p.line).join('\n')}`;
-  return { video, text, picks };
+  const text = `🗞️ أبرز أخبار اليوم | ${label}\n\n${events.map((e) => '▪️ ' + e.line).join('\n')}`;
+  return { video, text, events, voice: voiceOk };
 }
 
 async function sendDigest(state, opts) {

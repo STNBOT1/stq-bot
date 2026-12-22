@@ -221,7 +221,7 @@ function dayMedia(state, story, r) {
   const file = r.video || (r.files && (r.files.find((f) => f.type === 'video') || r.files[0]) || {}).path || r.image;
   if (!file) return;
   state.dayMedia = (state.dayMedia || []).filter((m) => Date.now() - m.at < 30 * 3600e3)
-    .concat({ at: Date.now(), summary: story.summary, headline: (story.card && story.card.headline) || story.summary, place: (story.card && (story.card.city || story.card.place)) || '', urgent: !!story.urgent, file, video: /\.mp4$/.test(file), url: r.url });
+    .concat({ at: Date.now(), summary: story.summary, headline: (story.card && story.card.headline) || story.summary, tweet: story.tweet, place: (story.card && (story.card.city || story.card.place)) || '', urgent: !!story.urgent, file, video: /\.mp4$/.test(file), url: r.url });
 }
 
 function scheduleClipRetry(state, story, replyTo, hours) {

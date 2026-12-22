@@ -17,6 +17,7 @@
     "ffmpeg-static": "^5.2.0",
     "flag-icons": "^7.2.3",
     "i18n-iso-countries": "^7.13.0",
+    "msedge-tts": "^2.1.1",
     "playwright": "^1.49.0",
     "rss-parser": "^3.13.0",
     "telegram": "^2.26.22",
