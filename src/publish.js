@@ -111,7 +111,7 @@ async function publishStory(story, { dryRun, makeVideo }) {
     try {
       const r = await publishWithMedia(story, dir, card, dryRun);
       if (dryRun) {
-        await notify(`🧪 تجربة (ما نشرت) مع ${story.media.type === 'video' ? 'الفيديو' : 'الصورة'} داخل إطارنا: ${firstLine}\n\n${story.tweet}\n\nالملفات: ${dir}`, { title: 'STQ - تجربة' });
+        await notify(`🧪 تجربة (ما نشرت) مع ${story.media.type === 'video' ? 'الفيديو' : 'الصورة'} داخل إطارنا: ${firstLine}\n\n${story.tweet}\n\nالملفات: ${dir}`, { title: 'STQ - تجربة', files: [r.video, r.image, ...(r.files || []).map((f) => f.path)] });
         return { tweetId: null, url: null, dir, ...r };
       }
       const url = `https://x.com/${config.brand.handle.replace('@', '')}/status/${r.tweetId}`;
@@ -249,7 +249,7 @@ async function publishStory(story, { dryRun, makeVideo }) {
   if (dryRun) {
     let video = null;
     if (makeVideo) video = await renderVideo(card, dir);
-    await notify(`🧪 تجربة (ما نشرت): ${firstLine}\n\n${story.tweet}\n\nالملفات: ${dir}`, { title: 'STQ - تجربة' });
+    await notify(config.editor === 'sport' ? story.tweet : `🧪 تجربة (ما نشرت): ${firstLine}\n\n${story.tweet}\n\nالملفات: ${dir}`, { title: 'STQ - تجربة', files: [video || zoomVideo || image] });
     return { tweetId: null, url: null, dir, image, video: video || zoomVideo };
   }
 
@@ -345,7 +345,7 @@ async function publishClip(story, media, replyTo, { dryRun, source, quote, extra
   const sportText = config.editor === 'sport' && story.tweet ? `${videos ? '🎥 ' : ''}${story.tweet}`.slice(0, 280) : null;
   if (sportText) { text = sportText; quote = false; }
   if (dryRun) {
-    await notify(`🧪 تجربة: جهزت ${files.length} داخل إطارنا (ما نشرته)\n${text}\n${files.map((f) => f.path).join('\n')}`, { title: 'STQ - تجربة' });
+    await notify(config.editor === 'sport' ? text : `🧪 تجربة: جهزت ${files.length} داخل إطارنا (ما نشرته)\n${text}\n${files.map((f) => f.path).join('\n')}`, { title: 'STQ - تجربة', files: files.map((f) => f.path) });
     return { files };
   }
   let id;

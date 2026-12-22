@@ -7,8 +7,24 @@ const approveTopic = () => (topic() ? topic() + '-approve' : null);
 const approveUrl = (id) => `https://ntfy.sh/${approveTopic()}/publish?message=${encodeURIComponent(id)}`;
 
 let tgDownUntil = 0, tgFails = 0;
-async function notify(message, { title = 'STQ', priority = 3, click, approveId, approveLabel = '✅', editId } = {}) {
+async function notify(message, { title = 'STQ', priority = 3, click, approveId, approveLabel = '✅', editId, files } = {}) {
   console.log(`[notify] ${message}`);
+  // Test mode: the post as it would go out (its text as the caption, with the card, photo or video) on Telegram.
+  if (files && files.length && TGB.enabled() && Date.now() > tgDownUntil) {
+    const fs = require('fs');
+    const list = files.filter((f) => f && fs.existsSync(f)).slice(0, 4);
+    if (list.length) {
+      let ok = 0;
+      for (const [i, f] of list.entries()) {
+        const cap = i === 0 ? `🧪 تجربة (ما نشرت)\n\n${message}` : '';
+        try {
+          if (/\.mp4$/i.test(f)) { if (fs.statSync(f).size < 49e6) { await TGB.sendVideo(f, cap); ok++; } }
+          else { await TGB.sendPhoto(f, cap); ok++; }
+        } catch (e) { console.error('[notify] telegram file failed:', e.message); }
+      }
+      if (ok) return;
+    }
+  }
   // Telegram down or slow: after a failure it is skipped for 3 minutes (straight to ntfy), so a hanging Telegram
   // never holds the news up (each try could wait 20 s).
   if (TGB.enabled() && Date.now() > tgDownUntil) {

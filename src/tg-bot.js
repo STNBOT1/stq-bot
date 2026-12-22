@@ -162,6 +162,22 @@ async function download(fileId, file) {
   return file;
 }
 
-module.exports = { enabled, send, sendVideo, download, readApprovals, setup };
+// A picture to the owner (test-mode previews of the post's card or photo).
+async function sendPhoto(file, caption) {
+  const fd = new FormData();
+  fd.append('chat_id', String(chat()));
+  fd.append('caption', String(caption || '').slice(0, 1020));
+  fd.append('photo', new Blob([fs.readFileSync(file)], { type: /\.png$/i.test(file) ? 'image/png' : 'image/jpeg' }), path.basename(file));
+  const ctl = new AbortController();
+  const t = setTimeout(() => ctl.abort(), 120000);
+  try {
+    const r = await fetch(`https://api.telegram.org/bot${token()}/sendPhoto`, { method: 'POST', body: fd, signal: ctl.signal });
+    const j = await r.json().catch(() => ({}));
+    if (!j.ok) throw new Error(`sendPhoto: ${j.description || r.status}`);
+    return j.result;
+  } finally { clearTimeout(t); }
+}
+
+module.exports = { enabled, send, sendVideo, sendPhoto, download, readApprovals, setup };
 
 if (require.main === module) setup().catch((e) => { console.error('Failed:', e.message); process.exit(1); });
