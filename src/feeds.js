@@ -54,10 +54,11 @@ async function readFeed(feed) {
   }).filter((x) => x && x.title);
 }
 
-// Each feed can set everySeconds; Google News feeds default to 180 s, others to every check.
+// Each feed can set everySeconds; Google News feeds default to 300 s (Google answers 429 when read more often), others to every check.
 const lastRead = new Map();
+const strikes = new Map();
 function due(feed, now) {
-  const every = feed.everySeconds || (feed.google ? 180 : 0);
+  const every = feed.everySeconds || (feed.google ? 300 : 0);
   // First time: spread Google feeds over the interval instead of all at once.
   if (!lastRead.has(feed.url)) lastRead.set(feed.url, every ? now - Math.random() * every * 1000 : 0);
   const last = lastRead.get(feed.url);
@@ -72,10 +73,14 @@ async function readAll(feeds, { all = false } = {}) {
   const items = [];
   const errors = [];
   results.forEach((r, i) => {
-    if (r.status === 'fulfilled') items.push(...r.value);
+    if (r.status === 'fulfilled') { items.push(...r.value); strikes.delete(feeds[i].url); }
     else {
       // Google says "too many requests": leave that feed alone for 10 minutes.
-      if (r.reason && r.reason.status === 429) lastRead.set(feeds[i].url, now + 10 * 60 * 1000);
+      // Each time again in a row it waits longer (10, 20, 40 min, at most an hour).
+      if (r.reason && r.reason.status === 429) {
+        const n = (strikes.get(feeds[i].url) || 0) + 1; strikes.set(feeds[i].url, n);
+        lastRead.set(feeds[i].url, now + Math.min(60, 10 * 2 ** (n - 1)) * 60 * 1000);
+      }
       errors.push(`${feeds[i].name}: ${r.reason && r.reason.message}`);
     }
   });
