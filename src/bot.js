@@ -370,6 +370,23 @@ function overlap(a, b) {
 
 // The coalition posted its video/pictures after we had published the story without them (trusted accounts
 // are often faster): offer the coalition's media as its own post, one tap (the owner decides; never automatic).
+async function officialPhotos(state, item, dup, s) {
+  const id = String(dup.url || '').match(/status\/(\d+)/);
+  if (!id || dup.photos) return;
+  dup.photos = true;
+  const photos = item.mediaAll.filter((m) => m.type === 'photo').slice(0, 4);
+  s = s || {};
+  const story = { ...(dup.story || {}), ...s, card: { ...((dup.story || {}).card || {}), ...(s.card || {}) } };
+  if (!story.card || !story.summary) story.summary = story.summary || dup.summary;
+  try {
+    const rc = await publishClip(story, photos, id[1], { dryRun: DRY, source: `@${item.username}`, quote: true });
+    if (rc && rc.tweetId) dayMedia(state, story, rc);
+    console.log('[bot] official photos quoted:', item.username, s.summary);
+  } catch (e) {
+    await notify(`❌ فشل نشر صور ${item.source}: ${e.message}`, { title: 'STQ - خطأ', priority: 4 });
+  }
+}
+
 async function offerCoalitionMedia(state, cm, dup, s) {
   if (dup.media || dup.mediaOffered) return;
   const base = s || dup.story;
@@ -474,6 +491,10 @@ async function handleStory(state, s, its, opts = {}) {
     if (dup || dup2) {
       const d = dup || dup2;
       console.log(`[bot] already published${dup2 ? ' (same event, nothing new)' : ''}, skipped:`, s.summary, '~', d.summary);
+      // A Saudi official account (وزارة الدفاع، الخارجية…) posted photos of an event we already wrote (the owner's
+      // order): its photos go out as a quote of our post, in our frame. Photos only: no clips for Saudi stories.
+      const op = its.find((i) => i.official && i.username && !i.houthiOk && (i.mediaAll || []).some((m) => m.type === 'photo'));
+      if (op) await officialPhotos(state, op, d, s);
       if (dup2) return false;
       const dup_ = d;
       // The coalition posted its video/pictures after we had published the story without them (trusted accounts
@@ -788,6 +809,16 @@ async function tick(state) {
   const { items, errors } = await readAll(config.feeds);
   const xs = await readXAccounts(config.xAccounts, state, config.xEverySeconds || 60);
   items.unshift(...xs.items);
+  // Photos a Saudi official account posted of an event we already published: quoted at once (the editor would
+  // only call the post a repeat).
+  for (const it of xs.items) {
+    if (!it.official || it.houthiOk || !(it.mediaAll || []).some((m) => m.type === 'photo')) continue;
+    const mine = words(it.title);
+    const p = (state.published || []).filter((q) => q.url && !q.photos && Date.now() - q.at < 24 * 3600e3)
+      .map((q) => ({ q, o: overlap(mine, words(`${q.summary} ${q.headline || ''} ${(q.story || {}).tweet || ''}`)) }))
+      .filter((x) => x.o >= 0.4).sort((a, b) => b.o - a.o)[0];
+    if (p) await officialPhotos(state, it, p.q).catch((e) => console.warn('[bot] official photos', e.message));
+  }
   errors.push(...xs.errors);
   const tgs = await TG.readChannels(state).catch((e) => ({ items: [], errors: ['Telegram: ' + e.message] }));
   items.push(...tgs.items);
