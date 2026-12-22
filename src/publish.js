@@ -134,7 +134,7 @@ async function publishStory(story, { dryRun, makeVideo }) {
     const im = card.image || {};
     const subject = [im.label, im.wiki, im.query].filter(Boolean).join(' / ');
     const verify = config.checkPictures === false ? null
-      : (file, name) => checkPicture(file, { subject, story: story.summary || firstLine, name }, config.model);
+      : (file, name) => checkPicture(file, { subject, story: story.summary || firstLine, name, place: card.place }, config.model);
     const got = await topicImage(im, { verify, tag: (im.label || '').replace(/[^\w\u0600-\u06FF]+/g, '_').slice(0, 40) }).catch((e) => { console.warn('[publish] topic image failed:', e.message); return null; });
     if (got) card.peopleImgs = [{ name: im.label || card.place || '', file: got.file, credit: got.credit, logo: got.logo }];
     else card.visual = 'flag';

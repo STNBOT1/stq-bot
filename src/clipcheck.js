@@ -97,7 +97,7 @@ const PIC_SCHEMA = {
   required: ['fits', 'shows', 'reason'],
   additionalProperties: false,
 };
-async function checkPicture(file, { subject, story, name }, model) {
+async function checkPicture(file, { subject, story, name, place }, model) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pic-'));
   let data;
   try {
@@ -115,9 +115,10 @@ async function checkPicture(file, { subject, story, name }, model) {
         { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data } },
         { type: 'text', text: `This photo (Wikimedia Commons file "${name}") would illustrate a news post.
 News story: "${String(story || '').slice(0, 400)}"
-The picture is meant to show: "${subject}".
+The picture is meant to show: "${subject}".${place ? `
+The story is about: ${place}.` : ''}
 - shows: what the photo actually shows, in a few English words.
-- fits: true only if a reader would see at once that the photo shows the story's subject (e.g. oil story → oil field, refinery, pumps, tanker; police story → police officers or cars; a named building → that building). false if it shows something else or something generic: a city skyline or landscape for an oil/economy/politics story, a sign or text that names another place, an unrelated object, a map, a chart, a document scan, a poster, people unrelated to the subject.
+- fits: true only if a reader would see at once that the photo shows the story's subject (e.g. oil story → oil field, refinery, pumps, tanker; police story → police officers or cars; a named building → that building). false if it shows something else or something generic: a city skyline or landscape for an oil/economy/politics story, a sign or text that names another place, an unrelated object, a map, a chart, a document scan, a poster, people unrelated to the subject. Also false when the photo clearly comes from another country or region than the story (e.g. a Saudi story with African or Indian camels, herders or villages; a Gulf story with a European street), or, for an oil story, when no oil is visible (no pumpjack, barrels, tanks, refinery or tanker).
 - reason: one short Arabic line.` },
       ],
     }],
