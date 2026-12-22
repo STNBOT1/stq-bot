@@ -146,7 +146,16 @@ async function publishStory(story, { dryRun, makeVideo }) {
     if (/(أسواق|اسواق|أسعار|اسعار|سعر|برميل|برنت|خام|أوبك|اوبك)[^\n]{0,25}(النفط|الخام|برنت)|برنت|أوبك\+?|اوبك/.test(hay)
       && ['image', 'flag', 'map'].includes(card.visual) && !story.media && !story.logo) {
       card.visual = 'image'; delete card.peopleImgs;
-      card.image = { label: 'أسواق النفط', wiki: '', query: 'oil pumpjack sunset | crude oil barrels | oil price trading screen | Brent crude oil' };
+      card.image = { label: 'أسواق النفط', wiki: '', query: 'crude oil barrels | oil barrels stacked | oil drums | oil pumpjack sunset' };
+      // Up or down: the arrow (green up, red down) and the figure (a percent, or the price in dollars).
+      const up = /ارتفاع|ارتفع|ترتفع|يرتفع|صعود|تصعد|يصعد|مكاسب|تقفز|قفز|زيادة|أعلى مستوى|اعلى مستوى/.test(hay);
+      const down = /انخفاض|انخفض|تنخفض|ينخفض|تراجع|يتراجع|تتراجع|هبوط|تهبط|يهبط|خسائر|خسارة|أدنى مستوى|ادنى مستوى/.test(hay);
+      if (up !== down) {
+        card.trend = up ? 'up' : 'down';
+        const pct = hay.match(/(\d+(?:[.,٫]\d+)?)\s*(?:%|٪|في المئة|بالمئة|في المائة)/);
+        const usd = hay.match(/(\d+(?:[.,٫]\d+)?)\s*(?:دولار|\$)/);
+        card.trendText = pct ? `${up ? '+' : '-'}${pct[1].replace(/[,٫]/, '.')}%` : usd ? `$${usd[1].replace(/[,٫]/, '.')}` : '';
+      }
     }
   }
   // The thing the story is about (an organisation's logo, a railway, a passport...), looked up like a person would.
