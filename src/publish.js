@@ -216,6 +216,11 @@ async function publishStory(story, { dryRun, makeVideo }) {
   if (config.noMap && card.visual === 'map') card.visual = 'flag';
   // A map with no exact spot would show a whole country or region (says nothing): treat it as no picture.
   if (card.visual === 'map' && (card.lat == null || card.lon == null)) card.visual = 'flag';
+  // Accounts with config noPictureCard (the football account): no real picture → our own headline card
+  // (the first design: headline, detail line, logo, handle, date), never a lone flag and never words only.
+  if (card.visual === 'flag' && !story.statementCard && config.noPictureCard) {
+    card.layout = ''; card.iso = ''; card.iso2 = ''; card.visual = '';
+  }
   // The owner's rule: no real picture (photo, logo, portrait) and no map → words only, never a lone flag card.
   // Official statement cards (SPA headline) and logo cards stay.
   if (card.visual === 'flag' && !story.statementCard && config.textWhenNoPicture !== false) {

@@ -68,6 +68,7 @@
   "clipStyle": "c",
   "cardLayout": "visual",
   "noMap": true,
+  "noPictureCard": true,
   "outroSound": "fc",
   "clipAllowWatermark": true,
   "prices": {
