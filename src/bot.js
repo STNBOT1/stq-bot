@@ -438,7 +438,7 @@ async function handleStory(state, s, its, opts = {}) {
       try {
         const v = await checkClip(s, { username: i.username, text: i.title, media: i.media }, config.model);
         console.log(`[bot] @${i.username} own media: ${v.ok ? 'OK' : 'rejected'} - ${v.reason}`);
-        if (v.ok && !v.card) { offMedia.push(i); s.clipSource = `${i.username ? '@' + i.username : i.source} ${srcLink(i)}`; break; }
+        if ((v.ok && !v.card) || (i.trusted && v.ownOk)) { offMedia.push(i); s.clipSource = `${i.username ? '@' + i.username : i.source} ${srcLink(i)}`; break; }
       } catch (e) { console.warn('[bot] own media check failed:', e.message); }
     }
   }
@@ -611,6 +611,17 @@ async function handleRedo(state) {
 }
 
 async function redoOne(state, req) {
+  // "--latest <channel>": the newest post with a photo/video from that Telegram channel, published with its media.
+  if (req.latest) {
+    const it = TG.latest(req.latest);
+    if (!it) { await notify(`⚠️ ما لقيت منشور فيه مقطع أو صورة من @${req.latest} (آخر 24 ساعة).`, { title: 'STQ' }); return; }
+    const stories = await decide({ newItems: [it], pool: [], published: [], maxStories: 1, model: config.model, focus: it.title.slice(0, 80), terms: config.terms });
+    if (!stories.length) { await notify(`⚠️ المحرر ما شاف خبر يستاهل النشر في آخر منشور من @${req.latest}`, { title: 'STQ' }); return; }
+    const s = stories[0];
+    s.clip_query = ''; s.photos = false;
+    await handleStory(state, s, [it], { redo: true });
+    return;
+  }
   const q = String(req.query || '').trim();
   if (!q) return;
   // Any word matches (roughly: without "ال" and the last letters), the editor then picks the story the owner meant.

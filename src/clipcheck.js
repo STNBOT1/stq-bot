@@ -92,7 +92,10 @@ Answer strictly:
   // Houthi, Iranian or Hezbollah media: never (the owner's rule), even when channel logos are allowed.
   // A big logo across the middle (the owner's choice): skipped, a cleaner clip or the photo goes out instead.
   const ok = j.shows_event && !j.enemy_media && !j.big_logo && (logoOk || !j.logo_or_watermark) && !j.compilation && !j.graphic && !j.news_card;
-  return { ok, reason: j.reason, logo: j.logo_or_watermark, card: j.news_card };
+  // A trusted side's OWN video (e.g. the Yemeni army's media centre): its logo, title cards and edited cuts are
+  // expected; only the right event, no gore, no enemy media.
+  const ownOk = j.shows_event && !j.graphic && !j.enemy_media;
+  return { ok, ownOk, reason: j.reason, logo: j.logo_or_watermark, card: j.news_card };
 }
 
 // A topic picture from Commons (local file) for a news card: does it really show the story's subject?

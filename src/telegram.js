@@ -263,4 +263,13 @@ async function answer(r) {
   return '⚠️ طلب غير معروف';
 }
 
-module.exports = { enabled, readChannels, searchClips, isTg, download, handleRequests, channels, HOUTHI_RE, SESSION, CHANS, REQ, RES };
+// The owner's request: a channel's newest post with a photo/video, as a news item with its media (for redo --latest).
+function latest(chan) {
+  const u = String(chan || '').replace(/^@/, '').toLowerCase();
+  const ch = channels().find((c) => c.username.toLowerCase() === u);
+  if (!ch) return null;
+  const p = loadPool().filter((q) => String(q.chan).toLowerCase() === u && q.items.length && q.text.trim()).sort((a, b) => b.time - a.time)[0];
+  return p ? toItem({ ...ch, mediaOk: true }, p) : null;
+}
+
+module.exports = { latest, enabled, readChannels, searchClips, isTg, download, handleRequests, channels, HOUTHI_RE, SESSION, CHANS, REQ, RES };
