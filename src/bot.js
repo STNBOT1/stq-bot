@@ -536,10 +536,7 @@ async function handleStory(state, s, its, opts = {}) {
   // Source text, so publish can tell which organisation the story is about (e.g. KSrelief behind "السعودية تدشن...").
   s._src = its.map((i) => i.title).join(' ').slice(0, 2000);
   // The owner's choice: coalition posts carry no hashtags (no #السعودية / #الرياض), the label says it.
-  // Never a Saudi hashtag (the owner's choice): drop #السعودية, #الرياض and other Saudi places, keep the rest.
-  // The word stays, only the # goes ("أمطار على #الباحة" -> "أمطار على الباحة"); a line of tags alone goes.
-  s.tweet = s.tweet.replace(/#((?:ال)?(?:سعودية|السعودية|المملكة\S*|رياض|الرياض|جدة|مكة\S*|المدينة_المنورة|الدمام|الشرقية|جازان|جيزان|نجران|أبها|ابها|عسير|تبوك|الطائف|القصيم|حائل|الخبر|الظهران|ينبع|الجوف|الباحة))(?=[\s.،,:|]|$)/gu, (m, w) => w.replace(/_/g, ' '))
-    .split('\n').filter((l) => !/^\s*((?:ال)?(?:سعودية|السعودية|المملكة|الرياض|جدة)\s*)+$/u.test(l)).join('\n').replace(/[ \t]+$/gm, '').replace(/\n+$/, '');
+  // Saudi hashtags are allowed now (the owner's choice): #السعودية and Saudi cities stay.
   // Coalition posts: only Yemeni place hashtags stay (the owner's choice: #تعز, #الحديدة...), nothing else.
   if (s.speaker === 'coalition') s.tweet = s.tweet.split('\n').map((l) => (/^\s*(#\S+\s*)+$/.test(l)
     ? l.split(/\s+/).filter((t) => YEMEN_TAGS.has(t)).join(' ') : l)).filter((l) => l.trim()).join('\n').trim();
