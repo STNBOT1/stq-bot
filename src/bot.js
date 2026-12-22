@@ -872,6 +872,20 @@ async function tick(state) {
   // forget "seen" ids after 2 days
   for (const [id, t] of Object.entries(state.seen)) if (now - t > 2 * 24 * 60 * MIN) delete state.seen[id];
 
+  // config brainEverySeconds (the football account, to save money): new items wait and go to the editor
+  // together, at most once per that many seconds; official or trusted items go at once.
+  if (config.brainEverySeconds) {
+    const byId = new Map(state.pool.map((p) => [p.id, p]));
+    const waiting = (state.waiting || []).map((id) => byId.get(id)).filter((p) => p && now - p.time <= config.freshMinutes * MIN && !newItems.includes(p));
+    newItems.unshift(...waiting);
+    const hurry = newItems.some((i) => i.official || i.trusted);
+    if (newItems.length && !hurry && now - (state.lastBrain || 0) < config.brainEverySeconds * 1000) {
+      state.waiting = newItems.map((i) => i.id).slice(-200);
+      return;
+    }
+    state.waiting = [];
+    if (newItems.length) state.lastBrain = now;
+  }
   if (!newItems.length) return;
   console.log(`[bot] ${newItems.length} new item(s)`);
 
@@ -888,7 +902,7 @@ async function tick(state) {
   }
 
   const newIds = new Set(newItems.map((i) => i.id));
-  const pool = state.pool.filter((p) => !newIds.has(p.id)).slice(-150);
+  const pool = state.pool.filter((p) => !newIds.has(p.id)).slice(-(config.poolMax || 150));
   const published = recentPublished(state);
   state._pubList = published; // the editor's P-numbers (thread_of) point into this list
   const stories = await decide({ newItems, pool, published, maxStories: left, model: config.model, terms: config.terms });

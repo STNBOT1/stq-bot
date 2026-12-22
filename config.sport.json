@@ -1,6 +1,8 @@
 {
   "model": "claude-haiku-5-5",
   "checkEverySeconds": 30,
+  "brainEverySeconds": 300,
+  "poolMax": 60,
   "maxPerDay": 40,
   "maxPerRun": 3,
   "freshMinutes": 30,
