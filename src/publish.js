@@ -336,9 +336,14 @@ async function publishClip(story, media, replyTo, { dryRun, source, quote, extra
   // The design has no headline strip any more: the headline goes in the post text instead.
   const head = (story.card && story.card.headline) || story.summary || '';
   // A quote of our news post (found later): the headline is already above it, so only what is new.
-  const text = quote
+  let text = quote
     ? `${label}${where ? ' من ' + whereTag : ''}${aim}${extra ? '\n' + extra : ''}${tags ? '\n' + tags : ''}`
     : `${label}${where ? ' من ' + whereTag : ''}${aim}${head ? '\n' + head : ''}${tags ? '\n' + tags : ''}`;
+  // The football account (the owner's choice): the goal or the moment goes out as its own post with the
+  // story's full text above the video/photo (e.g. "⚽ هدف للهلال! / ميتروفيتش 23' / الهلال 1 - 0 النصر"),
+  // never a quote with only "مشاهد".
+  const sportText = config.editor === 'sport' && story.tweet ? `${videos ? '🎥 ' : ''}${story.tweet}`.slice(0, 280) : null;
+  if (sportText) { text = sportText; quote = false; }
   if (dryRun) {
     await notify(`🧪 تجربة: جهزت ${files.length} داخل إطارنا (ما نشرته)\n${text}\n${files.map((f) => f.path).join('\n')}`, { title: 'STQ - تجربة' });
     return { files };
