@@ -162,7 +162,7 @@ async function maybeDigest(state) {
   const key = riyadhDate(Date.now() - 3600e3);
   if (!asked && (hour !== (dc.hourRiyadh || 0) || state.digestDay === key)) return;
   fs.rmSync(NOW, { force: true });
-  state.digestDay = key;
+  if (!asked) state.digestDay = key; // a preview by hand does not take the place of tonight's
   try { await sendDigest(state, { force: asked }); } catch (e) {
     console.error('[digest]', e);
     await notify(`❌ ملخص اليوم ما اكتمل: ${e.message}`, { title: 'STQ - خطأ' });
