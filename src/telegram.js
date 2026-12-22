@@ -264,12 +264,26 @@ async function answer(r) {
 }
 
 // The owner's request: a channel's newest post with a photo/video, as a news item with its media (for redo --latest).
-function latest(chan) {
-  const u = String(chan || '').replace(/^@/, '').toLowerCase();
-  const ch = channels().find((c) => c.username.toLowerCase() === u);
-  if (!ch) return null;
-  const p = loadPool().filter((q) => String(q.chan).toLowerCase() === u && q.items.length && q.text.trim()).sort((a, b) => b.time - a.time)[0];
-  return p ? toItem({ ...ch, mediaOk: true }, p) : null;
+// Read straight from Telegram (the pool may not have the channel yet, e.g. just added).
+async function latest(chan) {
+  const u = String(chan || '').replace(/^@/, '');
+  const ch = channels().find((c) => c.username.toLowerCase() === u.toLowerCase()) || { username: u, name: u };
+  let posts = [];
+  try {
+    const c = await tg();
+    const ent = await c.getEntity(u);
+    const title = (ent && ent.title) || '';
+    if (HOUTHI_RE.test(title)) return { error: 'قناة حوثية أو إيرانية' };
+    const msgs = await c.getMessages(u, { limit: 30 });
+    posts = toPosts(msgs, ch, title);
+  } catch (e) {
+    console.warn('[tg] latest:', e.message);
+    posts = loadPool().filter((q) => String(q.chan).toLowerCase() === u.toLowerCase());
+    if (!posts.length) return { error: e.message };
+  }
+  const p = posts.filter((q) => q.items.length && q.text.trim() && !ENEMY_MEDIA.test(q.text)).sort((a, b) => b.time - a.time)[0];
+  console.log(`[tg] latest @${u}: ${posts.length} post(s), ${p ? 'picked ' + p.link : 'none with media and text'}`);
+  return p ? { item: toItem({ ...ch, mediaOk: true }, p) } : { error: `${posts.length} منشور، ولا واحد فيه مقطع أو صورة مع كلام` };
 }
 
 module.exports = { latest, enabled, readChannels, searchClips, isTg, download, handleRequests, channels, HOUTHI_RE, SESSION, CHANS, REQ, RES };

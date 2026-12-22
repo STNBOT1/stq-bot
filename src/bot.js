@@ -613,8 +613,9 @@ async function handleRedo(state) {
 async function redoOne(state, req) {
   // "--latest <channel>": the newest post with a photo/video from that Telegram channel, published with its media.
   if (req.latest) {
-    const it = TG.latest(req.latest);
-    if (!it) { await notify(`⚠️ ما لقيت منشور فيه مقطع أو صورة من @${req.latest} (آخر 24 ساعة).`, { title: 'STQ' }); return; }
+    const r = await TG.latest(req.latest);
+    const it = r.item;
+    if (!it) { await notify(`⚠️ ما قدرت آخذ آخر منشور من @${req.latest}: ${r.error}`, { title: 'STQ' }); return; }
     const stories = await decide({ newItems: [it], pool: [], published: [], maxStories: 1, model: config.model, focus: it.title.slice(0, 80), terms: config.terms });
     if (!stories.length) { await notify(`⚠️ المحرر ما شاف خبر يستاهل النشر في آخر منشور من @${req.latest}`, { title: 'STQ' }); return; }
     const s = stories[0];
