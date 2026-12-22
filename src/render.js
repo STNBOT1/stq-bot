@@ -1,5 +1,18 @@
 // Najdi-heritage news card: PNG (fast) and 8-second MP4 with map zoom.
 const fs = require('fs');
+
+// Names under portraits (the owner's choice): the full name, never cut with "...", smaller or on two lines
+// when long; a Saudi royal always with "الأمير" (the King with "الملك").
+const ROYALS = /^(محمد بن سلمان|خالد بن سلمان|فيصل بن فرحان|عبد ?العزيز بن سلمان|عبد ?العزيز بن سعود|بدر بن عبد ?الله|عبد ?الله بن بندر|تركي بن محمد|عبد ?العزيز بن طلال|سعود بن نايف|فيصل بن سلمان|فيصل بن بندر)/;
+function capName(n) {
+  n = String(n || '').trim();
+  if (/^سلمان بن عبد ?العزيز/.test(n)) return 'الملك ' + n;
+  return ROYALS.test(n) ? 'الأمير ' + n : n;
+}
+function capSize(n) {
+  const L = n.length;
+  return L <= 12 ? '' : ` style="font-size:${L <= 18 ? 25 : L <= 24 ? 21 : L <= 36 ? 19 : 17}px"`;
+}
 const path = require('path');
 const { pathToFileURL } = require('url');
 const { execFileSync } = require('child_process');
@@ -105,7 +118,7 @@ function buildHtml(it) {
   const WM = WST === 'center' ? `<div class="wm">${HANDLE}</div>`
     : `<div class="wm w${WST}">${BOX}${WST === 'bug' ? XL : ''}<span>${HANDLE}</span></div>`;
   const WMAP = WST === 'center' ? `<div class="wm wmap">${HANDLE}</div>` : WM;
-  const peopleHtml = !ppl.length ? '' : `<div class="ppl n${ppl.length}${wide ? ' wide' : ''}">${ppl.map((x) => `<figure><img src="${url(x.file)}"${x.logo ? ` style="object-fit:contain;background:${P.bg}"` : ""}>${x.logo ? "" : WM}<figcaption>${esc(x.name)}</figcaption></figure>`).join('')}${ppl.length === 2 && PH[it.link] ? `<div class="lnk">${PH[it.link]}</div>` : ''}</div>`;
+  const peopleHtml = !ppl.length ? '' : `<div class="ppl n${ppl.length}${wide ? ' wide' : ''}">${ppl.map((x) => `<figure><img src="${url(x.file)}"${x.logo ? ` style="object-fit:contain;background:${P.bg}"` : ""}>${x.logo ? "" : WM}<figcaption${capSize(capName(x.name))}>${esc(capName(x.name))}</figcaption></figure>`).join('')}${ppl.length === 2 && PH[it.link] ? `<div class="lnk">${PH[it.link]}</div>` : ''}</div>`;
   const hasPin = vis && it.lat != null && it.lon != null;
   const sadu = (w, h, id) => `<svg width="${w}" height="${h}"><defs><pattern id="${id}" width="46" height="46" patternUnits="userSpaceOnUse"><rect width="46" height="46" fill="${P.ink}"/><rect width="46" height="5" fill="${P.c4}"/><rect y="41" width="46" height="5" fill="${P.c4}"/><path d="M0 41 L11.5 23 L23 41Z M23 5 L34.5 23 L46 5Z" fill="${P.c1}"/><path d="M23 12 L30 23 L23 34 L16 23Z" fill="${P.bg}"/><path d="M23 18 L26 23 L23 28 L20 23Z" fill="${P.c1}"/></pattern></defs><rect width="${w}" height="${h}" fill="url(#${id})"/></svg>`;
   const najdi = (w) => `<svg width="${w}" height="26"><defs><pattern id="nj" width="36" height="26" patternUnits="userSpaceOnUse"><path d="M0 26 L18 4 L36 26Z" fill="${P.ink}" opacity=".85"/><rect x="15" y="14" width="6" height="7" fill="${P.bg}"/></pattern></defs><rect width="${w}" height="26" fill="url(#nj)"/></svg>`;
@@ -139,8 +152,8 @@ p{margin:18px 0 0;font-size:${med ? 30 : 38}px;line-height:1.45;font-weight:700;
 .wm.wbug{left:16px;top:auto;bottom:16px;transform:none;opacity:.85;font-size:19px;letter-spacing:0;display:flex;align-items:center;text-shadow:0 1px 4px rgba(0,0,0,.7)}.wm.wbug .wbox{font-size:18px;border-width:2px;padding:0 4px 1px;margin-right:8px}.wm.wbug .wbox b{color:${P.qLight}}
 .wm .wx{width:.95em;height:.95em;margin-right:5px;filter:drop-shadow(0 1px 3px rgba(0,0,0,.7))}
 .wm.wpill{left:16px;top:16px;bottom:auto;transform:none;opacity:.9;font-size:20px;display:flex;align-items:center;color:${P.ink};text-shadow:none;background:rgba(236,220,195,.82);padding:5px 14px 5px 8px;border-radius:999px;box-shadow:0 3px 10px rgba(0,0,0,.25)}.wm.wpill .wbox{font-size:18px;border-width:2px}
-.ppl figure .wm.wbug{bottom:58px}
-.ppl figcaption{position:absolute;left:0;right:0;bottom:0;background:${P.ink};color:${P.bg};font-size:32px;font-weight:900;text-align:center;padding:4px 6px 6px;direction:rtl;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ppl figure .wm.wbug{bottom:auto;top:10px}
+.ppl figcaption{position:absolute;left:0;right:0;bottom:0;background:${P.ink};color:${P.bg};font-size:32px;font-weight:900;text-align:center;padding:4px 6px 6px;direction:rtl;line-height:1.2;white-space:normal;overflow-wrap:anywhere}
 .ppl .lnk{position:absolute;left:50%;top:150px;transform:translateX(-50%);width:68px;height:68px;border-radius:50%;background:${P.acc};border:4px solid ${P.bg};display:flex;align-items:center;justify-content:center;box-shadow:0 4px 12px rgba(0,0,0,.3)}
 .ppl .cr{position:absolute;left:0;right:0;top:368px;font-size:12px;line-height:1.2;color:${P.sub};opacity:.8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .flagbox{position:absolute;left:80px;top:226px;width:400px;height:300px;border:4px solid ${P.ink};overflow:hidden;opacity:var(--p);transform:translateX(calc((var(--p) - 1)*60px))}.flagbox img{width:100%;height:100%;object-fit:cover;display:block}
@@ -160,7 +173,7 @@ p{margin:18px 0 0;font-size:${med ? 30 : 38}px;line-height:1.45;font-weight:700;
 .mapbox{left:0;top:0;width:${MW}px;height:${MH}px;border:none}
 .flagbox{left:262px;top:120px;width:620px;height:465px;box-shadow:0 10px 30px rgba(0,0,0,.25)}
 .ppl{left:372px;top:92px;transform:scale(1.52);transform-origin:center top}
-.ppl figure .wm.wbug{font-size:12px;left:10px;bottom:54px}.ppl figure .wm.wbug .wbox{font-size:11px;border-width:1.5px;margin-right:5px}.ppl figcaption{font-size:26px}
+.ppl figure .wm.wbug{font-size:12px;left:10px;bottom:auto;top:10px}.ppl figure .wm.wbug .wbox{font-size:11px;border-width:1.5px;margin-right:5px}.ppl figcaption{font-size:26px}
 .ppl.n2 figure .wm.wbug{font-size:10px}.ppl.n2 figure .wm.wbug .wbox{font-size:9px}
 .badges img{width:100px;height:75px}
 .ppl.wide{left:52px;top:100px;width:1040px;height:590px;transform:none}.ppl.wide figure{width:1032px;height:582px;top:0;box-shadow:0 10px 30px rgba(0,0,0,.25)}.ppl.wide figcaption{font-size:38px}.ppl.wide figure .wm.wbug{font-size:24px;left:16px;bottom:100px}.ppl.wide figure .wm.wbug .wbox{font-size:22px;border-width:2px}
@@ -214,6 +227,14 @@ async function openCard(item, outDir) {
     const t = document.querySelector('.txt');
     while (t.getBoundingClientRect().bottom > 580 && f > 40) { f -= 3; h.style.fontSize = f + 'px'; }
   });
+  // Names under portraits: shrink each until it fits in at most 2 lines, never cut (the owner's choice).
+  await pg.evaluate(() => {
+    for (const c of document.querySelectorAll('.ppl figcaption')) {
+      let fs = parseFloat(getComputedStyle(c).fontSize);
+      const lh = () => parseFloat(getComputedStyle(c).lineHeight) || fs * 1.2;
+      while (fs > 14 && (c.scrollHeight > lh() * 2 + 12 || c.scrollWidth > c.clientWidth + 1)) { fs -= 1; c.style.fontSize = fs + 'px'; }
+    }
+  }).catch(() => {});
   return pg;
 }
 
