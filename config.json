@@ -1,7 +1,7 @@
 {
   "model": "claude-haiku-5-5",
   "checkEverySeconds": 30,
-  "maxPerDay": 200,
+  "maxPerDay": 70,
   "maxPerRun": 3,
   "freshMinutes": 30,
   "poolHours": 3,
@@ -210,5 +210,12 @@
     "xFallback": "never",
     "channels": []
   },
-  "outroSound": "sama"
+  "outroSound": "sama",
+  "textOnlyUrgentOnly": true,
+  "threads": true,
+  "digest": {
+    "enabled": true,
+    "hourRiyadh": 0,
+    "stories": 7
+  }
 }

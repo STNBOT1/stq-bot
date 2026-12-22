@@ -130,6 +130,24 @@ async function setup() {
   console.log('No message came in 3 minutes. Run this again and press Start in the bot.');
 }
 
-module.exports = { enabled, send, readApprovals, setup };
+// A video file to the owner (the nightly digest), with its caption and a button. Telegram bots can send up to 50 MB.
+async function sendVideo(file, caption, { approveId, approveLabel = '✅' } = {}) {
+  const fd = new FormData();
+  fd.append('chat_id', String(chat()));
+  fd.append('caption', String(caption || '').slice(0, 1020));
+  fd.append('supports_streaming', 'true');
+  if (approveId) fd.append('reply_markup', JSON.stringify({ inline_keyboard: [[{ text: approveLabel, callback_data: String(approveId).slice(0, 64) }]] }));
+  fd.append('video', new Blob([fs.readFileSync(file)], { type: 'video/mp4' }), path.basename(file));
+  const ctl = new AbortController();
+  const t = setTimeout(() => ctl.abort(), 300000);
+  try {
+    const r = await fetch(`https://api.telegram.org/bot${token()}/sendVideo`, { method: 'POST', body: fd, signal: ctl.signal });
+    const j = await r.json().catch(() => ({}));
+    if (!j.ok) throw new Error(`sendVideo: ${j.description || r.status}`);
+    return j.result;
+  } finally { clearTimeout(t); }
+}
+
+module.exports = { enabled, send, sendVideo, readApprovals, setup };
 
 if (require.main === module) setup().catch((e) => { console.error('Failed:', e.message); process.exit(1); });

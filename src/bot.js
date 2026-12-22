@@ -59,6 +59,11 @@ async function handleApprovals(state) {
   try { ids = await readApprovals(since); } catch (e) { console.warn('[approve] read failed:', e.message); return; }
   state.approveCheck = checkedAt;
   for (const id of ids) {
+    // "✅ انشره" on the nightly "أبرز أخبار اليوم" video.
+    if (id.startsWith('digest:')) {
+      try { await require('./digest').publishDigest(id, { dryRun: DRY }); } catch (e) { await notify(`❌ فشل نشر ملخص اليوم: ${e.message}`, { title: 'STQ - خطأ' }); }
+      continue;
+    }
     // "✏️ تعديل" pressed on a held story: send its text to copy, and wait for the owner's version.
     if (id.startsWith('edit:')) {
       const hid = id.slice(5);
@@ -191,6 +196,14 @@ async function lookAt(story, found) {
   return good;
 }
 
+// Today's posts with their picture/video files, for the nightly "أبرز أخبار اليوم" video.
+function dayMedia(state, story, r) {
+  const file = r.video || (r.files && (r.files.find((f) => f.type === 'video') || r.files[0]) || {}).path || r.image;
+  if (!file) return;
+  state.dayMedia = (state.dayMedia || []).filter((m) => Date.now() - m.at < 30 * 3600e3)
+    .concat({ at: Date.now(), summary: story.summary, headline: (story.card && story.card.headline) || story.summary, place: (story.card && (story.card.city || story.card.place)) || '', urgent: !!story.urgent, file, video: /\.mp4$/.test(file), url: r.url });
+}
+
 function scheduleClipRetry(state, story, replyTo, hours) {
   // Videos often appear a little later: look again after 15 and 45 minutes.
   const tries = (story._clipTries || 0) + 1;
@@ -228,7 +241,8 @@ async function suggestClips(state, story, replyTo, hours = 6) {
       const late = !!(story._clipTries || story._late) && replyTo;
       let extra = '';
       if (late) extra = await newFact(story, srcs.map((c) => c.text || '')).catch(() => '');
-      await publishClip(story, all, replyTo, { dryRun: DRY, source: srcs.map((c) => `@${c.username} ${srcLink(c)}`).join('\n'), quote: late, extra });
+      const rc = await publishClip(story, all, replyTo, { dryRun: DRY, source: srcs.map((c) => `@${c.username} ${srcLink(c)}`).join('\n'), quote: late, extra });
+      if (rc && rc.tweetId) dayMedia(state, story, rc);
     } catch (e) {
       await notify(`❌ فشل نشر المقطع: ${e.message}`, { title: 'STQ - خطأ', priority: 4 });
     }
@@ -507,10 +521,30 @@ async function handleStory(state, s, its, opts = {}) {
     await notify(`⚠️ ما نشرت: نص التغريدة طلع فاضي (${s.summary})`, { title: 'STQ' });
     return false;
   }
-  console.log('[bot] posting:', s.tweet.replace(/\n/g, ' / '));
+  // A thread: an update of an event we posted in the last day goes as a reply under the latest post of that thread.
+  let root = null;
+  if (config.threads && s.thread_of > 0 && state._pubList && state._pubList[s.thread_of - 1]) {
+    const parent = state._pubList[s.thread_of - 1];
+    const rootUrl = parent.root || parent.url;
+    const idOf = (u) => (String(u || '').match(/status\/(\d+)/) || [])[1];
+    if (idOf(rootUrl) && now - parent.at < 24 * 3600e3) {
+      root = rootUrl;
+      const tail = state.published.filter((p) => p.url && (p.url === rootUrl || p.root === rootUrl)).pop();
+      s.threadOf = idOf((tail || parent).url) || idOf(rootUrl);
+    }
+  }
+  console.log('[bot] posting:', s.tweet.replace(/\n/g, ' / '), s.threadOf ? `(thread under ${s.threadOf})` : '');
   try {
+    if (s.threadOf && !DRY) X.threadUnder(s.threadOf);
     const r = await publishStory(s, { dryRun: DRY, makeVideo: config.makeVideo });
-    state.published.push({ at: now, summary: s.summary, headline: s.card.headline, url: r.url, media: !!s.media, story: { summary: s.summary, tweet: s.tweet, card: s.card, urgent: s.urgent } });
+    X.threadUnder(null);
+    // No picture and not urgent: not posted, but remembered so the editor does not pick it again.
+    if (r.skipped) {
+      state.published.push({ at: now, summary: s.summary, headline: s.card.headline, url: null, skipped: true, story: { summary: s.summary, tweet: s.tweet, card: s.card, urgent: s.urgent } });
+      return false;
+    }
+    dayMedia(state, s, r);
+    state.published.push({ at: now, summary: s.summary, headline: s.card.headline, url: r.url, root, media: !!s.media, story: { summary: s.summary, tweet: s.tweet, card: s.card, urgent: s.urgent } });
     state.published = state.published.slice(-300);
     if (!s.media) {
       if (searched) scheduleClipRetry(state, s, r.tweetId, opts.clipHours || 6);
@@ -673,6 +707,7 @@ async function tick(state) {
       await retryClips(state).catch((e) => console.error('[clips] retry', e));
       await handleClipRequest(state).catch((e) => console.error('[clipreq]', e));
       await handleAccountClips(state).catch((e) => console.error('[acctclips]', e));
+      await require('./digest').maybeDigest(state).catch((e) => console.error('[digest]', e));
     })().finally(() => { clipBusy = false; store.save(state); });
   }
   const now = Date.now();
@@ -718,6 +753,7 @@ async function tick(state) {
   const newIds = new Set(newItems.map((i) => i.id));
   const pool = state.pool.filter((p) => !newIds.has(p.id)).slice(-150);
   const published = recentPublished(state);
+  state._pubList = published; // the editor's P-numbers (thread_of) point into this list
   const stories = await decide({ newItems, pool, published, maxStories: left, model: config.model, terms: config.terms });
 
   const byId = new Map(state.pool.map((p) => [p.id, p]));

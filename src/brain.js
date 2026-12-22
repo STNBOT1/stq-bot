@@ -43,6 +43,7 @@ Rules:
 6f. OLD vs NEW: never write that something "starts/launches/begins" (انطلاق، بدء، إطلاق عملية، تعلن عن) unless the items clearly say it started today. Military operations, campaigns and programmes often run for weeks or months (e.g. عملية "فجر اليمن"): an item about one is an UPDATE, written as "ضمن عملية فجر اليمن…" / "تواصل…" with the new fact (advance, numbers). If the RECENTLY PUBLISHED list or the POOL already mentions that operation, it is surely not new. When unsure whether it is new, write it as an update.
 6e. NEVER mention photos, videos or footage in the tweet ("صور خاصة"، "بالصور"، "بالفيديو"، "شاهد"، "مشاهد"، "لحظة"…): the post may go out with no picture, and the reader must not be told about images that are not there. Write the event itself ("عودة العائلات النازحة إلى حي السكك في قضاء القائم…").
 7. reply: always "" (all details go in the tweet itself).
+7b. thread_of: when this story is an allowed UPDATE (rule 1a) or a new development of the SAME ongoing event as a post in RECENTLY PUBLISHED from the last 24 hours (more strikes in the same war or operation, a rising toll, names revealed, the response to that attack), give that post's number (P3 -> 3): it goes out as a reply under it, a thread that follows the event. Write it as an update that makes sense under the first post. Otherwise 0 (a new event is never a thread).
 8. card: place = short Arabic place label (country/region); iso = ISO 3166-1 alpha-2 lowercase code of the main country ("" if none); city = Arabic name of the exact city/place ("" if none); lat/lon = accurate coordinates of that city (null if no city); for events at sea or in a strait (no country: an ocean, the Red Sea, Bab el-Mandeb), iso "", city = the sea/area name in Arabic, lat/lon = the approximate spot, visual "map"; headline = bold Arabic headline, max ~12 words; sub = one short Arabic context line.
    visual = what the card shows next to the text:
    - "map" needs an exact spot (city, port, base, sea area) with lat/lon; never a map of a whole country. Use it ONLY for a military strike, battle, interception, explosion or shipping attack at a specific spot, or an event in a strait or at sea (Bab al-Mandab, Strait of Hormuz, Red Sea). Never for anything else (people returning home, aid, politics, a border crossing, an economy story): those take "image" or "flag".
@@ -80,7 +81,7 @@ ACCURACY COMES FIRST (the owner wants the highest standard):
 Writing:
 7. tweet: Arabic, short and clean, under 260 characters. First line starts with an emoji that fits: 🚨 for breaking/official big news, ✅ official signing, ⚽ result, 🏆 trophy, 🩼 injury, 🟥 red card/suspension, 📋 squad/lineup, 🔁 transfer report. Then "|" and the news. Then a hashtags line: 1-3 tags, clubs or competition (#الهلال #دوري_روشن #ريال_مدريد #دوري_أبطال_أوروبا). Never #السعودية. No source links, no signature.
 8. urgent: true only for big official news (a star signs, a coach is sacked at a big club, a final is won).
-9. reply: always "". clip_query: always "". speaker: "media_report" (or "other_government" for an official federation/club statement).
+9. reply: always "". thread_of: always 0. clip_query: always "". speaker: "media_report" (or "other_government" for an official federation/club statement).
 10. card: place = the country or competition in Arabic, iso = two-letter country code of the club/team ("" if none), iso2 = "", city = "", lat/lon = null, link = "".
     headline = the news in a few Arabic words, sub = one short detail line (score, fee, contract length) or "".
     visual: "people" when the story is about one or two named players/coaches with a Wikipedia page (people: name in Arabic, wiki = exact English Wikipedia title, role ""); "image" otherwise, with image.wiki = the English Wikipedia title of the club, stadium or competition (e.g. "Al-Hilal SFC", "Santiago Bernabéu Stadium", "UEFA Champions League"), image.query = a short English search for a free photo of it (stadium or match photo, never a logo), image.logo = false, image.label = Arabic name. "flag" only for national teams (iso = the country). Never "map".
@@ -100,6 +101,7 @@ const SCHEMA = {
           urgent: { type: 'boolean' },
           tweet: { type: 'string' },
           reply: { type: 'string' },
+          thread_of: { type: 'integer' },
           clip_query: { type: 'string' },
           speaker: { type: 'string', enum: ['houthi', 'coalition', 'saudi_government', 'other_government', 'media_report'] },
           card: {
@@ -138,7 +140,7 @@ const SCHEMA = {
             additionalProperties: false,
           },
         },
-        required: ['action', 'item_ids', 'summary', 'urgent', 'tweet', 'reply', 'clip_query', 'speaker', 'card'],
+        required: ['action', 'item_ids', 'summary', 'urgent', 'tweet', 'reply', 'thread_of', 'clip_query', 'speaker', 'card'],
         additionalProperties: false,
       },
     },
@@ -158,7 +160,7 @@ async function decide({ newItems, pool, published, maxStories, model, focus, ter
     ...(focus ? [`The owner asked for ONE specific story: "${focus}". Return only the story that matches this request (all of its words: place, people and event), or nothing if no item matches it.`] : []),
     '',
     'RECENTLY PUBLISHED:',
-    published.length ? published.map((p) => `- ${p.summary}`).join('\n') : '(none)',
+    published.length ? published.map((p, i) => `- [P${i + 1}] ${p.summary}`).join('\n') : '(none)',
     '',
     'POOL (earlier items, last few hours):',
     pool.length ? pool.map((it) => fmt({ ...it, summary: '' })).join('\n') : '(none)',
@@ -238,4 +240,22 @@ async function newFact(story, texts) {
   return String(r.new_fact || '').trim().slice(0, 200);
 }
 
-module.exports = { decide, isRepeat, newFact };
+// The nightly "أبرز أخبار اليوم": pick the day's most important stories and write a short line for each.
+async function pickDigest(list, n) {
+  const user = list.map((p, i) => `${i + 1}. ${p.urgent ? '[urgent] ' : ''}${p.place ? p.place + ' | ' : ''}${p.headline || p.summary}`).join('\n');
+  const response = await client.messages.create({
+    model: config.model,
+    max_tokens: 3000,
+    output_config: { effort: 'low', format: { type: 'json_schema', schema: { type: 'object', properties: {
+      picks: { type: 'array', items: { type: 'object', properties: { n: { type: 'integer' }, line: { type: 'string' } }, required: ['n', 'line'], additionalProperties: false } },
+    }, required: ['picks'], additionalProperties: false } } },
+    system: `You edit a Saudi news account's nightly video "أبرز أخبار اليوم". From today's posts, pick the ${n} most important for a Saudi and Gulf audience (big regional events, Saudi decisions, wars and major world news first; one per event, no two about the same event), in the order they should be shown (most important first). For each write "line": a short Arabic headline of 5 to 9 words, our neutral wording (ميليشيا الحوثي الإرهابية for the Houthis, never against Saudi Arabia), no hashtags, no emojis.`,
+    messages: [{ role: 'user', content: user }],
+  });
+  cost.claude(response.usage, 'brain');
+  if (response.stop_reason !== 'end_turn') return [];
+  const r = JSON.parse(response.content.filter((b) => b.type === 'text').map((b) => b.text).join(''));
+  return (r.picks || []).filter((x) => list[x.n - 1]).slice(0, n).map((x) => ({ ...list[x.n - 1], line: x.line }));
+}
+
+module.exports = { decide, isRepeat, newFact, pickDigest };

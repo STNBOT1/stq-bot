@@ -39,8 +39,17 @@ async function x() {
 
 // altText: the image description on X (also where the photo credits go).
 // A post with no picture (when nothing real fits the story: the owner prefers words over a flag).
+// The next post goes as a reply under this one of ours (a thread of updates on one event). Used once, then cleared.
+let replyNext = null;
+function threadUnder(id) { replyNext = id || null; }
+function extra(quoteId) {
+  const o = quoteId ? { quote_tweet_id: quoteId } : {};
+  if (replyNext) { o.reply = { in_reply_to_tweet_id: replyNext }; replyNext = null; }
+  return o;
+}
+
 async function postText(text) {
-  const res = await (await x()).v2.tweet(text);
+  const res = await (await x()).v2.tweet(text, extra());
   cost.xPost();
   return res.data.id;
 }
@@ -49,7 +58,7 @@ async function postWithImage(text, imagePath, altText, quoteId) {
   const c = await x();
   const mediaId = await c.v2.uploadMedia(imagePath, { media_type: 'image/png', media_category: 'tweet_image' });
   if (altText) await c.v2.createMediaMetadata(mediaId, { alt_text: { text: altText.slice(0, 1000) } }).catch((e) => console.warn('[x] alt text:', e.message));
-  const res = await c.v2.tweet(text, { media: { media_ids: [mediaId] }, ...(quoteId ? { quote_tweet_id: quoteId } : {}) });
+  const res = await c.v2.tweet(text, { media: { media_ids: [mediaId] }, ...extra(quoteId) });
   cost.xPost();
   return res.data.id;
 }
@@ -63,7 +72,7 @@ async function postWithMedia(text, files, quoteId) {
       ? { media_type: 'video/mp4', media_category: 'tweet_video' }
       : { media_type: /\.jpe?g$/i.test(f.path) ? 'image/jpeg' : 'image/png', media_category: 'tweet_image' }));
   }
-  const res = await c.v2.tweet(text, { media: { media_ids: ids }, ...(quoteId ? { quote_tweet_id: quoteId } : {}) });
+  const res = await c.v2.tweet(text, { media: { media_ids: ids }, ...extra(quoteId) });
   cost.xPost();
   return res.data.id;
 }
@@ -72,7 +81,7 @@ async function postWithMedia(text, files, quoteId) {
 async function postWithVideo(text, videoPath, quoteId) {
   const c = await x();
   const mediaId = await c.v2.uploadMedia(videoPath, { media_type: 'video/mp4', media_category: 'tweet_video' });
-  const res = await c.v2.tweet(text, { media: { media_ids: [mediaId] }, ...(quoteId ? { quote_tweet_id: quoteId } : {}) });
+  const res = await c.v2.tweet(text, { media: { media_ids: [mediaId] }, ...extra(quoteId) });
   cost.xPost();
   return res.data.id;
 }
@@ -243,4 +252,4 @@ async function whoAmI() {
   return me.data.username;
 }
 
-module.exports = { _client: x, postText, userInfo, postWithMedia, avatar, deleteTweet, getTweet, searchClips, accountPosts, postWithImage, postWithVideo, replyWithVideo, replyText, whoAmI, appClient, saveTokens, SCOPES, REDIRECT, TOKEN_FILE };
+module.exports = { threadUnder, _client: x, postText, userInfo, postWithMedia, avatar, deleteTweet, getTweet, searchClips, accountPosts, postWithImage, postWithVideo, replyWithVideo, replyText, whoAmI, appClient, saveTokens, SCOPES, REDIRECT, TOKEN_FILE };

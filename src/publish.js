@@ -96,7 +96,7 @@ async function publishStory(story, { dryRun, makeVideo }) {
       }
       const url = `https://x.com/${config.brand.handle.replace('@', '')}/status/${r.tweetId}`;
       await notify(`✅ نشرت خبر مع ${story.media.type === 'video' ? 'فيديو' : 'صورة'}: ${firstLine}\n${url}${story.clipSource ? '\nالمصدر: ' + story.clipSource : ''}`, { title: story.urgent ? 'STQ - عاجل' : 'STQ', priority: story.urgent ? 4 : 3, click: url });
-      return { tweetId: r.tweetId, url, dir };
+      return { tweetId: r.tweetId, url, dir, ...r };
     } catch (e) {
       console.warn('[publish] media failed, using the normal card:', e.message);
     }
@@ -160,6 +160,12 @@ async function publishStory(story, { dryRun, makeVideo }) {
   // The owner's rule: no real picture (photo, logo, portrait) and no map → words only, never a lone flag card.
   // Official statement cards (SPA headline) and logo cards stay.
   if (card.visual === 'flag' && !story.statementCard && config.textWhenNoPicture !== false) {
+    // The owner's choice (reach): words-only posts get little reach; only urgent news, a thread update
+    // or a Saudi/coalition official statement goes out without a picture.
+    if (config.textOnlyUrgentOnly && !story.urgent && !story.threadOf && !['coalition', 'saudi_government'].includes(story.speaker)) {
+      console.log('[publish] no picture and not urgent, skipped:', firstLine);
+      return { skipped: true, dir };
+    }
     if (dryRun) {
       await notify(`🧪 تجربة (ما نشرت) - نص فقط بدون صورة: ${firstLine}\n\n${story.tweet}`, { title: 'STQ - تجربة' });
       return { tweetId: null, url: null, dir };
