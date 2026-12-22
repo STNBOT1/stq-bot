@@ -11,7 +11,7 @@ const parser = new Parser({
 const clean = (s) => String(s || '').replace(/&nbsp;/g, ' ').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
 
 // Blocked publishers (the owner's list).
-const BLOCKED = () => ['الوقائع الإخبارية', 'الوقائع الاخبارية', 'زاد الأردن', 'زاد الاردن', ...((require('./config').blockedSources) || [])];
+const BLOCKED = () => ['الوقائع الإخبارية', 'الوقائع الاخبارية', 'زاد الأردن', 'زاد الاردن', 'الكويت بوست', ...((require('./config').blockedSources) || [])];
 
 // Google News feeds end every title with " - <publisher>". Use that publisher as the source,
 // so one outlet seen through two feeds still counts as ONE source when verifying.
