@@ -816,7 +816,7 @@ async function tick(state) {
     const mine = words(it.title);
     const p = (state.published || []).filter((q) => q.url && !q.photos && Date.now() - q.at < 24 * 3600e3)
       .map((q) => ({ q, o: overlap(mine, words(`${q.summary} ${q.headline || ''} ${(q.story || {}).tweet || ''}`)) }))
-      .filter((x) => x.o >= 0.4).sort((a, b) => b.o - a.o)[0];
+      .filter((x) => x.o >= 0.5).sort((a, b) => b.o - a.o)[0];
     if (p) await officialPhotos(state, it, p.q).catch((e) => console.warn('[bot] official photos', e.message));
   }
   errors.push(...xs.errors);
