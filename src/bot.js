@@ -17,19 +17,39 @@ const YEMEN_PLACES = [
   ['#غزة', ['غزة', 'خان يونس', 'خانيونس', 'دير البلح', 'جباليا', 'النصيرات', 'بيت لاهيا', 'بيت حانون', 'رفح الفلسطينية']],
 ];
 const YEMEN_TAGS = new Set(YEMEN_PLACES.map(([t]) => t));
+// The owner's choice: hashtags sit INSIDE the text, once: the first time a Yemeni place (or Gaza) is named,
+// it gets its tag in place ("في الحديدة" -> "في #الحديدة"). A tag line the editor still wrote at the end is folded
+// in the same way; a tag whose word is not in the text stays at the end (never written twice).
 function addYemenTags(tweet) {
   const lines = tweet.split('\n');
   const tagLine = /^\s*(#\S+\s*)+$/.test(lines[lines.length - 1] || '') ? lines.pop() : '';
-  const text = lines.join('\n');
-  if (/السعودية|المملكة|سعودي/.test(text.split('\n')[0] || '') && !/اليمن|يمني/.test(text)) return tweet;
-  const have = new Set(tagLine.split(/\s+/).filter(Boolean));
-  for (const [tag, names] of YEMEN_PLACES) {
-    if (have.size >= 3 || have.has(tag)) continue;
-    const re = new RegExp(`(^|[\\s،,.:|(«"])(?:[وبل]|لل|في\\s)?(?:${names.join('|')})(?=$|[\\s،,.:|)»"])`, 'u');
-    if (re.test(text)) have.add(tag);
+  let text = lines.join('\n');
+  const saudiOnly = /السعودية|المملكة|سعودي/.test(text.split('\n')[0] || '') && !/اليمن|يمني/.test(text);
+  const left = [];
+  const inline = (tag) => {
+    if (text.includes(tag)) return true;
+    const word = tag.slice(1).replace(/_/g, ' ');
+    const w = word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const end = '(?=$|[\\s،,.:|)»"])';
+    // A tag needs a space or a mark before it on X: "في الحديدة" -> "في #الحديدة"; "والضالع" -> "و #الضالع".
+    const free = new RegExp(`(^|[\\s،,.:|(«"])(${w})${end}`, 'u');
+    if (free.test(text)) { text = text.replace(free, (m, pre) => `${pre}${tag}`); return true; }
+    const glued = new RegExp(`(^|[\\s،,.:|(«"])([وبل]|لل)(${w})${end}`, 'u');
+    if (glued.test(text)) { text = text.replace(glued, (m, pre, pfx) => `${pre}${pfx} ${tag}`); return true; }
+    return false;
+  };
+  for (const t of tagLine.split(/\s+/).filter(Boolean)) if (!inline(t)) left.push(t);
+  if (!saudiOnly) {
+    let n = (text.match(/#\S+/g) || []).length;
+    for (const [tag, names] of YEMEN_PLACES) {
+      if (n >= 3 || text.includes(tag)) continue;
+      if (inline(tag)) { n++; continue; }
+      // Named another way (a district or port of that governorate): the tag at the end, once.
+      const re = new RegExp(`(^|[\\s،,.:|(«"])(?:[وبل]|لل|في\\s)?(?:${names.join('|')})(?=$|[\\s،,.:|)»"])`, 'u');
+      if (re.test(text) && !left.includes(tag)) { left.push(tag); n++; }
+    }
   }
-  const tags = [...have].join(' ');
-  return tags ? `${text}\n${tags}` : text;
+  return left.length ? `${text}\n${left.join(' ')}` : text;
 }
 const store = require('./store');
 const { readAll, readFeed } = require('./feeds');
@@ -427,12 +447,12 @@ async function handleStory(state, s, its, opts = {}) {
   s.tweet = addYemenTags(s.tweet);
   // "التحالف | التحالف: ..." -> "التحالف | ..." (the statement title repeats the label).
   // "إيران | إسلام آباد تعلن ..." -> "إسلام آباد | تعلن ...": the one who announces is the label.
-  s.tweet = s.tweet.replace(/^((?:🚨\s*عاجل|🔴)\s*\|?\s*)([^\n|]+?)\s*(\|\s*|\n)(\S+(?:\s(?!ت|ي)\S+)?)\s+((?:ت|ي)(?:علن|ؤكد|قول|نفي|دين|حذر|كشف|طالب|رفض|توعد|ستدعي|عتزم|دشن|دشّن|طلق|وقع|وقّع|قدم|قدّم|وزع|وزّع|ستقبل|ودع))/u,
+  s.tweet = s.tweet.replace(/^((?:🚨\s*#?عاجل|🔴)\s*\|?\s*)([^\n|]+?)\s*(\|\s*|\n)(\S+(?:\s(?!ت|ي)\S+)?)\s+((?:ت|ي)(?:علن|ؤكد|قول|نفي|دين|حذر|كشف|طالب|رفض|توعد|ستدعي|عتزم|دشن|دشّن|طلق|وقع|وقّع|قدم|قدّم|وزع|وزّع|ستقبل|ودع))/u,
     (m, pre, place, sep, who, verb) => (/عاجل/.test(pre) ? `🚨 عاجل | ${who}\n${verb}` : `🔴 ${who} | ${verb}`));
   s.tweet = s.tweet.replace(/^([^\n|]*?)([^\s|]+)\s*\|\s*\2\s*:\s*/u, '$1$2 | ');
   // Official statements: the label at the top of the card names who said it (e.g. "التحالف"), not the country.
   if (s.speaker === 'coalition' || s.speaker === 'saudi_government') {
-    const head = (s.tweet.split('\n')[0] || '').split('|')[0].replace(/[🔴🚨]/gu, '').replace('عاجل', '').trim();
+    const head = (s.tweet.split('\n')[0] || '').split('|')[0].replace(/[🔴🚨]/gu, '').replace(/#?عاجل/, '').replace(/#/g, '').replace(/_/g, ' ').trim();
     if (head && head.length <= 24) s.card.place = head;
     else if (s.speaker === 'coalition') s.card.place = 'التحالف';
     // The account's own name when the story comes from it (e.g. "الدفاع المدني السعودي", not "السعودية").
@@ -534,13 +554,10 @@ async function handleStory(state, s, its, opts = {}) {
       s.threadOf = config.threadMode === 'reply' ? idOf((tail || parent).url) || idOf(rootUrl) : idOf(rootUrl);
     }
   }
-  // The owner's choice (reach): urgent news carries #عاجل on its hashtag line.
+  // The owner's choice (reach): urgent news starts with "🚨 #عاجل |" (the tag on the word itself, once).
   if (s.urgent && config.urgentTag !== false && !/#عاجل/.test(s.tweet)) {
-    const lines = s.tweet.split('\n');
-    const last = lines[lines.length - 1];
-    if (/^\s*#\S+(\s+#\S+)*\s*$/.test(last)) lines[lines.length - 1] = '#عاجل ' + last.trim();
-    else lines.push('#عاجل');
-    s.tweet = lines.join('\n');
+    if (/عاجل/.test(s.tweet.split('\n')[0])) s.tweet = s.tweet.replace('عاجل', '#عاجل');
+    else s.tweet = s.tweet.replace(/^(\s*🚨?\s*)/, '$1#عاجل | ');
   }
   console.log('[bot] posting:', s.tweet.replace(/\n/g, ' / '), s.threadOf ? `(thread under ${s.threadOf})` : '');
   try {
@@ -622,7 +639,7 @@ async function clipRequest(state, req) {
   if (!t) { await notify('⚠️ ما لقيت التغريدة: ' + req.tweetId, { title: 'STQ' }); return; }
   const lines = t.text.split('\n').map((l) => l.trim()).filter(Boolean);
   const head = lines[0] || '';
-  const [label, rest] = head.includes('|') ? head.split('|').map((x) => x.replace(/[🔴🚨]/gu, '').replace('عاجل', '').trim()) : ['', head];
+  const [label, rest] = head.includes('|') ? head.split('|').map((x) => x.replace(/[🔴🚨]/gu, '').replace(/#?عاجل/, '').replace(/#/g, '').replace(/_/g, ' ').trim()) : ['', head];
   const body = [rest, ...lines.slice(1).filter((l) => !l.startsWith('#'))].join(' ').replace(/https?:\/\/\S+/g, '').trim();
   const story = {
     summary: body.slice(0, 120), tweet: t.text, urgent: head.includes('🚨'), clip_query: req.query, photos: true, forceX: !!req.x, _late: true,
