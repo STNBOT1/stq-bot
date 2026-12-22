@@ -207,7 +207,7 @@
   "watermark": "bug",
   "telegram": {
     "everySeconds": 30,
-    "xFallback": "urgent",
+    "xFallback": "never",
     "channels": []
   },
   "outroSound": "sama"
