@@ -11,7 +11,7 @@ const token = () => process.env.TG_BOT_TOKEN;
 const chat = () => process.env.TG_CHAT_ID;
 const enabled = () => !!(token() && chat());
 
-async function api(method, body, timeoutMs = 20000) {
+async function api(method, body, timeoutMs = 10000) {
   const ctl = new AbortController();
   const t = setTimeout(() => ctl.abort(), timeoutMs);
   try {

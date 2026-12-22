@@ -6,10 +6,16 @@ const topic = () => process.env.NTFY_TOPIC;
 const approveTopic = () => (topic() ? topic() + '-approve' : null);
 const approveUrl = (id) => `https://ntfy.sh/${approveTopic()}/publish?message=${encodeURIComponent(id)}`;
 
+let tgDownUntil = 0, tgFails = 0;
 async function notify(message, { title = 'STQ', priority = 3, click, approveId, approveLabel = '✅', editId } = {}) {
   console.log(`[notify] ${message}`);
-  if (TGB.enabled()) {
-    try { return await TGB.send(message, { title, priority, click, approveId, approveLabel, editId }); } catch (e) { console.error('[notify] telegram failed:', e.message); }
+  // Telegram down or slow: after a failure it is skipped for 3 minutes (straight to ntfy), so a hanging Telegram
+  // never holds the news up (each try could wait 20 s).
+  if (TGB.enabled() && Date.now() > tgDownUntil) {
+    try { const r = await TGB.send(message, { title, priority, click, approveId, approveLabel, editId }); tgFails = 0; return r; } catch (e) {
+      tgFails++; tgDownUntil = Date.now() + 3 * 60e3;
+      console.error(`[notify] telegram failed (${tgFails} in a row), ntfy for 3 min:`, e.message);
+    }
   }
   if (!topic()) return;
   const body = { topic: topic(), title, message, priority };
@@ -33,9 +39,10 @@ async function notify(message, { title = 'STQ', priority = 3, click, approveId, 
 }
 
 // Returns approval ids sent since `sinceSec` (unix seconds).
+let tgReadUntil = 0;
 async function readApprovals(sinceSec) {
   const ids = [];
-  if (TGB.enabled()) { try { ids.push(...(await TGB.readApprovals())); } catch (e) { console.warn('[approve] telegram read failed:', e.message); } }
+  if (TGB.enabled() && Date.now() > tgReadUntil) { try { ids.push(...(await TGB.readApprovals())); } catch (e) { tgReadUntil = Date.now() + 2 * 60e3; console.warn('[approve] telegram read failed (skipped 2 min):', e.message); } }
   return ids.concat(await readNtfyApprovals(sinceSec).catch(() => []));
 }
 
