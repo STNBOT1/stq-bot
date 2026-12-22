@@ -141,6 +141,16 @@ async function publishStory(story, { dryRun, makeVideo }) {
   }
   if (card.visual === 'people' && !card.peopleImgs) {
     card.peopleImgs = await portraits(card.people).catch(() => []);
+    // No free photo: a meeting, call or visit gets a picture of what it was about (the owner's choice);
+    // a person killed, arrested or hurt: text only, never another picture.
+    if (!card.peopleImgs.length && card.image && (card.image.query || card.image.wiki)
+      && !/اغتيال|مقتل|قتل|اعتقال|القبض|توقيف|وفاة|توفي|إصابة|اصابة|استشهاد/.test(story.tweet + ' ' + (story.summary || ''))) {
+      const im = card.image;
+      const verify = config.checkPictures === false ? null
+        : (file, name) => checkPicture(file, { subject: [im.label, im.wiki, im.query].filter(Boolean).join(' / '), story: story.summary || firstLine, name, place: card.place }, config.model);
+      const got = await topicImage(im, { verify, tag: (im.label || '').replace(/[^\w\u0600-\u06FF]+/g, '_').slice(0, 40) }).catch(() => null);
+      if (got) { card.visual = 'image'; card.peopleImgs = [{ name: im.label || card.place || '', file: got.file, credit: got.credit, logo: got.logo }]; }
+    }
     if (!card.peopleImgs.length) card.visual = 'flag'; // no free photo: flag instead of a map
   }
   // Accounts with no maps (config noMap, the football account): a map story goes out like one with no picture.
@@ -200,7 +210,7 @@ async function publishStory(story, { dryRun, makeVideo }) {
 // media: one item or a list (up to 4 photos/videos from the same post): all go in ONE standalone post (owner's choice: no quote, X would show our card next to the clip).
 const { addOutro } = require('./outro');
 const FP = require('./fingerprint');
-async function publishClip(story, media, replyTo, { dryRun, source } = {}) {
+async function publishClip(story, media, replyTo, { dryRun, source, quote, extra } = {}) {
   let list = (Array.isArray(media) ? media : [media]).slice(0, 4);
   // Last guard before posting: a photo that is a news card (often our own card reposted by someone) never goes out,
   // even from a suggestion made before this check existed.
@@ -249,23 +259,26 @@ async function publishClip(story, media, replyTo, { dryRun, source } = {}) {
   const label = videos ? '🎥 مشاهد' : (files.length > 1 ? '📸 صور' : '📸 صورة');
   // The design has no headline strip any more: the headline goes in the post text instead.
   const head = (story.card && story.card.headline) || story.summary || '';
-  const text = `${label}${where ? ' من ' + where : ''}${head ? '\n' + head : ''}${tags ? '\n' + tags : ''}`;
+  // A quote of our news post (found later): the headline is already above it, so only what is new.
+  const text = quote
+    ? `${label}${where ? ' من ' + where : ''}${extra ? '\n' + extra : ''}${tags ? '\n' + tags : ''}`
+    : `${label}${where ? ' من ' + where : ''}${head ? '\n' + head : ''}${tags ? '\n' + tags : ''}`;
   if (dryRun) {
     await notify(`🧪 تجربة: جهزت ${files.length} داخل إطارنا (ما نشرته)\n${text}\n${files.map((f) => f.path).join('\n')}`, { title: 'STQ - تجربة' });
     return { files };
   }
   let id;
   try {
-    id = await X.postWithMedia(text, files);
+    id = await X.postWithMedia(text, files, quote ? replyTo : undefined);
   } catch (e) {
     if (files.length < 2) throw e;
     // X refused the mix: post the first one alone rather than nothing.
     console.warn('[clip] several media refused, posting the first:', e.message);
-    id = await X.postWithMedia(text, files.slice(0, 1));
+    id = await X.postWithMedia(text, files.slice(0, 1), quote ? replyTo : undefined);
   }
   FP.remember(prints);
   const url = `https://x.com/${config.brand.handle.replace('@', '')}/status/${id}`;
-  await notify(`✅ نشرت ${files.length > 1 ? files.length + ' مقاطع/صور' : 'المقطع'} (تغريدة مستقلة): ${story.summary}\n${url}${source ? '\nالمصدر:\n' + source : ''}`, { title: 'STQ', click: url });
+  await notify(`✅ نشرت ${files.length > 1 ? files.length + ' مقاطع/صور' : 'المقطع'} (${quote ? 'اقتباس للخبر' : 'تغريدة مستقلة'}): ${story.summary}\n${url}${source ? '\nالمصدر:\n' + source : ''}`, { title: 'STQ', click: url });
   return { files, url, tweetId: id };
 }
 

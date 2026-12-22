@@ -37,7 +37,7 @@ const { readXAccounts } = require('./xsources');
 const TG = require('./telegram');
 // Where a clip came from: a Telegram post or an X post.
 const srcLink = (c) => c.link || `https://x.com/${c.username || 'i'}/status/${c.tweetId || ''}`;
-const { decide, isRepeat } = require('./brain');
+const { decide, isRepeat, newFact } = require('./brain');
 const TGB = require('./tg-bot');
 const { publishStory, publishClip } = require('./publish');
 const { checkClip } = require('./clipcheck');
@@ -194,8 +194,8 @@ async function lookAt(story, found) {
 function scheduleClipRetry(state, story, replyTo, hours) {
   // Videos often appear a little later: look again after 15 and 45 minutes.
   const tries = (story._clipTries || 0) + 1;
-  if (tries > 2) return;
-  state.clipRetry = (state.clipRetry || []).concat({ at: Date.now() + (tries === 1 ? 15 : 30) * MIN, story: { ...story, _clipTries: tries }, replyTo, hours });
+  if (tries > 3) return;
+  state.clipRetry = (state.clipRetry || []).concat({ at: Date.now() + [15, 30, 75][tries - 1] * MIN, story: { ...story, _clipTries: tries }, replyTo, hours });
 }
 
 // What the editor compares new items with: everything of the last 2 days (a story repeated the next day
@@ -223,7 +223,12 @@ async function suggestClips(state, story, replyTo, hours = 6) {
     const srcs = found.filter((c) => (c.items || [c.media]).some((m) => all.includes(m)));
     try {
       // The source goes in the same notification as the post (one message, not two: ntfy's daily allowance).
-      await publishClip(story, all, replyTo, { dryRun: DRY, source: srcs.map((c) => `@${c.username} ${srcLink(c)}`).join('\n') });
+      // Found later (a retry or the owner's request): the owner's choice, a quote of our news post. Its text is only
+      // "🎥 مشاهد من …" unless the footage's own post adds a new fact to what we wrote.
+      const late = !!(story._clipTries || story._late) && replyTo;
+      let extra = '';
+      if (late) extra = await newFact(story, srcs.map((c) => c.text || '')).catch(() => '');
+      await publishClip(story, all, replyTo, { dryRun: DRY, source: srcs.map((c) => `@${c.username} ${srcLink(c)}`).join('\n'), quote: late, extra });
     } catch (e) {
       await notify(`❌ فشل نشر المقطع: ${e.message}`, { title: 'STQ - خطأ', priority: 4 });
     }
@@ -577,7 +582,7 @@ async function clipRequest(state, req) {
   const [label, rest] = head.includes('|') ? head.split('|').map((x) => x.replace(/[🔴🚨]/gu, '').replace('عاجل', '').trim()) : ['', head];
   const body = [rest, ...lines.slice(1).filter((l) => !l.startsWith('#'))].join(' ').replace(/https?:\/\/\S+/g, '').trim();
   const story = {
-    summary: body.slice(0, 120), tweet: t.text, urgent: head.includes('🚨'), clip_query: req.query, photos: true, forceX: true,
+    summary: body.slice(0, 120), tweet: t.text, urgent: head.includes('🚨'), clip_query: req.query, photos: true, forceX: !!req.x, _late: true,
     _since: Date.parse(t.created_at) - 6 * 3600e3,
     card: { place: label, city: req.place || '', headline: body.split(/[.،,]/)[0].split(/\s+/).slice(0, 12).join(' '), sub: '' },
   };
