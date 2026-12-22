@@ -34,7 +34,7 @@ async function portrait(title) {
   const API = 'https://en.wikipedia.org/w/api.php?action=query&format=json&formatversion=2&redirects=1';
   const pg = (await getJson(`${API}&prop=pageimages|description&piprop=name&titles=${encodeURIComponent(title)}`)).query.pages[0];
   if (!pg || pg.missing || !pg.pageimage || !PERSON.test(pg.description || "")) return save({ title });
-  const q = await getJson(`${API}&prop=imageinfo&iiprop=url|extmetadata&iiurlwidth=600&titles=${encodeURIComponent('File:' + pg.pageimage)}`);
+  const q = await getJson(`${API}&prop=imageinfo&iiprop=url|extmetadata&iiurlwidth=1000&titles=${encodeURIComponent('File:' + pg.pageimage)}`);
   const info = q.query.pages[0].imageinfo?.[0];
   const em = info?.extmetadata || {};
   const lic = clean(em.LicenseShortName?.value);

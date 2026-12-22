@@ -24,7 +24,7 @@ async function getJson(u, tries = 3) {
 // Free licence and a usable size: returns { url, credit } or null.
 async function fileInfo(fileName, { logo } = {}) {
   const t = 'File:' + String(fileName).replace(/^File:/i, '');
-  const q = await getJson(`${COMMONS}&prop=imageinfo&iiprop=url|size|mime|extmetadata&iiurlwidth=960&titles=${encodeURIComponent(t)}`);
+  const q = await getJson(`${COMMONS}&prop=imageinfo&iiprop=url|size|mime|extmetadata&iiurlwidth=1600&titles=${encodeURIComponent(t)}`);
   const info = q.query.pages[0].imageinfo?.[0];
   if (!info) return null;
   const em = info.extmetadata || {};

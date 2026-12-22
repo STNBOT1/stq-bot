@@ -127,7 +127,11 @@ function buildHtml(it) {
   const WM = WST === 'center' ? `<div class="wm">${HANDLE}</div>`
     : `<div class="wm w${WST}">${BOX}${WST === 'bug' ? XL : ''}<span>${HANDLE}</span></div>`;
   const WMAP = WST === 'center' ? `<div class="wm wmap">${HANDLE}</div>` : WM;
-  const peopleHtml = !ppl.length ? '' : `<div class="ppl n${ppl.length}${wide ? ' wide' : ''}">${ppl.map((x) => `<figure><img src="${url(x.file)}"${x.logo ? ` style="object-fit:contain;background:${P.bg}"` : ""}>${x.logo ? "" : WM}<figcaption${capSize(capName(x.name))}>${esc(capName(x.name))}</figcaption></figure>`).join('')}${ppl.length === 2 && PH[it.link] ? `<div class="lnk">${PH[it.link]}</div>` : ''}</div>`;
+  // The football account's picture posts (the owner's choice): the photo fills the whole picture, no small framed box.
+  // A tall photo (a portrait) shows whole over a blurred, darkened copy of itself; a wide one fills edge to edge.
+  const full = PITCH && it.layout === 'visual' && ppl.length && !ppl.some((x) => x.logo);
+  const fullHtml = !full ? '' : `<div class="pf">${ppl.map((x) => `<figure><img class="bg" src="${url(x.file)}"><img class="fg" src="${url(x.file)}" onload="if(this.naturalHeight>this.naturalWidth*.9)this.parentNode.classList.add('tall')">${WM}${x.name ? `<figcaption>${esc(capName(x.name))}</figcaption>` : ''}</figure>`).join('')}</div>`;
+  const peopleHtml = full ? fullHtml : !ppl.length ? '' : `<div class="ppl n${ppl.length}${wide ? ' wide' : ''}">${ppl.map((x) => `<figure><img src="${url(x.file)}"${x.logo ? ` style="object-fit:contain;background:${P.bg}"` : ""}>${x.logo ? "" : WM}<figcaption${capSize(capName(x.name))}>${esc(capName(x.name))}</figcaption></figure>`).join('')}${ppl.length === 2 && PH[it.link] ? `<div class="lnk">${PH[it.link]}</div>` : ''}</div>`;
   const hasPin = vis && it.lat != null && it.lon != null;
   const sadu = (w, h, id) => `<svg width="${w}" height="${h}"><defs><pattern id="${id}" width="46" height="46" patternUnits="userSpaceOnUse"><rect width="46" height="46" fill="${P.ink}"/><rect width="46" height="5" fill="${P.c4}"/><rect y="41" width="46" height="5" fill="${P.c4}"/><path d="M0 41 L11.5 23 L23 41Z M23 5 L34.5 23 L46 5Z" fill="${P.c1}"/><path d="M23 12 L30 23 L23 34 L16 23Z" fill="${P.bg}"/><path d="M23 18 L26 23 L23 28 L20 23Z" fill="${P.c1}"/></pattern></defs><rect width="${w}" height="${h}" fill="url(#${id})"/></svg>`;
   const najdi = (w) => `<svg width="${w}" height="26"><defs><pattern id="nj" width="36" height="26" patternUnits="userSpaceOnUse"><path d="M0 26 L18 4 L36 26Z" fill="${P.ink}" opacity=".85"/><rect x="15" y="14" width="6" height="7" fill="${P.bg}"/></pattern></defs><rect width="${w}" height="26" fill="url(#nj)"/></svg>`;
@@ -166,6 +170,11 @@ p{margin:18px 0 0;font-size:${med ? 30 : 38}px;line-height:1.45;font-weight:700;
 .ppl .lnk{position:absolute;left:50%;top:150px;transform:translateX(-50%);width:68px;height:68px;border-radius:50%;background:${P.acc};border:4px solid ${P.bg};display:flex;align-items:center;justify-content:center;box-shadow:0 4px 12px rgba(0,0,0,.3)}
 .ppl .cr{position:absolute;left:0;right:0;top:368px;font-size:12px;line-height:1.2;color:${P.sub};opacity:.8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .flagbox{position:absolute;left:80px;top:226px;width:400px;height:300px;border:4px solid ${P.ink};overflow:hidden;opacity:var(--p);transform:translateX(calc((var(--p) - 1)*60px))}.flagbox img{width:100%;height:100%;object-fit:cover;display:block}
+.pf{position:absolute;left:0;top:0;width:${MW}px;height:720px;display:flex;direction:ltr;z-index:1}
+.pf figure{position:relative;flex:1;margin:0;overflow:hidden;background:#111}.pf figure+figure{border-left:6px solid ${P.bg}}
+.pf .bg{position:absolute;left:-40px;top:-40px;width:calc(100% + 80px);height:calc(100% + 80px);object-fit:cover;filter:blur(26px) brightness(.5)}
+.pf .fg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 30%}.pf figure.tall .fg{object-fit:contain;object-position:50% 100%}
+.pf figcaption{position:absolute;right:22px;bottom:22px;background:${P.ink};color:${P.bg};font-size:34px;font-weight:900;padding:2px 20px 8px;direction:rtl;white-space:nowrap;z-index:4}
 .ppl.wide figure{width:392px;height:290px;top:30px}.ppl.wide img{object-position:50% 50%}
 .flags2{position:absolute;left:80px;top:250px;width:400px;display:flex;gap:20px;direction:ltr;opacity:var(--p)}.flags2 img{width:190px;height:142px;object-fit:cover;border:4px solid ${P.ink}}
 .badges{position:absolute;left:28px;bottom:28px;display:flex;gap:14px;direction:ltr;z-index:4}.badges img{width:132px;height:99px;object-fit:cover;border:4px solid ${P.bg};box-shadow:0 6px 16px rgba(0,0,0,.35)}
@@ -177,7 +186,7 @@ p{margin:18px 0 0;font-size:${med ? 30 : 38}px;line-height:1.45;font-weight:700;
 .lbl{position:absolute;transform:translate(-50%,8px);background:${P.bg};color:${P.ink};border:3px solid ${P.acc};font-weight:900;font-size:32px;padding:0 14px;white-space:nowrap;opacity:var(--pin)}
 .brand{position:absolute;bottom:72px;right:80px;display:flex;align-items:center;gap:16px;direction:ltr;flex-direction:row-reverse}.box{border:5px solid ${P.ink};padding:2px 12px 6px;font-size:50px;font-weight:900;line-height:.85}.h{font-size:32px;font-weight:800}
 .date{position:absolute;bottom:76px;left:${box ? 520 : 80}px;font-size:32px;font-weight:700}.top{position:absolute;top:0;left:0;right:0;line-height:0}.bot{position:absolute;bottom:0;left:0;right:0;line-height:0}
-.frame{position:absolute;inset:0;border:8px solid ${P.acc}}${V ? `
+.frame{position:absolute;inset:0;border:8px solid ${P.acc};z-index:6;pointer-events:none}${V ? `
 .top,.bot,.tag,.place,.rule,.txt,.brand,.date,.side,.lbl,.flag{display:none!important}
 .mapbox{left:0;top:0;width:${MW}px;height:${MH}px;border:none}
 .flagbox{left:262px;top:120px;width:620px;height:465px;box-shadow:0 10px 30px rgba(0,0,0,.25)}
