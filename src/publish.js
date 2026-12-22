@@ -79,6 +79,16 @@ async function publishWithMedia(story, dir, card, dryRun) {
   return { tweetId: await X.postWithVideo(story.tweet, video), video };
 }
 
+// Saudi cities and regions with their English Wikipedia article (weather stories: the city's picture).
+const SA_CITIES = [['الرياض', 'Riyadh'], ['جدة', 'Jeddah'], ['مكة المكرمة', 'Mecca'], ['مكة', 'Mecca'], ['المدينة المنورة', 'Medina'],
+  ['الدمام', 'Dammam'], ['الخبر', 'Khobar'], ['الظهران', 'Dhahran'], ['الأحساء', 'Al-Ahsa Oasis'], ['الاحساء', 'Al-Ahsa Oasis'],
+  ['الطائف', 'Taif'], ['أبها', 'Abha'], ['ابها', 'Abha'], ['خميس مشيط', 'Khamis Mushait'], ['الباحة', 'Al Bahah'], ['جازان', 'Jazan'],
+  ['جيزان', 'Jazan'], ['نجران', 'Najran'], ['تبوك', 'Tabuk, Saudi Arabia'], ['حائل', 'Ha\'il'], ['بريدة', 'Buraidah'], ['عنيزة', 'Unaizah'],
+  ['القصيم', 'Al-Qassim Province'], ['الجوف', 'Al-Jawf Province'], ['سكاكا', 'Sakakah'], ['عرعر', 'Arar, Saudi Arabia'],
+  ['ينبع', 'Yanbu'], ['العلا', 'AlUla'], ['الجبيل', 'Jubail'], ['حفر الباطن', 'Hafar Al-Batin'], ['القريات', 'Al Qurayyat'],
+  ['عسير', 'Asir Province'], ['النماص', 'Al Namas'], ['بيشة', 'Bisha'], ['القنفذة', 'Al Qunfudhah'], ['رابغ', 'Rabigh'],
+  ['المنطقة الشرقية', 'Eastern Province, Saudi Arabia'], ['الشرقية', 'Eastern Province, Saudi Arabia'], ['السعودية', 'Riyadh']];
+
 async function publishStory(story, { dryRun, makeVideo }) {
   cleanup();
   const stamp = new Date().toISOString().replace(/[:.]/g, '-');
@@ -139,6 +149,18 @@ async function publishStory(story, { dryRun, makeVideo }) {
   }
   // A Saudi official statement with nothing to show: the first design, with the statement's headline.
   if (story.statementCard) card.layout = '';
+  // Weather (rain, floods, dust, snow...) in a Saudi city or region (the owner's order): the label is the city and the
+  // picture is that city.
+  {
+    const hay = `${story.tweet || ''} ${story.summary || ''} ${card.headline || ''}`;
+    if (/أمطار|امطار|مطر|سيول|غبار|عاصفة|عواصف|ثلوج|برد|ضباب|الأرصاد|الارصاد|حالة مطرية|رياح|صواعق|تقلبات جوية/.test(hay) && !story.media && !story.logo) {
+      const city = SA_CITIES.find(([ar]) => new RegExp(`(^|[\\s#،,.:|(«"]|[وبل])${ar}(?=$|[\\s،,.:|)»"])`, 'u').test(hay));
+      if (city) {
+        card.place = city[0]; card.visual = 'image'; delete card.peopleImgs;
+        card.image = { label: city[0], wiki: city[1], query: `${city[1]} Saudi Arabia city | ${city[1]} skyline` };
+      }
+    }
+  }
   // Oil prices and markets (the owner's order): a picture that says "oil market" at a glance — a pumpjack at
   // sunset, oil barrels, a trading screen with oil prices — never storage tanks behind a fence or a plain plant.
   {
