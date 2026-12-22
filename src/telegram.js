@@ -140,7 +140,11 @@ async function readChannels(state) {
       state.tgSince[k] = top;
       const known = new Set(pool.filter((p) => p.chan === ch.username).map((p) => p.id));
       for (const p of toPosts(msgs, ch, title)) {
+        // Posts that carry Houthi, Iranian or Hezbollah media (Al-Masirah, Tasnim...): never, from any channel.
+        if (ENEMY_MEDIA.test(p.text)) continue;
         if (ch.clips !== false && p.items.length && !known.has(p.id)) pool.push(p);
+        // "visual" channels (biased wording, good footage): only their posts with a photo or video become stories.
+        if (ch.visual && !p.items.length) continue;
         // First read: only remember where we are, old posts are not news.
         if (since && ch.news && p.text.trim() && !p.fwd) items.push(toItem(ch, p, now));
       }
@@ -152,13 +156,15 @@ async function readChannels(state) {
   return { items: items.filter(Boolean), errors };
 }
 
+const ENEMY_MEDIA = /masirah|al-?masira|قناة المسيرة|المسيرة نت|المسيرة الفضائية|@?almasirah|tasnim|تسنيم|fars ?news|وكالة فارس|press ?tv|برس ?تي|irna|إرنا|ارنا|irib|al-?alam|قناة العالم|mayadeen|الميادين|al-?manar|قناة المنار|saba ?news|وكالة سبأ|الإعلام الحربي|sepah|sepahnews|yahya saree|يحيى سريع/i;
+
 // A channel post as a news item (same shape as X account items; never "official": the owner's X accounts are).
 function toItem(ch, p, now = Date.now()) {
   const text = p.text.replace(/https?:\/\/\S+/g, '').replace(/\s+/g, ' ').trim();
   if (!text) return null;
   return {
     id: crypto.createHash('sha1').update('tg:' + p.chan + ':' + p.id).digest('hex').slice(0, 12),
-    source: p.name, official: false, trusted: !!ch.trusted, strict: !!ch.strict, mediaOk: !!ch.mediaOk,
+    source: p.name, official: false, trusted: !!ch.trusted, strict: !!ch.strict, visual: !!ch.visual, mediaOk: !!ch.mediaOk,
     title: text.slice(0, 400), summary: '', time: p.time || now, link: p.link, tg: true,
     media: ch.mediaOk ? p.items.find((m) => m.type === 'video') || p.items[0] || null : null,
     mediaAll: ch.mediaOk && p.items.length ? p.items : null,

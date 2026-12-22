@@ -38,7 +38,7 @@ async function ask(req) {
   } else if (cmd === 'add' && args[0]) {
     const username = args[0].replace(/^@/, '').replace(/^https?:\/\/t\.me\//, '').replace(/\/.*$/, '');
     const kind = (args[1] || 'both').toLowerCase();
-    if (!['news', 'clips', 'both'].includes(kind)) return console.log('النوع: news أو clips أو both');
+    if (!['news', 'clips', 'both', 'visual'].includes(kind)) return console.log('النوع: news أو clips أو both أو visual');
     if (HOUTHI_RE.test(username)) return console.log('⛔ قناة حوثية أو تابعة لإيران: ما تنضاف.');
     const r = await ask({ op: 'check', username });
     if (!r.startsWith('OK|')) return console.log(r);
@@ -47,9 +47,10 @@ async function ask(req) {
     // trusted: one report from this channel is enough to publish (like a trusted X account).
     // strict: a side of a war (an army's spokesman): its claims are always written as "says".
     // media: the channel's own photos/videos may go in our frame (checked first; never for Saudi stories).
-    mine.push({ username, name: title, news: kind !== 'clips', clips: kind !== 'news', trusted: args.includes('trusted'), strict: args.includes('strict'), mediaOk: args.includes('media') });
+    // visual: only its posts with a photo/video, rewritten fully in our words (biased wording).
+    mine.push({ username, name: title, news: kind !== 'clips', clips: kind !== 'news', visual: kind === 'visual', trusted: args.includes('trusted'), strict: args.includes('strict'), mediaOk: args.includes('media') });
     fs.writeFileSync(CHANS, JSON.stringify(mine, null, 1));
-    console.log(msg + `\n✅ انضافت (${kind === 'news' ? 'أخبار' : kind === 'clips' ? 'مقاطع' : 'أخبار ومقاطع'}). البوت يبدأ يقراها خلال دقيقة.`);
+    console.log(msg + `\n✅ انضافت (${kind === 'visual' ? 'مقاطع وصور مع صياغتنا' : kind === 'news' ? 'أخبار' : kind === 'clips' ? 'مقاطع' : 'أخبار ومقاطع'}). البوت يبدأ يقراها خلال دقيقة.`);
   } else if (cmd === 'remove' && args[0]) {
     const u = args[0].replace(/^@/, '').toLowerCase();
     const mine = readMine();
@@ -59,7 +60,7 @@ async function ask(req) {
   } else if (cmd === 'list') {
     const all = channels();
     if (!all.length) return console.log('ما فيه قنوات للحين. أضف بـ: node src/tg.js add <username>');
-    for (const c of all) console.log(`@${c.username} | ${c.name || ''} | ${[c.news && 'أخبار', c.clips !== false && 'مقاطع'].filter(Boolean).join(' + ')}${c.trusted ? ' | موثوق' : ''}${c.strict ? ' | طرف (ينقل بـ"يقول")' : ''}${c.mediaOk ? ' | صوره داخل إطارنا' : ''}`);
+    for (const c of all) console.log(`@${c.username} | ${c.name || ''} | ${[c.news && 'أخبار', c.clips !== false && 'مقاطع'].filter(Boolean).join(' + ')}${c.trusted ? ' | موثوق' : ''}${c.strict ? ' | طرف (ينقل بـ"يقول")' : ''}${c.mediaOk ? ' | صوره داخل إطارنا' : ''}${c.visual ? ' | مقاطع وصور بس' : ''}`);
   } else {
     console.log('node src/tg.js find <اسم>  |  add <username> [news|clips|both] [media] [trusted] [strict]  |  remove <username>  |  list');
   }
