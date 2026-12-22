@@ -67,9 +67,34 @@ function segment(src, overlay, out, { video, seconds }) {
   return out;
 }
 
+// Posts from before the bot kept a list of its media: find each post's folder in output/ by its time.
+function fromOutput(state) {
+  let dirs = [];
+  try {
+    dirs = fs.readdirSync(OUT).filter((d) => /^\d{4}-\d\d-\d\dT/.test(d))
+      .map((d) => ({ d, t: Date.parse(d.replace(/T(\d\d)-(\d\d)-(\d\d)-(\d+)Z$/, 'T$1:$2:$3.$4Z')) })).filter((x) => x.t);
+  } catch { return []; }
+  const known = new Set((state.dayMedia || []).map((m) => m.url));
+  const out = [];
+  for (const p of state.published || []) {
+    if (!p.url || p.skipped || known.has(p.url) || Date.now() - p.at > 24 * 3600e3) continue;
+    const near = dirs.filter((x) => x.t <= p.at + 2 * 60e3 && x.t >= p.at - 20 * 60e3).sort((a, b) => b.t - a.t)[0];
+    if (!near) continue;
+    const dir = path.join(OUT, near.d);
+    const files = fs.readdirSync(dir).filter((f) => !/source|overlay|place|anim|outro\.|\.html$/.test(f));
+    const vid = files.filter((f) => f.endsWith('.mp4')).map((f) => path.join(dir, f)).sort((a, b) => fs.statSync(b).size - fs.statSync(a).size)[0];
+    const img = files.filter((f) => /\.(png|jpe?g)$/.test(f)).map((f) => path.join(dir, f)).sort((a, b) => fs.statSync(b).size - fs.statSync(a).size)[0];
+    const file = vid || img;
+    if (!file) continue;
+    const st = p.story || {};
+    out.push({ at: p.at, summary: p.summary, headline: p.headline || p.summary, place: (st.card && (st.card.city || st.card.place)) || '', urgent: !!st.urgent, file, video: !!vid, url: p.url });
+  }
+  return out;
+}
+
 async function makeDigest(state, { force = false } = {}) {
   const dc = config.digest || {};
-  const day = state.dayMedia || [];
+  const day = (state.dayMedia || []).concat(fromOutput(state));
   const list = day.filter((m) => Date.now() - m.at < 24 * 3600e3 && fs.existsSync(m.file));
   const seen = new Set();
   const uniq = list.filter((m) => { const k = m.summary; if (seen.has(k)) return false; seen.add(k); return true; });
@@ -86,7 +111,7 @@ async function makeDigest(state, { force = false } = {}) {
   for (const [k, p] of picks.entries()) {
     try {
       const ov = await lineCard(dir, k + 1, picks.length, p);
-      parts.push(segment(p.file, ov, path.join(dir, `s${k + 1}.mp4`), { video: p.video, seconds: p.video ? 6 : 4.5 }));
+      parts.push(segment(p.file, ov, path.join(dir, `s${k + 1}.mp4`), { video: p.video, seconds: p.video ? 7 : 5.5 }));
     } catch (e) { console.warn('[digest] part failed:', p.summary, e.message); }
   }
   await closeBrowser().catch(() => {});
