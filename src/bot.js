@@ -38,6 +38,7 @@ const TG = require('./telegram');
 // Where a clip came from: a Telegram post or an X post.
 const srcLink = (c) => c.link || `https://x.com/${c.username || 'i'}/status/${c.tweetId || ''}`;
 const { decide, isRepeat } = require('./brain');
+const TGB = require('./tg-bot');
 const { publishStory, publishClip } = require('./publish');
 const { checkClip } = require('./clipcheck');
 const X = require('./x');
@@ -58,6 +59,37 @@ async function handleApprovals(state) {
   try { ids = await readApprovals(since); } catch (e) { console.warn('[approve] read failed:', e.message); return; }
   state.approveCheck = checkedAt;
   for (const id of ids) {
+    // "✏️ تعديل" pressed on a held story: send its text to copy, and wait for the owner's version.
+    if (id.startsWith('edit:')) {
+      const hid = id.slice(5);
+      const h = state.held.find((x) => x.id === hid);
+      if (!h) { await notify('⚠️ هالخبر ما عاد موجود (نزل أو انتهى).', { title: 'STQ' }); continue; }
+      state.editWait = hid; state.editAt = Date.now();
+      await notify(`✏️ انسخ النص اللي تحت، عدّله، وأرسله هنا. أول ما يوصلني أنشره بنصّك.\n(رقم التعديل ${hid})`, { title: 'STQ - تعديل' });
+      await TGB.send(h.story.tweet, { title: 'STQ', forceReply: true }).catch(() => {});
+      continue;
+    }
+    // The owner's edited text: for the story he pressed "تعديل" on (or the one named in the message he replied to).
+    if (id.startsWith('msg:')) {
+      let m; try { m = JSON.parse(id.slice(4)); } catch { continue; }
+      // Without a reply, only within 15 minutes of pressing "تعديل", so a chat message never gets published by mistake.
+      const hid = (m.re.match(/رقم التعديل (\w+)/) || [])[1] || (Date.now() - (state.editAt || 0) < 15 * MIN ? state.editWait : null);
+      const h = hid && state.held.find((x) => x.id === hid);
+      if (!h) continue;
+      const text = m.text.trim();
+      if (text.length < 10) { await notify('⚠️ النص قصير، أرسل التغريدة كاملة.', { title: 'STQ' }); continue; }
+      state.held = state.held.filter((x) => x.id !== hid);
+      state.editWait = null;
+      h.story.tweet = text;
+      try {
+        const r = await publishStory(h.story, { dryRun: DRY, makeVideo: config.makeVideo });
+        state.published.push({ at: Date.now(), summary: h.story.summary, headline: (h.story.card || {}).headline, url: r.url, media: !!h.story.media, story: { summary: h.story.summary, tweet: h.story.tweet, card: h.story.card, urgent: h.story.urgent } });
+        if (!h.story.media && r.tweetId) await suggestClips(state, h.story, r.tweetId, h.clipHours || 6);
+      } catch (e) {
+        await notify(`❌ فشل نشر النص المعدّل: ${e.message}`, { title: 'STQ - خطأ', priority: 4 });
+      }
+      continue;
+    }
     if (id.startsWith('clip:')) {
       const c = (state.clips || []).find((x) => x.id === id);
       if (!c) continue;
@@ -304,7 +336,7 @@ async function handleStory(state, s, its, opts = {}) {
     const id = crypto.randomBytes(3).toString('hex');
     state.held.push({ id, at: now, story: s, clipHours: opts.clipHours });
     state.held = state.held.slice(-50);
-    await notify(`⏸️ ما نشرته (ادعاء حوثي): ${s.summary}\n\n${s.tweet}\n\n📰 المصادر: ${srcList(its)}\n\nإذا تبيه ينزل اضغط ✅ (رقمه ${id})`, { title: 'STQ - يحتاج إذنك', approveId: id, priority: 5 });
+    await notify(`⏸️ ما نشرته (ادعاء حوثي): ${s.summary}\n\n${s.tweet}\n\n📰 المصادر: ${srcList(its)}\n\nإذا تبيه ينزل اضغط ✅ (رقمه ${id})`, { title: 'STQ - يحتاج إذنك', approveId: id, editId: id, priority: 5 });
     return false;
   }
   // The owner's Saudi rule: anything against or negative about Saudi Arabia waits for approval,
@@ -322,7 +354,7 @@ async function handleStory(state, s, its, opts = {}) {
     const id = crypto.randomBytes(3).toString('hex');
     state.held.push({ id, at: now, story: s, clipHours: opts.clipHours });
     state.held = state.held.slice(-50);
-    await notify(`⏸️ ما نشرته (خبر يمس السعودية): ${s.summary}\n\n${s.tweet}\n\n📰 المصادر: ${srcList(its)}\n\nإذا تبيه ينزل اضغط ✅ (رقمه ${id})`, { title: 'STQ - يحتاج إذنك', approveId: id, priority: 5 });
+    await notify(`⏸️ ما نشرته (خبر يمس السعودية): ${s.summary}\n\n${s.tweet}\n\n📰 المصادر: ${srcList(its)}\n\nإذا تبيه ينزل اضغط ✅ (رقمه ${id})`, { title: 'STQ - يحتاج إذنك', approveId: id, editId: id, priority: 5 });
     return false;
   }
   if (!opts.skipVerify && !isVerified(its)) {

@@ -26,16 +26,18 @@ async function api(method, body, timeoutMs = 20000) {
 
 // One message: the title on top (unless it is plain "STQ"), the text, and buttons:
 // "✅ ..." sends the approval id back to the bot; "🔗 فتح" opens the post or the clip.
-async function send(message, { title = 'STQ', priority = 3, click, approveId, approveLabel = '✅' } = {}) {
+// editId adds "✏️ تعديل": the owner rewrites the text and the bot publishes his version.
+async function send(message, { title = 'STQ', priority = 3, click, approveId, approveLabel = '✅', editId, forceReply } = {}) {
   let text = (title && title !== 'STQ' ? `【${title}】\n` : '') + message;
   if (text.length > 4000) text = text.slice(0, 3990) + '…';
   const row = [];
   if (approveId) row.push({ text: approveLabel, callback_data: String(approveId).slice(0, 64) });
+  if (editId) row.push({ text: '✏️ تعديل', callback_data: ('edit:' + editId).slice(0, 64) });
   if (click && /^https?:\/\//.test(click)) row.push({ text: '🔗 فتح', url: click });
   await api('sendMessage', {
     chat_id: chat(), text, disable_web_page_preview: !click,
     disable_notification: priority <= 2, // low-priority notes (cost report) arrive silently
-    ...(row.length ? { reply_markup: { inline_keyboard: [row] } } : {}),
+    ...(row.length ? { reply_markup: { inline_keyboard: [row] } } : forceReply ? { reply_markup: { force_reply: true, input_field_placeholder: 'النص المعدّل' } } : {}),
   });
 }
 
@@ -43,10 +45,16 @@ async function send(message, { title = 'STQ', priority = 3, click, approveId, ap
 async function readApprovals() {
   let offset = 0;
   try { offset = JSON.parse(fs.readFileSync(OFFSET, 'utf8')).offset || 0; } catch {}
-  const ups = await api('getUpdates', { offset, timeout: 0, allowed_updates: ['callback_query'] });
+  const ups = await api('getUpdates', { offset, timeout: 0, allowed_updates: ['callback_query', 'message'] });
   const ids = [];
   for (const u of ups) {
     offset = Math.max(offset, u.update_id + 1);
+    // A text the owner wrote (his edited tweet): handed on as "msg:" + JSON, with the message it replies to.
+    const m = u.message;
+    if (m && String(m.chat && m.chat.id) === String(chat()) && m.text && !m.text.startsWith('/')) {
+      ids.push('msg:' + JSON.stringify({ text: m.text, re: (m.reply_to_message && m.reply_to_message.text) || '' }));
+      continue;
+    }
     const q = u.callback_query;
     if (!q || String((q.message && q.message.chat && q.message.chat.id) || '') !== String(chat())) continue;
     ids.push(String(q.data || '').trim());

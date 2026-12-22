@@ -6,10 +6,10 @@ const topic = () => process.env.NTFY_TOPIC;
 const approveTopic = () => (topic() ? topic() + '-approve' : null);
 const approveUrl = (id) => `https://ntfy.sh/${approveTopic()}/publish?message=${encodeURIComponent(id)}`;
 
-async function notify(message, { title = 'STQ', priority = 3, click, approveId, approveLabel = '✅' } = {}) {
+async function notify(message, { title = 'STQ', priority = 3, click, approveId, approveLabel = '✅', editId } = {}) {
   console.log(`[notify] ${message}`);
   if (TGB.enabled()) {
-    try { return await TGB.send(message, { title, priority, click, approveId, approveLabel }); } catch (e) { console.error('[notify] telegram failed:', e.message); }
+    try { return await TGB.send(message, { title, priority, click, approveId, approveLabel, editId }); } catch (e) { console.error('[notify] telegram failed:', e.message); }
   }
   if (!topic()) return;
   const body = { topic: topic(), title, message, priority };
