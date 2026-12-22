@@ -1,0 +1,185 @@
+// Live match updates for the football account (config "live"): goals, red cards, yellow cards and the final
+// score, read from ESPN's free public scoreboard (no key, no cost). Each event becomes one post, written by
+// Claude in the account's voice from the facts ESPN gives (never more), with the scorer's free photo when
+// there is one; the bot then looks for the goal's video on Telegram like for any story.
+//
+// config.live = {
+//   leagues: ["ksa.1", "eng.1", ...]        ESPN league codes to watch
+//   allMatches: ["ksa.1"]                   leagues where every match is covered; elsewhere only bigClubs
+//   bigClubs: ["Real Madrid", ...]          ESPN team names (part of the name is enough)
+//   cards: ["ksa.1"]                        leagues where yellow cards are posted (red cards: everywhere covered)
+//   maxPerDay: 120                          live posts a day (separate from the news limit)
+// }
+const Anthropic = require('@anthropic-ai/sdk');
+const config = require('./config');
+const cost = require('./cost');
+
+const client = new Anthropic({ apiKey: (process.env.ANTHROPIC_API_KEY || '').trim() });
+const BASE = 'https://site.api.espn.com/apis/site/v2/sports/soccer';
+const MIN = 60e3;
+
+const ymd = (d) => d.toISOString().slice(0, 10).replace(/-/g, '');
+
+async function scoreboard(league) {
+  const now = new Date();
+  // Late kick-offs run past midnight UTC: early in the UTC day, yesterday's list too.
+  const days = [ymd(now)];
+  if (now.getUTCHours() < 6) days.push(ymd(new Date(now - 24 * 3600e3)));
+  const out = [];
+  for (const d of days) {
+    const r = await fetch(`${BASE}/${league}/scoreboard?dates=${d}`, { signal: AbortSignal.timeout(20000), headers: { 'User-Agent': 'Mozilla/5.0' } });
+    if (!r.ok) throw new Error(`ESPN ${league} ${r.status}`);
+    const j = await r.json();
+    out.push(...(j.events || []).map((e) => ({ ...e, league, leagueName: (j.leagues && j.leagues[0] && j.leagues[0].name) || league })));
+  }
+  return out;
+}
+
+// One ESPN event -> the facts we use.
+function readMatch(e) {
+  const c = (e.competitions || [])[0] || {};
+  const side = (h) => (c.competitors || []).find((x) => x.homeAway === h) || {};
+  const H = side('home'), A = side('away');
+  const st = (c.status || e.status || {}).type || {};
+  const teams = { [H.id]: (H.team || {}).displayName, [A.id]: (A.team || {}).displayName };
+  const byTeamId = (id) => teams[id] || '';
+  return {
+    id: String(e.id), league: e.league, leagueName: e.leagueName,
+    home: (H.team || {}).displayName || '', away: (A.team || {}).displayName || '',
+    hs: Number(H.score || 0), as: Number(A.score || 0),
+    state: st.state, completed: !!st.completed, statusText: st.shortDetail || st.detail || '',
+    details: (c.details || []).map((d, i) => ({
+      key: `${(d.type || {}).id || ''}:${(d.clock || {}).value || ''}:${((d.athletesInvolved || [])[0] || {}).id || i}`,
+      type: (d.type || {}).text || '', minute: (d.clock || {}).displayValue || '',
+      team: byTeamId((d.team || {}).id), player: ((d.athletesInvolved || [])[0] || {}).displayName || '',
+      goal: !!d.scoringPlay, own: !!d.ownGoal, pen: !!d.penaltyKick, shootout: !!d.shootout,
+      red: !!d.redCard, yellow: !!d.yellowCard,
+    })),
+  };
+}
+
+const L = () => config.live || {};
+function covered(m) {
+  const cfg = L();
+  if ((cfg.allMatches || []).includes(m.league)) return true;
+  const big = (cfg.bigClubs || []).map((s) => s.toLowerCase());
+  return [m.home, m.away].some((t) => big.some((b) => t.toLowerCase().includes(b)));
+}
+
+// What happened since we last looked: new goals/cards and the final whistle.
+function newEvents(m, seen) {
+  const out = [];
+  const cards = (L().cards || []).includes(m.league);
+  for (const d of m.details) {
+    if (seen.keys.includes(d.key) || d.shootout) continue;
+    seen.keys.push(d.key);
+    if (d.goal) out.push({ kind: 'goal', d });
+    else if (d.red) out.push({ kind: 'red', d });
+    else if (d.yellow && cards) out.push({ kind: 'yellow', d });
+  }
+  // The team whose score went up (an own goal is listed under the player, of the other team): from the
+  // score change when exactly one goal is new, else the team ESPN lists.
+  const goals = out.filter((e) => e.kind === 'goal');
+  if (goals.length === 1 && seen.hs != null) {
+    if (m.hs > seen.hs && m.as === seen.as) goals[0].scoring = m.home;
+    else if (m.as > seen.as && m.hs === seen.hs) goals[0].scoring = m.away;
+  }
+  for (const g of goals) if (!g.scoring) g.scoring = g.d.own ? (g.d.team === m.home ? m.away : m.home) : g.d.team;
+  seen.hs = m.hs; seen.as = m.as;
+  if (m.completed && !seen.final) { seen.final = true; out.push({ kind: 'final' }); }
+  return out;
+}
+
+const SCHEMA = {
+  type: 'object',
+  properties: {
+    tweet: { type: 'string' }, summary: { type: 'string' }, headline: { type: 'string' },
+    player_wiki: { type: 'string' }, player_ar: { type: 'string' }, clip_query: { type: 'string' }, hashtags_ok: { type: 'boolean' },
+  },
+  required: ['tweet', 'summary', 'headline', 'player_wiki', 'player_ar', 'clip_query', 'hashtags_ok'],
+  additionalProperties: false,
+};
+const WRITER = `You write live match updates for "STQ FC", a Saudi Arabic football account on X, from facts given as JSON (from a live scoreboard). The facts are all you know: never add a fact, a quote, an assist, a record or a stat that is not given.
+Names the way Saudi fans write them: الهلال، النصر، الاتحاد، الأهلي، الشباب، الاتفاق، القادسية، التعاون، ريال مدريد، برشلونة، مانشستر سيتي، ليفربول، أرسنال، تشيلسي، مانشستر يونايتد، بايرن ميونخ، باريس سان جيرمان، يوفنتوس، إنتر ميلان، ميلان. Players in their usual Arabic spelling (Cristiano Ronaldo -> كريستيانو رونالدو). Competition in Arabic (Saudi Pro League -> دوري روشن السعودي).
+tweet (under 240 characters):
+- goal: first line "⚽ هدف <scoring team>!" (excitement welcome, e.g. "⚽ هدددف للهلال!"), then a line "<player> <minute>" (add "(ركلة جزاء)" for a penalty; for an own goal write "(بالخطأ في مرماه)"); the team in the first line is always scoring_team), then the score line.
+- red: first line "🟥 طرد | <player> (<player_team>) <minute>", then the score line.
+- yellow: first line "🟨 إنذار | <player> (<player_team>) <minute>", then the score line. Calm, no excitement line.
+- final: first line "⏱️ نهاية المباراة", then the score line, then, if there were goals, "الأهداف: <player minute، ...>" for each team (only from the facts).
+- The score line is always «<home team> <home score> - <away score> <away team>» in that order (home first), with the numbers exactly as given.
+- After that, for a goal, a red card or a final with a winner, you may add ONE short line in light Saudi dialect with the feeling of the stands (vary it, e.g. "المدرج ولّع 🔥", "ريمونتادا في الطريق؟", "ثلاث نقاط ذهبية 💪"); never mock a club or a player.
+- Last line: 1-2 hashtags: the clubs (#الهلال #النصر) or the competition (#دوري_روشن). Never #السعودية.
+summary: one short Arabic line of the event (for duplicate checks). headline: the event in a few Arabic words.
+player_wiki: the exact English Wikipedia title of the player (e.g. "Aleksandar Mitrović"), "" for the final or if unsure. player_ar: the player's Arabic name, "" for the final.
+clip_query: for a goal, words to find its video in Telegram posts: the scorer's Arabic name OR his common short name OR the two clubs, separated by " OR " (e.g. "ميتروفيتش OR هدف الهلال"); "" otherwise.`;
+
+async function write(m, ev) {
+  const facts = {
+    event: ev.kind, competition: m.leagueName, home: m.home, away: m.away, home_score: m.hs, away_score: m.as,
+    ...(ev.d ? { player: ev.d.player, player_team: ev.d.team, minute: ev.d.minute, penalty: ev.d.pen, own_goal: ev.d.own, ...(ev.scoring ? { scoring_team: ev.scoring } : {}) } : {}),
+    ...(ev.kind === 'final' ? { goals: m.details.filter((d) => d.goal && !d.shootout).map((d) => ({ player: d.player, team: d.team, minute: d.minute, penalty: d.pen, own_goal: d.own })) } : {}),
+  };
+  const res = await client.messages.create({
+    model: config.model, max_tokens: 1500,
+    output_config: { effort: 'low', format: { type: 'json_schema', schema: SCHEMA } },
+    system: [{ type: 'text', text: WRITER, cache_control: { type: 'ephemeral' } }],
+    messages: [{ role: 'user', content: JSON.stringify(facts) }],
+  });
+  cost.claude(res.usage, 'live');
+  if (res.stop_reason !== 'end_turn') throw new Error('writer stopped: ' + res.stop_reason);
+  return JSON.parse(res.content.filter((b) => b.type === 'text').map((b) => b.text).join(''));
+}
+
+let busy = false;
+let nextAt = 0;
+// post(story) is the bot's own posting (publish, remember, look for the video). Returns nothing.
+async function tick(state, post) {
+  const cfg = L();
+  if (!cfg.leagues || !cfg.leagues.length || busy || Date.now() < nextAt) return;
+  busy = true;
+  try {
+    state.live = state.live || {};
+    let playing = false;
+    for (const lg of cfg.leagues) {
+      let events = [];
+      try { events = await scoreboard(lg); } catch (e) { console.warn('[live]', e.message); continue; }
+      for (const e of events) {
+        const m = readMatch(e);
+        if (!covered(m) || m.state === 'pre') continue;
+        if (m.state === 'in') playing = true;
+        let seen = state.live[m.id];
+        if (!seen) {
+          // First look at a match already going (or over) when the bot starts: remember what is there,
+          // post only what happens from now on.
+          seen = state.live[m.id] = { at: Date.now(), keys: m.details.map((d) => d.key), final: m.completed, hs: m.hs, as: m.as };
+          continue;
+        }
+        seen.at = Date.now();
+        for (const ev of newEvents(m, seen)) {
+          const day = new Date().toISOString().slice(0, 10);
+          state.liveDaily = state.liveDaily || {};
+          if ((state.liveDaily[day] || 0) >= (cfg.maxPerDay || 120)) { console.log('[live] daily limit reached'); break; }
+          try {
+            const w = await write(m, ev);
+            const people = w.player_wiki && ev.kind !== 'final' ? [{ name: w.player_ar || ev.d.player, wiki: w.player_wiki, role: '', role_iso: '' }] : [];
+            const story = {
+              live: true, tweet: w.tweet, summary: w.summary, urgent: false, speaker: 'media_report', reply: '',
+              clip_query: ev.kind === 'goal' ? w.clip_query : '',
+              card: { place: '', iso: '', iso2: '', city: '', lat: null, lon: null, headline: w.headline, sub: '', link: '',
+                visual: people.length ? 'people' : 'flag', people, image: { wiki: '', query: '', logo: false, label: '' } },
+            };
+            console.log(`[live] ${m.home} ${m.hs}-${m.as} ${m.away}: ${ev.kind}`, ev.d ? `${ev.d.player} ${ev.d.minute}` : '');
+            await post(story);
+            state.liveDaily[day] = (state.liveDaily[day] || 0) + 1;
+          } catch (err) { console.warn('[live] post failed:', err.message); }
+        }
+      }
+    }
+    // Forget matches older than 2 days.
+    for (const [id, s] of Object.entries(state.live)) if (Date.now() - s.at > 48 * 3600e3) delete state.live[id];
+    // Every minute while a covered match is on, every 5 minutes otherwise.
+    nextAt = Date.now() + (playing ? 1 : 5) * MIN;
+  } finally { busy = false; }
+}
+
+module.exports = { tick, readMatch, newEvents, covered };

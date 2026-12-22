@@ -60,15 +60,14 @@
   ],
   "xEverySeconds": 30,
   "xAccounts": [],
-  "clipSearch": false,
-  "autoClips": false,
+  "clipSearch": true,
+  "autoClips": true,
   "autoClipMinScore": 3,
   "clipAccounts": [],
   "terms": {},
   "clipStyle": "c",
   "cardLayout": "visual",
   "noMap": true,
-  "noPictureCard": true,
   "outroSound": "fc",
   "clipAllowWatermark": true,
   "prices": {
@@ -97,5 +96,46 @@
     "c1": "#1f7a3a",
     "slogan": "ما نجنبك هدف.",
     "theme": "pitch"
+  },
+  "live": {
+    "leagues": [
+      "ksa.1",
+      "ksa.kings.cup",
+      "afc.champions",
+      "eng.1",
+      "esp.1",
+      "ita.1",
+      "ger.1",
+      "fra.1",
+      "uefa.champions",
+      "uefa.europa"
+    ],
+    "allMatches": [
+      "ksa.1",
+      "ksa.kings.cup",
+      "afc.champions"
+    ],
+    "bigClubs": [
+      "Real Madrid",
+      "Barcelona",
+      "Atletico Madrid",
+      "Manchester City",
+      "Liverpool",
+      "Arsenal",
+      "Chelsea",
+      "Manchester United",
+      "Tottenham",
+      "Bayern Munich",
+      "Borussia Dortmund",
+      "Paris Saint-Germain",
+      "Juventus",
+      "Internazionale",
+      "AC Milan",
+      "Napoli"
+    ],
+    "cards": [
+      "ksa.1"
+    ],
+    "maxPerDay": 120
   }
 }

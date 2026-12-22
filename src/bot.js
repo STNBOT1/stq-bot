@@ -234,7 +234,8 @@ async function findClips(story, hours) {
 async function lookAt(story, found) {
   const all = found.length;
   // Short clips only (long ones are usually compilations), never ours, never Houthi or TV/agency accounts.
-  found = found.filter((c) => c.username.toLowerCase() !== 'stq_sa' && !/stq_sa/i.test(c.text) && !BAD_SOURCE.test(c.username + ' ' + c.name) && !isHouthiClaim(c.text)
+  const me = config.brand.handle.replace('@', '').toLowerCase();
+  found = found.filter((c) => c.username.toLowerCase() !== 'stq_sa' && c.username.toLowerCase() !== me && !/stq_sa/i.test(c.text) && !c.text.toLowerCase().includes(me) && !BAD_SOURCE.test(c.username + ' ' + c.name) && !isHouthiClaim(c.text)
     // Posted after the first report of the event (minus 30 min): older posts are about something else.
     && (!story._since || Date.parse(c.created_at) >= story._since - 30 * MIN));
   // Short clips only (long ones are usually compilations).
@@ -290,7 +291,7 @@ async function suggestClips(state, story, replyTo, hours = 6) {
   if (!config.clipSearch) return;
   if (!story.clip_query) { console.log('[clips] no clip search for:', story.summary); return; }
   // Attacks on or interceptions over Saudi Arabia: no clip search at all (old or enemy footage is too risky here).
-  if ((story.card && story.card.iso) === 'sa' || /السعودية|الرياض|جدة|أرامكو|ارامكو|aramco|saudi/i.test(story.tweet + ' ' + story.clip_query)) {
+  if (config.editor !== 'sport' && ((story.card && story.card.iso) === 'sa' || /السعودية|الرياض|جدة|أرامكو|ارامكو|aramco|saudi/i.test(story.tweet + ' ' + story.clip_query))) {
     console.log('[clips] Saudi story, no clips:', story.summary);
     return;
   }
@@ -834,6 +835,8 @@ async function tick(state) {
       await require('./digest').maybeDigest(state).catch((e) => console.error('[digest]', e));
     })().finally(() => { clipBusy = false; store.save(state); });
   }
+  // Live matches (football account): on the side too, every minute while a covered match is on.
+  if (config.live) require('./live').tick(state, (st) => postLive(state, st)).catch((e) => console.error('[live]', e));
   const now = Date.now();
   const { items, errors } = await readAll(config.feeds);
   const xs = await readXAccounts(config.xAccounts, state, config.xEverySeconds || 60);
@@ -911,6 +914,22 @@ async function tick(state) {
     if (await handleStory(state, s, its, { day })) posted++;
     store.save(state);
   }
+}
+
+// A live match update (src/live.js): posted like a story (the scorer's photo if free, else words only),
+// remembered so the editor does not post the same goal or result again from the news feeds, then the goal's
+// video is looked for on Telegram.
+async function postLive(state, s) {
+  try {
+    const r = await publishStory(s, { dryRun: DRY, makeVideo: false });
+    if (r.skipped) return;
+    state.published.push({ at: Date.now(), summary: s.summary, headline: s.card.headline, url: r.url, live: true, story: { summary: s.summary, tweet: s.tweet, card: s.card, urgent: false } });
+    state.published = state.published.slice(-300);
+    if (s.clip_query) await suggestClips(state, s, r.tweetId, 1);
+  } catch (e) {
+    console.error('[live] publish failed:', e);
+    await notify(`❌ فشل نشر تحديث مباراة: ${s.summary}\nالسبب: ${e.message}`, { title: 'STQ - خطأ', priority: 3 });
+  } finally { store.save(state); }
 }
 
 async function main() {
