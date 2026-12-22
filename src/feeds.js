@@ -10,6 +10,9 @@ const parser = new Parser({
 
 const clean = (s) => String(s || '').replace(/&nbsp;/g, ' ').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
 
+// Blocked publishers (the owner's list).
+const BLOCKED = () => ['الوقائع الإخبارية', 'الوقائع الاخبارية', ...((require('./config').blockedSources) || [])];
+
 // Google News feeds end every title with " - <publisher>". Use that publisher as the source,
 // so one outlet seen through two feeds still counts as ONE source when verifying.
 const OFFICIAL_PUBLISHERS = /واس|وكالة الأنباء السعودية|Saudi Press Agency|SPA/i;
@@ -35,6 +38,8 @@ async function readFeed(feed) {
       if (g.publisher) source = g.publisher;
       official = official || (g.publisher ? OFFICIAL_PUBLISHERS.test(g.publisher) : false);
       if (feed.officialOnly && !official) return null;
+      // Sites the owner blocked (they relay Houthi claims): config blockedSources, plus the ones below.
+      if (g.publisher && BLOCKED().some((b) => g.publisher.includes(b))) return null;
     }
     const when = Date.parse(it.isoDate || it.pubDate || '') || null;
     const key = it.guid || it.link || title;
