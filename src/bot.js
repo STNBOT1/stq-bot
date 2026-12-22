@@ -530,7 +530,8 @@ async function handleStory(state, s, its, opts = {}) {
     if (idOf(rootUrl) && now - parent.at < 24 * 3600e3) {
       root = rootUrl;
       const tail = state.published.filter((p) => p.url && (p.url === rootUrl || p.root === rootUrl)).pop();
-      s.threadOf = idOf((tail || parent).url) || idOf(rootUrl);
+      // Quote (default): always the event's first post. Reply mode: under the latest post of the thread.
+      s.threadOf = config.threadMode === 'reply' ? idOf((tail || parent).url) || idOf(rootUrl) : idOf(rootUrl);
     }
   }
   console.log('[bot] posting:', s.tweet.replace(/\n/g, ' / '), s.threadOf ? `(thread under ${s.threadOf})` : '');

@@ -44,7 +44,13 @@ let replyNext = null;
 function threadUnder(id) { replyNext = id || null; }
 function extra(quoteId) {
   const o = quoteId ? { quote_tweet_id: quoteId } : {};
-  if (replyNext) { o.reply = { in_reply_to_tweet_id: replyNext }; replyNext = null; }
+  // The owner's choice: an update QUOTES the first post of the event (a full post in the timeline, more reach);
+  // config threadMode "reply" puts it under it instead.
+  if (replyNext) {
+    if (require('./config').threadMode === 'reply') o.reply = { in_reply_to_tweet_id: replyNext };
+    else if (!o.quote_tweet_id) o.quote_tweet_id = replyNext;
+    replyNext = null;
+  }
   return o;
 }
 
