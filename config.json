@@ -214,7 +214,7 @@
   "textOnlyUrgentOnly": true,
   "threads": true,
   "digest": {
-    "enabled": true,
+    "enabled": false,
     "hourRiyadh": 0,
     "stories": 6,
     "voice": "owner"
