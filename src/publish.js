@@ -88,7 +88,7 @@ async function publishStory(story, { dryRun, makeVideo }) {
   // checked against the words of the story and its sources, not only the editor's choice.
   {
     const words = `${story.tweet || ''} ${story._src || ''}`;
-    const isCall = /اتصال(?:اً|ا)?\s*هاتف|اتصالاً|اتصالا|اتصال\b|مكالمة|هاتفيا|هاتفياً|phone call|call with|spoke by phone|telephone/i.test(words);
+    const isCall = /اتصال(?:اً|ا)?\s*هاتف|اتصال|مكالمة|هاتفيا|هاتفياً|phone call|call with|spoke by phone|telephone/i.test(words);
     const isMeet = /يلتقي|التقى|لقاء|يستقبل|استقبل|اجتماع|يجتمع|اجتمع|زيارة|يزور|زار|يصل إلى|وصل إلى|مباحثات|محادثات رسمية|قمة|met with|meeting|visit|received/i.test(words);
     if (card.link === 'call' && !isCall) card.link = isMeet ? 'meeting' : '';
     else if (card.link === 'meeting' && isCall && !isMeet) card.link = 'call';
