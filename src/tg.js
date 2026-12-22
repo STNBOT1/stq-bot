@@ -46,7 +46,8 @@ async function ask(req) {
     const mine = readMine().filter((c) => c.username.toLowerCase() !== username.toLowerCase());
     // trusted: one report from this channel is enough to publish (like a trusted X account).
     // strict: a side of a war (an army's spokesman): its claims are always written as "says".
-    mine.push({ username, name: title, news: kind !== 'clips', clips: kind !== 'news', trusted: args.includes('trusted'), strict: args.includes('strict') });
+    // media: the channel's own photos/videos may go in our frame (checked first; never for Saudi stories).
+    mine.push({ username, name: title, news: kind !== 'clips', clips: kind !== 'news', trusted: args.includes('trusted'), strict: args.includes('strict'), mediaOk: args.includes('media') });
     fs.writeFileSync(CHANS, JSON.stringify(mine, null, 1));
     console.log(msg + `\n✅ انضافت (${kind === 'news' ? 'أخبار' : kind === 'clips' ? 'مقاطع' : 'أخبار ومقاطع'}). البوت يبدأ يقراها خلال دقيقة.`);
   } else if (cmd === 'remove' && args[0]) {
@@ -58,8 +59,8 @@ async function ask(req) {
   } else if (cmd === 'list') {
     const all = channels();
     if (!all.length) return console.log('ما فيه قنوات للحين. أضف بـ: node src/tg.js add <username>');
-    for (const c of all) console.log(`@${c.username} | ${c.name || ''} | ${[c.news && 'أخبار', c.clips !== false && 'مقاطع'].filter(Boolean).join(' + ')}${c.trusted ? ' | موثوق' : ''}${c.strict ? ' | طرف (ينقل بـ"يقول")' : ''}`);
+    for (const c of all) console.log(`@${c.username} | ${c.name || ''} | ${[c.news && 'أخبار', c.clips !== false && 'مقاطع'].filter(Boolean).join(' + ')}${c.trusted ? ' | موثوق' : ''}${c.strict ? ' | طرف (ينقل بـ"يقول")' : ''}${c.mediaOk ? ' | صوره داخل إطارنا' : ''}`);
   } else {
-    console.log('node src/tg.js find <اسم>  |  add <username> [news|clips|both]  |  remove <username>  |  list');
+    console.log('node src/tg.js find <اسم>  |  add <username> [news|clips|both] [media] [trusted] [strict]  |  remove <username>  |  list');
   }
 })();
