@@ -139,6 +139,16 @@ async function publishStory(story, { dryRun, makeVideo }) {
   }
   // A Saudi official statement with nothing to show: the first design, with the statement's headline.
   if (story.statementCard) card.layout = '';
+  // Oil prices and markets (the owner's order): a picture that says "oil market" at a glance — a pumpjack at
+  // sunset, oil barrels, a trading screen with oil prices — never storage tanks behind a fence or a plain plant.
+  {
+    const hay = `${card.place || ''} ${card.headline || ''} ${story.tweet || ''} ${story.summary || ''}`;
+    if (/(أسواق|اسواق|أسعار|اسعار|سعر|برميل|برنت|خام|أوبك|اوبك)[^\n]{0,25}(النفط|الخام|برنت)|برنت|أوبك\+?|اوبك/.test(hay)
+      && ['image', 'flag', 'map'].includes(card.visual) && !story.media && !story.logo) {
+      card.visual = 'image'; delete card.peopleImgs;
+      card.image = { label: 'أسواق النفط', wiki: '', query: 'oil pumpjack sunset | crude oil barrels | oil price trading screen | Brent crude oil' };
+    }
+  }
   // The thing the story is about (an organisation's logo, a railway, a passport...), looked up like a person would.
   if (card.visual === 'image' && !card.peopleImgs) {
     const im = card.image || {};
