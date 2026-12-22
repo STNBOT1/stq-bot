@@ -274,6 +274,9 @@ async function offerCoalitionMedia(state, cm, dup, s) {
   }
 }
 
+// Where a held story came from, for the owner (names of the feeds/accounts, each once).
+const srcList = (its) => [...new Set(its.map((i) => i.source + (i.username ? ' (@' + i.username + ')' : '')))].join('، ') || 'غير معروف';
+
 // One story from the editor: Houthi rule, verification, publish, clip suggestions. Returns true if posted.
 async function handleStory(state, s, its, opts = {}) {
   const now = Date.now();
@@ -301,7 +304,7 @@ async function handleStory(state, s, its, opts = {}) {
     const id = crypto.randomBytes(3).toString('hex');
     state.held.push({ id, at: now, story: s, clipHours: opts.clipHours });
     state.held = state.held.slice(-50);
-    await notify(`⏸️ ما نشرته (ادعاء حوثي): ${s.summary}\n\n${s.tweet}\n\nإذا تبيه ينزل اضغط ✅ (رقمه ${id})`, { title: 'STQ - يحتاج إذنك', approveId: id, priority: 5 });
+    await notify(`⏸️ ما نشرته (ادعاء حوثي): ${s.summary}\n\n${s.tweet}\n\n📰 المصادر: ${srcList(its)}\n\nإذا تبيه ينزل اضغط ✅ (رقمه ${id})`, { title: 'STQ - يحتاج إذنك', approveId: id, priority: 5 });
     return false;
   }
   // The owner's Saudi rule: anything against or negative about Saudi Arabia waits for approval,
@@ -319,7 +322,7 @@ async function handleStory(state, s, its, opts = {}) {
     const id = crypto.randomBytes(3).toString('hex');
     state.held.push({ id, at: now, story: s, clipHours: opts.clipHours });
     state.held = state.held.slice(-50);
-    await notify(`⏸️ ما نشرته (خبر يمس السعودية): ${s.summary}\n\n${s.tweet}\n\nإذا تبيه ينزل اضغط ✅ (رقمه ${id})`, { title: 'STQ - يحتاج إذنك', approveId: id, priority: 5 });
+    await notify(`⏸️ ما نشرته (خبر يمس السعودية): ${s.summary}\n\n${s.tweet}\n\n📰 المصادر: ${srcList(its)}\n\nإذا تبيه ينزل اضغط ✅ (رقمه ${id})`, { title: 'STQ - يحتاج إذنك', approveId: id, priority: 5 });
     return false;
   }
   if (!opts.skipVerify && !isVerified(its)) {
