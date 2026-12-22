@@ -194,7 +194,13 @@ async function makeDigest(state, { force = false } = {}) {
   const uniq = list.filter((m) => { const k = m.summary; if (seen.has(k)) return false; seen.add(k); return true; }).sort((a, b) => a.at - b.at);
   if (uniq.length < 3 && !force) { console.log('[digest] too few stories with media:', uniq.length); return null; }
   if (!uniq.length) throw new Error('ما فيه أخبار بصور أو مقاطع آخر 24 ساعة');
-  const events = await pickDigest(uniq, Math.min(dc.stories || 7, uniq.length));
+  // The editor groups and picks; if that fails, the day's most important posts by hand (urgent and videos first).
+  let events = await pickDigest(uniq.slice(-80), Math.min(dc.stories || 6, uniq.length)).catch((e) => { console.warn('[digest] editor failed:', e.message); return []; });
+  if (!events.length) {
+    events = [...uniq].sort((a, b) => (b.urgent - a.urgent) || (b.video - a.video) || (b.at - a.at)).slice(0, dc.stories || 6)
+      .map((p) => ({ place: p.place, line: String(p.headline || p.summary).slice(0, 70), say: String(p.summary || p.headline), posts: [p] }));
+    console.log('[digest] picked by hand:', events.length);
+  }
   if (!events.length) throw new Error('ما قدرت أختار الأخبار');
   const label = dayLabel();
   const dir = path.join(OUT, 'digest-' + riyadhDate(Date.now() - 3600e3));

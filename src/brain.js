@@ -246,7 +246,7 @@ async function pickDigest(list, n) {
   const user = list.map((p, i) => `${i + 1}. [${new Date(p.at + 3 * 3600e3).toISOString().slice(11, 16)}]${p.urgent ? ' [urgent]' : ''}${p.video ? ' [video]' : ''} ${p.place ? p.place + ' | ' : ''}${p.headline || p.summary} — ${String(p.tweet || p.summary || '').replace(/\s+/g, ' ').slice(0, 260)}`).join('\n');
   const response = await client.messages.create({
     model: config.model,
-    max_tokens: 6000,
+    max_tokens: 16000,
     output_config: { effort: 'low', format: { type: 'json_schema', schema: { type: 'object', properties: {
       events: { type: 'array', items: { type: 'object', properties: {
         ns: { type: 'array', items: { type: 'integer' } }, place: { type: 'string' }, line: { type: 'string' }, say: { type: 'string' },
@@ -260,8 +260,10 @@ Our wording always: ميليشيا الحوثي الإرهابية for the Houth
     messages: [{ role: 'user', content: user }],
   });
   cost.claude(response.usage, 'brain');
+  console.log(`[digest] editor: ${response.stop_reason}, ${list.length} post(s)`);
   if (response.stop_reason !== 'end_turn') return [];
   const r = JSON.parse(response.content.filter((b) => b.type === 'text').map((b) => b.text).join(''));
+  console.log(`[digest] editor picked ${(r.events || []).length} event(s)`);
   return (r.events || []).map((e) => ({ ...e, posts: (e.ns || []).map((k) => list[k - 1]).filter(Boolean) }))
     .filter((e) => e.posts.length).slice(0, n);
 }
