@@ -20,9 +20,10 @@ const SCHEMA = {
     graphic: { type: 'boolean' },
     news_card: { type: 'boolean' },
     enemy_media: { type: 'boolean' },
+    big_logo: { type: 'boolean' },
     reason: { type: 'string' },
   },
-  required: ['shows_event', 'logo_or_watermark', 'compilation', 'graphic', 'news_card', 'enemy_media', 'reason'],
+  required: ['shows_event', 'logo_or_watermark', 'compilation', 'graphic', 'news_card', 'enemy_media', 'big_logo', 'reason'],
   additionalProperties: false,
 };
 
@@ -78,6 +79,7 @@ Answer strictly:
 - compilation: does it look like several different clips stitched together (different places, lighting or camera styles between frames, split screens, collage)?
 - graphic: dead or badly wounded people visible?
 - news_card: is it a designed news graphic rather than a real camera shot: a card with a headline written on a plain or patterned background, a flag, a map, an infographic, a breaking-news template, or a screenshot of a post? (Any such card, including one marked @STQ_sa or with a Najdi/sadu border, is true.)
+- big_logo: is a channel or outlet logo/watermark LARGE or in the MIDDLE of the picture (e.g. a big "الجديد" across the centre)? A small logo in a corner is false.
 - enemy_media: any logo, watermark or on-screen name of Houthi, Iranian or Hezbollah media (Tasnim / تسنيم, Fars / فارس, IRNA, Press TV, IRIB, Al-Alam / العالم, Al-Mayadeen / الميادين, Al-Masirah / المسيرة, Saba / سبأ, Al-Manar / المنار, the Houthi "military media" / الإعلام الحربي, IRGC / Sepah News)?
 - reason: one short Arabic line.` },
       ],
@@ -88,7 +90,8 @@ Answer strictly:
   // The owner's choice (config clipAllowWatermark): a channel logo is allowed, it stays visible (we never hide it).
   const logoOk = !!require('./config').clipAllowWatermark;
   // Houthi, Iranian or Hezbollah media: never (the owner's rule), even when channel logos are allowed.
-  const ok = j.shows_event && !j.enemy_media && (logoOk || !j.logo_or_watermark) && !j.compilation && !j.graphic && !j.news_card;
+  // A big logo across the middle (the owner's choice): skipped, a cleaner clip or the photo goes out instead.
+  const ok = j.shows_event && !j.enemy_media && !j.big_logo && (logoOk || !j.logo_or_watermark) && !j.compilation && !j.graphic && !j.news_card;
   return { ok, reason: j.reason, logo: j.logo_or_watermark, card: j.news_card };
 }
 
