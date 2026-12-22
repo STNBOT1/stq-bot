@@ -15,10 +15,31 @@ const config = require('./config');
 const cost = require('./cost');
 
 const client = new Anthropic({ apiKey: (process.env.ANTHROPIC_API_KEY || '').trim() });
-const BASE = 'https://site.api.espn.com/apis/site/v2/sports/soccer';
+// The same scoreboard is served from several ESPN hosts; some refuse servers' addresses (403), so each is tried
+// in turn with a browser's headers, and the one that worked is used first next time.
+const HOSTS = ['https://site.api.espn.com', 'https://site.web.api.espn.com', 'http://site.api.espn.com'];
+let hostFirst = 0;
+const HEADERS = {
+  'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36',
+  Accept: 'application/json, text/plain, */*', 'Accept-Language': 'en-US,en;q=0.9',
+  Origin: 'https://www.espn.com', Referer: 'https://www.espn.com/',
+};
 const MIN = 60e3;
 
 const ymd = (d) => d.toISOString().slice(0, 10).replace(/-/g, '');
+
+async function getBoard(league, day) {
+  const errs = [];
+  for (let k = 0; k < HOSTS.length; k++) {
+    const i = (hostFirst + k) % HOSTS.length;
+    try {
+      const r = await fetch(`${HOSTS[i]}/apis/site/v2/sports/soccer/${league}/scoreboard?dates=${day}`, { signal: AbortSignal.timeout(20000), headers: HEADERS });
+      if (r.ok) { hostFirst = i; return r.json(); }
+      errs.push(`${HOSTS[i].replace(/^https?:\/\//, '')} ${r.status}`);
+    } catch (e) { errs.push(`${HOSTS[i].replace(/^https?:\/\//, '')} ${e.message}`); }
+  }
+  throw new Error(`ESPN ${league}: ${errs.join(', ')}`);
+}
 
 async function scoreboard(league) {
   const now = new Date();
@@ -27,9 +48,7 @@ async function scoreboard(league) {
   if (now.getUTCHours() < 6) days.push(ymd(new Date(now - 24 * 3600e3)));
   const out = [];
   for (const d of days) {
-    const r = await fetch(`${BASE}/${league}/scoreboard?dates=${d}`, { signal: AbortSignal.timeout(20000), headers: { 'User-Agent': 'Mozilla/5.0' } });
-    if (!r.ok) throw new Error(`ESPN ${league} ${r.status}`);
-    const j = await r.json();
+    const j = await getBoard(league, d);
     out.push(...(j.events || []).map((e) => ({ ...e, league, leagueName: (j.leagues && j.leagues[0] && j.leagues[0].name) || league })));
   }
   return out;
@@ -140,9 +159,10 @@ async function tick(state, post) {
   try {
     state.live = state.live || {};
     let playing = false;
+    const failed = [];
     for (const lg of cfg.leagues) {
       let events = [];
-      try { events = await scoreboard(lg); } catch (e) { console.warn('[live]', e.message); continue; }
+      try { events = await scoreboard(lg); } catch (e) { failed.push(e.message); continue; }
       for (const e of events) {
         const m = readMatch(e);
         if (!covered(m) || m.state === 'pre') continue;
@@ -175,6 +195,7 @@ async function tick(state, post) {
         }
       }
     }
+    if (failed.length) console.warn(`[live] ${failed.length}/${cfg.leagues.length} leagues not read: ${failed[0]}`);
     // Forget matches older than 2 days.
     for (const [id, s] of Object.entries(state.live)) if (Date.now() - s.at > 48 * 3600e3) delete state.live[id];
     // Every minute while a covered match is on, every 5 minutes otherwise.
@@ -183,3 +204,15 @@ async function tick(state, post) {
 }
 
 module.exports = { tick, readMatch, newEvents, covered };
+
+// Check from the server: node src/live.js  -> what ESPN answers for each league (today's matches).
+if (require.main === module) {
+  (async () => {
+    for (const lg of L().leagues || []) {
+      try {
+        const ev = await scoreboard(lg);
+        console.log(`✅ ${lg}: ${ev.length} مباراة اليوم (${HOSTS[hostFirst]})` + ev.slice(0, 3).map((e) => { const m = readMatch(e); return `\n   ${m.home} ${m.hs}-${m.as} ${m.away} [${m.statusText}]`; }).join(''));
+      } catch (e) { console.log(`❌ ${e.message}`); }
+    }
+  })();
+}

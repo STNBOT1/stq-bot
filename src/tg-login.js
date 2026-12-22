@@ -12,7 +12,7 @@ const { SESSION } = require('./telegram');
 const id = Number((process.env.TG_API_ID || '').trim());
 const hash = (process.env.TG_API_HASH || '').trim();
 if (!id || !hash) {
-  console.log('⚠️ ما لقيت TG_API_ID و TG_API_HASH في ملف .env. اكتب: nano /opt/stq-bot/.env وأضفهم.');
+  console.log(`⚠️ ما لقيت TG_API_ID و TG_API_HASH في ملف .env. اكتب: nano ${require('path').join(__dirname, '..', '.env')} وأضفهم.`);
   process.exit(1);
 }
 const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
