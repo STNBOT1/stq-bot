@@ -160,26 +160,8 @@
       "official": true
     },
     {
-      "username": "IDF",
-      "name": "الجيش الإسرائيلي",
-      "official": true,
-      "strict": true
-    },
-    {
-      "username": "DefenceU",
-      "name": "وزارة الدفاع الأوكرانية",
-      "official": true,
-      "strict": true
-    },
-    {
       "username": "spokespersonyem",
       "name": "الناطق الرسمي للقوات المسلحة اليمنية",
-      "trusted": true,
-      "noMedia": true
-    },
-    {
-      "username": "YemenAFMedia",
-      "name": "المركز الإعلامي للقوات المسلحة اليمنية",
       "trusted": true,
       "noMedia": true
     }
