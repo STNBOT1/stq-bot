@@ -301,13 +301,17 @@ async function publishClip(story, media, replyTo, { dryRun, source, quote, extra
   const tags = story.tweet.split('\n').filter((l) => l.trim().startsWith('#')).pop() || '';
   // Hashtags now sit inside the text (the owner's choice): the place keeps its tag in the clip post too.
   const whereTag = where && story.tweet.includes('#' + where.replace(/\s+/g, '_')) ? '#' + where.replace(/\s+/g, '_') : where;
-  const label = videos ? '🎥 مشاهد' : (files.length > 1 ? '📸 صور' : '📸 صورة');
+  // Strikes on the Houthis by our side (the owner's choice): fire and target marks on the label.
+  const hit = /الحوثي/.test(`${story.tweet} ${story.summary}`) && /استهداف|يستهدف|تستهدف|غارة|غارات|قصف|تدمير|يدمر|تدمر|ضربة|ضربات|مقتل|تحييد/.test(`${story.tweet} ${story.summary}`)
+    && story.speaker !== 'houthi';
+  const label = (videos ? (hit ? '🎥🔥 مشاهد' : '🎥 مشاهد') : (files.length > 1 ? '📸 صور' : '📸 صورة')) + '';
+  const aim = hit ? ' 🎯' : '';
   // The design has no headline strip any more: the headline goes in the post text instead.
   const head = (story.card && story.card.headline) || story.summary || '';
   // A quote of our news post (found later): the headline is already above it, so only what is new.
   const text = quote
-    ? `${label}${where ? ' من ' + whereTag : ''}${extra ? '\n' + extra : ''}${tags ? '\n' + tags : ''}`
-    : `${label}${where ? ' من ' + whereTag : ''}${head ? '\n' + head : ''}${tags ? '\n' + tags : ''}`;
+    ? `${label}${where ? ' من ' + whereTag : ''}${aim}${extra ? '\n' + extra : ''}${tags ? '\n' + tags : ''}`
+    : `${label}${where ? ' من ' + whereTag : ''}${aim}${head ? '\n' + head : ''}${tags ? '\n' + tags : ''}`;
   if (dryRun) {
     await notify(`🧪 تجربة: جهزت ${files.length} داخل إطارنا (ما نشرته)\n${text}\n${files.map((f) => f.path).join('\n')}`, { title: 'STQ - تجربة' });
     return { files };
