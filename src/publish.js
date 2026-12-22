@@ -146,7 +146,7 @@ async function publishStory(story, { dryRun, makeVideo }) {
     if (/(أسواق|اسواق|أسعار|اسعار|سعر|برميل|برنت|خام|أوبك|اوبك)[^\n]{0,25}(النفط|الخام|برنت)|برنت|أوبك\+?|اوبك/.test(hay)
       && ['image', 'flag', 'map'].includes(card.visual) && !story.media && !story.logo) {
       card.visual = 'image'; delete card.peopleImgs;
-      card.image = { label: 'أسواق النفط', wiki: '', query: 'crude oil barrels | oil barrels stacked | oil drums | oil pumpjack sunset' };
+      card.image = { label: 'أسواق النفط', wiki: '', query: 'crude oil barrels | oil pumpjack sunset' };
       // Up or down: the arrow (green up, red down) and the figure (a percent, or the price in dollars).
       const up = /ارتفاع|ارتفع|ترتفع|يرتفع|صعود|تصعد|يصعد|مكاسب|تقفز|قفز|زيادة|أعلى مستوى|اعلى مستوى/.test(hay);
       const down = /انخفاض|انخفض|تنخفض|ينخفض|تراجع|يتراجع|تتراجع|هبوط|تهبط|يهبط|خسائر|خسارة|أدنى مستوى|ادنى مستوى/.test(hay);
@@ -157,6 +157,14 @@ async function publishStory(story, { dryRun, makeVideo }) {
         card.trendText = pct ? `${up ? '+' : '-'}${pct[1].replace(/[,٫]/, '.')}%` : usd ? `$${usd[1].replace(/[,٫]/, '.')}` : '';
       }
     }
+  }
+  // Oil markets: our own drawing (black barrels before a price line, red down, green up) instead of a photo search.
+  if (card.image && card.image.label === 'أسواق النفط' && !card.peopleImgs) {
+    try {
+      fs.mkdirSync(dir, { recursive: true });
+      const f = await require('./render').oilArt(card.trend, path.join(dir, 'oil.png'));
+      card.peopleImgs = [{ name: 'أسواق النفط', file: f, credit: '' }];
+    } catch (e) { console.warn('[publish] oil picture failed:', e.message); }
   }
   // The thing the story is about (an organisation's logo, a railway, a passport...), looked up like a person would.
   if (card.visual === 'image' && !card.peopleImgs) {

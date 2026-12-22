@@ -459,6 +459,54 @@ async function closeBrowser() {
 }
 
 // Any page as a 1280x720 PNG (the nightly digest's title and headline overlays). Exposes our font, colours and logo.
+// Our own oil-market picture (the owner's choice, no photo rights needed): black oil barrels in front of a
+// glowing price chart, red when oil fell, green when it rose.
+async function oilArt(trend, file) {
+  const up = trend === 'up';
+  const col = up ? '#22c55e' : trend === 'down' ? '#ef4444' : '#f59e0b';
+  // A jagged market line that ends high (up) or low (down).
+  const pts = [];
+  const flat = trend !== 'up' && trend !== 'down';
+  // A clear trend from start to end (high to low when it fell), with market wiggles on top.
+  const y0 = up ? 600 : flat ? 330 : 130, y1 = up ? 130 : flat ? 330 : 560;
+  let seed = 7, wob = 0;
+  const rnd = () => { seed = (seed * 9301 + 49297) % 233280; return seed / 233280; };
+  for (let k = 0; k <= 64; k++) {
+    const x = k * 20;
+    wob = wob * 0.55 + (rnd() - 0.5) * 70;
+    const y = Math.max(70, Math.min(650, y0 + (y1 - y0) * (k / 64) + wob));
+    pts.push(`${x},${y.toFixed(0)}`);
+  }
+  const line = pts.join(' ');
+  const barrel = (x, y, w, h, tilt = 0) => `<g transform="translate(${x},${y}) rotate(${tilt})">
+<rect x="0" y="${h * 0.06}" width="${w}" height="${h * 0.88}" fill="url(#bod)"/>
+${[0.3, 0.7].map((r) => `<ellipse cx="${w / 2}" cy="${h * r}" rx="${w / 2}" ry="${w * 0.09}" fill="none" stroke="#000" stroke-opacity=".55" stroke-width="7"/><ellipse cx="${w / 2}" cy="${h * r - 5}" rx="${w / 2}" ry="${w * 0.09}" fill="none" stroke="#fff" stroke-opacity=".12" stroke-width="3"/>`).join('')}
+<ellipse cx="${w / 2}" cy="${h * 0.94}" rx="${w / 2}" ry="${w * 0.12}" fill="#050608"/>
+<ellipse cx="${w / 2}" cy="${h * 0.06}" rx="${w / 2}" ry="${w * 0.12}" fill="url(#top)" stroke="#2a2f38" stroke-width="3"/>
+<ellipse cx="${w * 0.68}" cy="${h * 0.05}" rx="${w * 0.07}" ry="${w * 0.03}" fill="#0b0d10"/>
+</g>`;
+  const body = `<svg width="1280" height="720" viewBox="0 0 1280 720">
+<defs>
+<radialGradient id="bg" cx="50%" cy="45%" r="75%"><stop offset="0" stop-color="#1c2330"/><stop offset="1" stop-color="#07090d"/></radialGradient>
+<linearGradient id="bod" x1="0" x2="1"><stop offset="0" stop-color="#05070a"/><stop offset=".22" stop-color="#2b323d"/><stop offset=".32" stop-color="#5b6573"/><stop offset=".42" stop-color="#20262f"/><stop offset=".8" stop-color="#0c0f14"/><stop offset="1" stop-color="#030405"/></linearGradient>
+<linearGradient id="top" x1="0" x2="1" y1="0" y2="1"><stop offset="0" stop-color="#3a4250"/><stop offset="1" stop-color="#0e1116"/></linearGradient>
+<filter id="glow" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="9" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+<filter id="blur"><feGaussianBlur stdDeviation="2.5"/></filter>
+</defs>
+<rect width="1280" height="720" fill="url(#bg)"/>
+${Array.from({ length: 13 }, (_, k) => `<line x1="${k * 100}" y1="0" x2="${k * 100}" y2="720" stroke="#fff" stroke-opacity=".05"/>`).join('')}
+${Array.from({ length: 8 }, (_, k) => `<line x1="0" y1="${k * 100}" x2="1280" y2="${k * 100}" stroke="#fff" stroke-opacity=".05"/>`).join('')}
+<g filter="url(#blur)" opacity=".95"><polyline points="${line}" fill="none" stroke="${col}" stroke-width="7" filter="url(#glow)" stroke-linejoin="round"/></g>
+<polyline points="${line} 1300,720 0,720" fill="${col}" fill-opacity=".07"/>
+<ellipse cx="660" cy="690" rx="420" ry="34" fill="#000" opacity=".7"/>
+${barrel(800, 300, 230, 380, 0)}
+${barrel(640, 250, 250, 430, 0)}
+${barrel(400, 200, 300, 500, 0)}
+<text x="550" y="520" text-anchor="middle" font-family="Arial, sans-serif" font-weight="700" font-size="92" fill="#f3f4f6" letter-spacing="6">OIL</text>
+</svg>`;
+  return htmlShot(body, '', file, { transparent: false });
+}
+
 async function htmlShot(body, css, file, { transparent = true } = {}) {
   const hf = file.replace(/\.png$/, '.html');
   fs.writeFileSync(hf, `<!DOCTYPE html><html><head><meta charset="utf-8"><style>@font-face{font-family:Cairo;src:url(${url(FONT)});font-weight:200 1000}
@@ -473,4 +521,4 @@ html,body{margin:0;background:transparent;font-family:Cairo}#c{width:1280px;heig
   } finally { await pg.close(); fs.rmSync(hf, { force: true }); }
 }
 
-module.exports = { htmlShot: retryOnCrash(htmlShot), P, HANDLE, logoHtml, renderImage: retryOnCrash(renderImage), renderVideo: retryOnCrash(renderVideo), composeVideo, renderOverlay: retryOnCrash(renderOverlay), composeMedia, closeBrowser };
+module.exports = { oilArt: retryOnCrash(oilArt), htmlShot: retryOnCrash(htmlShot), P, HANDLE, logoHtml, renderImage: retryOnCrash(renderImage), renderVideo: retryOnCrash(renderVideo), composeVideo, renderOverlay: retryOnCrash(renderOverlay), composeMedia, closeBrowser };
