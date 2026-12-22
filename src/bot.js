@@ -509,7 +509,10 @@ async function handleStory(state, s, its, opts = {}) {
       }
     }
     // A channel the owner marked instant (e.g. the Yemeni army's media centre): every post goes out (the owner's rule).
-    if ((dup || dup2) && its.some((i) => i.instant)) console.log('[bot] instant channel: posted even though close to', (dup || dup2).summary);
+    // Only a NEW post of it (under 30 minutes old, its link never published): an old post read again (the channel
+    // re-added, a restart) is never posted twice.
+    const fresh = its.some((i) => i.instant && i.time && now - i.time < 30 * 60e3 && !(state.pubLinks || []).includes(i.link));
+    if ((dup || dup2) && fresh) console.log('[bot] instant channel: posted even though close to', (dup || dup2).summary);
     else if (dup || dup2) {
       const d = dup || dup2;
       console.log(`[bot] already published${dup2 ? ' (same event, nothing new)' : ''}, skipped:`, s.summary, '~', d.summary);
@@ -534,7 +537,9 @@ async function handleStory(state, s, its, opts = {}) {
   s._src = its.map((i) => i.title).join(' ').slice(0, 2000);
   // The owner's choice: coalition posts carry no hashtags (no #السعودية / #الرياض), the label says it.
   // Never a Saudi hashtag (the owner's choice): drop #السعودية, #الرياض and other Saudi places, keep the rest.
-  s.tweet = s.tweet.replace(/#(?:ال)?(?:سعودية|السعودية|المملكة\S*|رياض|الرياض|جدة|مكة\S*|المدينة_المنورة|الدمام|الشرقية|جازان|جيزان|نجران|أبها|ابها|عسير|تبوك|الطائف|القصيم|حائل|الخبر|الظهران|ينبع|الجوف|الباحة)(?=\s|$)/gu, '').replace(/[ \t]+$/gm, '').replace(/\n+$/, '');
+  // The word stays, only the # goes ("أمطار على #الباحة" -> "أمطار على الباحة"); a line of tags alone goes.
+  s.tweet = s.tweet.replace(/#((?:ال)?(?:سعودية|السعودية|المملكة\S*|رياض|الرياض|جدة|مكة\S*|المدينة_المنورة|الدمام|الشرقية|جازان|جيزان|نجران|أبها|ابها|عسير|تبوك|الطائف|القصيم|حائل|الخبر|الظهران|ينبع|الجوف|الباحة))(?=[\s.،,:|]|$)/gu, (m, w) => w.replace(/_/g, ' '))
+    .split('\n').filter((l) => !/^\s*((?:ال)?(?:سعودية|السعودية|المملكة|الرياض|جدة)\s*)+$/u.test(l)).join('\n').replace(/[ \t]+$/gm, '').replace(/\n+$/, '');
   // Coalition posts: only Yemeni place hashtags stay (the owner's choice: #تعز, #الحديدة...), nothing else.
   if (s.speaker === 'coalition') s.tweet = s.tweet.split('\n').map((l) => (/^\s*(#\S+\s*)+$/.test(l)
     ? l.split(/\s+/).filter((t) => YEMEN_TAGS.has(t)).join(' ') : l)).filter((l) => l.trim()).join('\n').trim();
@@ -665,6 +670,7 @@ async function handleStory(state, s, its, opts = {}) {
       return false;
     }
     dayMedia(state, s, r);
+    state.pubLinks = [...(state.pubLinks || []), ...its.map((i) => i.link).filter(Boolean)].slice(-500);
     state.published.push({ at: now, summary: s.summary, headline: s.card.headline, url: r.url, root, media: !!s.media, story: { summary: s.summary, tweet: s.tweet, card: s.card, urgent: s.urgent } });
     state.published = state.published.slice(-300);
     if (!s.media) {
