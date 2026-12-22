@@ -534,6 +534,14 @@ async function handleStory(state, s, its, opts = {}) {
       s.threadOf = config.threadMode === 'reply' ? idOf((tail || parent).url) || idOf(rootUrl) : idOf(rootUrl);
     }
   }
+  // The owner's choice (reach): urgent news carries #عاجل on its hashtag line.
+  if (s.urgent && config.urgentTag !== false && !/#عاجل/.test(s.tweet)) {
+    const lines = s.tweet.split('\n');
+    const last = lines[lines.length - 1];
+    if (/^\s*#\S+(\s+#\S+)*\s*$/.test(last)) lines[lines.length - 1] = '#عاجل ' + last.trim();
+    else lines.push('#عاجل');
+    s.tweet = lines.join('\n');
+  }
   console.log('[bot] posting:', s.tweet.replace(/\n/g, ' / '), s.threadOf ? `(thread under ${s.threadOf})` : '');
   try {
     if (s.threadOf && !DRY) X.threadUnder(s.threadOf);
