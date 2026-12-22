@@ -19,10 +19,6 @@ const PENDING = path.join(store.DIR, 'digest.json');
 const W = 1280, H = 720, FPS = 30;
 const esc = (t) => String(t || '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const run = (args) => execFileSync(ffmpeg, ['-loglevel', 'error', '-y', ...args], { stdio: ['ignore', 'ignore', 'pipe'], timeout: 300000 });
-function hasAudio(f) {
-  try { execFileSync(ffmpeg, ['-hide_banner', '-i', f], { stdio: ['ignore', 'ignore', 'pipe'] }); } catch (e) { return /Audio:/.test(String(e.stderr || '')); }
-  return false;
-}
 
 // The day the digest is about: midnight Riyadh closes the day before.
 function dayLabel(at = Date.now() - 3600e3) {
@@ -54,7 +50,7 @@ async function lineCard(dir, i, total, e) {
   return htmlShot(body, css, path.join(dir, `line${i}.png`));
 }
 
-// ---- the voice: a Saudi Arabic voice reads each story (free Edge read-aloud voice); without it, music only.
+// ---- the voice: a Saudi Arabic narrator (free Edge read-aloud voice), used when the owner asks for it.
 async function speak(text, file) {
   const { MsEdgeTTS, OUTPUT_FORMAT } = require('msedge-tts');
   const tts = new MsEdgeTTS({ connectionTimeoutMs: 15000, synthesisTimeoutMs: 60000 });
@@ -69,96 +65,102 @@ async function speak(text, file) {
   if (!fs.existsSync(file) || fs.statSync(file).size < 2000) throw new Error('no audio');
   return file;
 }
-function duration(f) {
-  try { execFileSync(ffmpeg, ['-hide_banner', '-i', f], { stdio: ['ignore', 'ignore', 'pipe'] }); } catch (e) {
-    const m = String(e.stderr || '').match(/Duration: (\d+):(\d+):([\d.]+)/);
-    if (m) return +m[1] * 3600 + +m[2] * 60 + +m[3];
-  }
-  return 0;
+function probeText(f, extra = []) {
+  return String(require('child_process').spawnSync(ffmpeg, ['-hide_banner', '-i', f, ...extra], { encoding: 'utf8', timeout: 120000 }).stderr || '');
 }
-
-// A soft news bed under the whole video (made here, no rights needed): a low pulse and a slow pad.
-function musicBed(file, seconds) {
-  const b = 0.6;
-  const pad = [[110, 164.8, 220], [98, 146.8, 196], [87.3, 130.8, 174.6], [98, 146.8, 196]];
-  const bar = 4 * b;
-  const chord = (k) => pad[k].map((f) => `sin(2*PI*${f}*t)`).join('+');
-  const sel = pad.map((_, k) => `between(mod(t\\,${(bar * 4).toFixed(3)})\\,${(bar * k).toFixed(3)}\\,${(bar * (k + 1)).toFixed(3)})*(${chord(k)})`).join('+');
-  const kick = `0.9*sin(2*PI*(55+90*exp(-mod(t\\,${b})*30))*mod(t\\,${b}))*exp(-mod(t\\,${b})*9)`;
-  const tick = `0.05*sin(2*PI*3000*t)*exp(-mod(t+${b / 2}\\,${b})*60)`;
-  run(['-f', 'lavfi', '-i', `aevalsrc=0.10*(${sel})*(0.6+0.4*sin(2*PI*0.25*t))+0.35*${kick}+${tick}:s=44100:d=${seconds.toFixed(2)}`,
-    '-af', `lowpass=f=4000,afade=t=in:d=0.6,afade=t=out:st=${Math.max(0, seconds - 1.2).toFixed(2)}:d=1.2,aformat=channel_layouts=stereo`,
-    '-c:a', 'aac', '-b:a', '128k', file]);
-  return file;
+function duration(f) {
+  const m = probeText(f).match(/Duration: (\d+):(\d+):([\d.]+)/);
+  return m ? +m[1] * 3600 + +m[2] * 60 + +m[3] : 0;
 }
 
 const FIT = `scale=${W}:${H}:force_original_aspect_ratio=increase,crop=${W}:${H},setsar=1,fps=${FPS}`;
-// One shot, d seconds: a video (looped if short) or a picture with a slow push-in (direction varies).
-function piece(src, video, d, out, k) {
-  if (video) {
-    run(['-stream_loop', '-1', '-t', d.toFixed(2), '-i', src, '-vf', `${FIT},format=yuv420p`, '-an', '-t', d.toFixed(2),
-      '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '22', '-r', String(FPS), out]);
-  } else {
-    const fr = Math.round(d * FPS);
-    const pan = [`x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)'`, `x='(iw-iw/zoom)*on/${fr}':y='ih/2-(ih/zoom/2)'`, `x='(iw-iw/zoom)*(1-on/${fr})':y='ih/2-(ih/zoom/2)'`][k % 3];
-    run(['-loop', '1', '-t', d.toFixed(2), '-i', src, '-vf', `scale=${W * 2}:${H * 2}:force_original_aspect_ratio=increase,crop=${W * 2}:${H * 2},zoompan=z='1.04+0.08*on/${fr}':${pan}:d=${fr}:s=${W}x${H}:fps=${FPS},setsar=1,format=yuv420p`,
-      '-t', d.toFixed(2), '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '22', '-r', String(FPS), out]);
-  }
+// One shot, d seconds: a video (looped if short) or a still picture (the owner's choice: no camera moves).
+function piece(src, video, d, out) {
+  const inp = video ? ['-stream_loop', '-1', '-t', d.toFixed(2), '-i', src] : ['-loop', '1', '-t', d.toFixed(2), '-i', src];
+  run([...inp, '-vf', `${FIT},format=yuv420p`, '-an', '-t', d.toFixed(2), '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '22', '-r', String(FPS), out]);
   return out;
 }
 
-// One event: its footage cut together (up to 3 shots, videos first), our band on top, the narrator's voice.
-function segment(dir, k, e, overlay, voice) {
+// One event: its footage cut together (up to 3 shots, videos first), our band on top, its part of the narration.
+function segment(dir, k, e, overlay, voice, { own } = {}) {
   const vd = voice ? duration(voice) : 0;
-  const D = Math.min(16, Math.max(4.5, vd + 0.9));
+  const D = own ? Math.max(3, vd + 0.2) : Math.min(16, Math.max(4.5, vd + 0.9));
   const media = [...new Map(e.posts.map((p) => [p.file, p])).values()].sort((a, b) => b.video - a.video).slice(0, D > 8 ? 3 : 2);
   const shot = D / media.length;
-  const shots = media.map((m, j) => piece(m.file, m.video, shot + 0.05, path.join(dir, `p${k}-${j}.mp4`), k + j));
+  const shots = media.map((m, j) => piece(m.file, m.video, shot + 0.05, path.join(dir, `p${k}-${j}.mp4`)));
   const out = path.join(dir, `s${k}.mp4`);
-  const vIn = shots.flatMap((f) => ['-i', f]);
   const cat = shots.map((_, j) => `[${j}:v]`).join('') + `concat=n=${shots.length}:v=1:a=0[b]`;
   const ov = shots.length;
   const aIn = voice ? ['-i', voice] : ['-f', 'lavfi', '-t', D.toFixed(2), '-i', 'anullsrc=r=44100:cl=stereo'];
-  run([...vIn, '-loop', '1', '-t', D.toFixed(2), '-i', overlay, ...aIn,
+  const delay = voice && !own ? 'adelay=350|350,' : '';
+  run([...shots.flatMap((f) => ['-i', f]), '-loop', '1', '-t', D.toFixed(2), '-i', overlay, ...aIn,
     '-filter_complex', `${cat};[${ov}:v]scale=${W}:${H},format=rgba[o];[b][o]overlay=0:0,format=yuv420p,trim=0:${D.toFixed(2)},setpts=PTS-STARTPTS[v];` +
-      `[${ov + 1}:a]aresample=44100,aformat=sample_fmts=fltp:channel_layouts=stereo,adelay=350|350,apad,atrim=0:${D.toFixed(2)}[a]`,
+      `[${ov + 1}:a]aresample=44100,aformat=sample_fmts=fltp:channel_layouts=stereo,${delay}apad,atrim=0:${D.toFixed(2)}[a]`,
     '-map', '[v]', '-map', '[a]', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '22', '-r', String(FPS), '-c:a', 'aac', '-b:a', '128k', out]);
   return { file: out, d: D };
 }
 
-// The title: short (the owner wants a fast start), a quick pull-back and the narrator's opening.
-function titleSegment(dir, png, voice) {
+// The title: short and still (the owner wants a fast start), with its part of the narration if any.
+function titleSegment(dir, png, voice, { own } = {}) {
   const vd = voice ? duration(voice) : 0;
-  const D = Math.max(1.8, Math.min(3, vd + 0.4));
-  const fr = Math.round(D * FPS);
+  const D = own ? Math.max(1.5, vd + 0.1) : Math.max(1.8, Math.min(3, vd + 0.4));
   const out = path.join(dir, 's0.mp4');
   const aIn = voice ? ['-i', voice] : ['-f', 'lavfi', '-t', D.toFixed(2), '-i', 'anullsrc=r=44100:cl=stereo'];
   run(['-loop', '1', '-t', D.toFixed(2), '-i', png, ...aIn, '-filter_complex',
-    `[0:v]scale=${W * 2}:${H * 2},zoompan=z='1.18-0.18*min(on/${Math.round(fr * 0.5)}\\,1)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=${fr}:s=${W}x${H}:fps=${FPS},setsar=1,format=yuv420p[v];` +
-    `[1:a]aresample=44100,aformat=sample_fmts=fltp:channel_layouts=stereo,apad,atrim=0:${D.toFixed(2)}[a]`,
+    `[0:v]${FIT},format=yuv420p[v];[1:a]aresample=44100,aformat=sample_fmts=fltp:channel_layouts=stereo,apad,atrim=0:${D.toFixed(2)}[a]`,
     '-map', '[v]', '-map', '[a]', '-t', D.toFixed(2), '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '22', '-r', String(FPS), '-c:a', 'aac', out]);
   return { file: out, d: D };
 }
 
-// All parts joined with real transitions (slide, wipe, circle, fade) and the music bed under the voice.
+// All parts joined with real transitions (slide, wipe, circle, fade). Music only if the owner gives a file
+// (config digest.music); by default none.
 const TRANS = ['slideleft', 'wipeleft', 'circleopen', 'slideup', 'fade', 'smoothleft', 'radial', 'wiperight'];
-function join(parts, out, bed) {
+function join(parts, out) {
   const T = 0.45;
   const ins = parts.flatMap((p) => ['-i', p.file]);
   let f = '', v = '[0:v]', a = '[0:a]', off = 0;
   for (let i = 1; i < parts.length; i++) {
     off += parts[i - 1].d - T;
-    const vo = `[v${i}]`, ao = `[a${i}]`;
-    f += `${v}[${i}:v]xfade=transition=${TRANS[(i - 1) % TRANS.length]}:duration=${T}:offset=${off.toFixed(3)}${vo};`;
-    f += `${a}[${i}:a]acrossfade=d=${T}${ao};`;
-    v = vo; a = ao;
+    f += `${v}[${i}:v]xfade=transition=${TRANS[(i - 1) % TRANS.length]}:duration=${T}:offset=${off.toFixed(3)}[v${i}];`;
+    f += `${a}[${i}:a]acrossfade=d=${T}[a${i}];`;
+    v = `[v${i}]`; a = `[a${i}]`;
   }
-  const total = parts.reduce((n, p) => n + p.d, 0) - T * (parts.length - 1);
-  musicBed(bed, total);
-  f += `[${parts.length}:a]volume=${(config.digest || {}).musicVolume || 0.35}[m];${a}volume=1.6[vo];[vo][m]amix=inputs=2:duration=first:normalize=0[af]`;
-  run([...ins, '-i', bed, '-filter_complex', f, '-map', v, '-map', '[af]', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '23', '-r', String(FPS),
-    '-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart', out]);
+  const music = (config.digest || {}).music && path.resolve(__dirname, '..', config.digest.music);
+  const withMusic = music && fs.existsSync(music);
+  if (withMusic) f += `[${parts.length}:a]volume=${(config.digest || {}).musicVolume || 0.25}[m];${a}[m]amix=inputs=2:duration=first:normalize=0[af]`;
+  else f += `${a}anull[af]`;
+  run([...ins, ...(withMusic ? ['-stream_loop', '-1', '-i', music] : []), '-filter_complex', f, '-map', v, '-map', '[af]',
+    '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '23', '-r', String(FPS), '-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart', out]);
   return out;
+}
+
+// ---- the owner's own voice: one voice note for the whole script, cut where he pauses between stories.
+const words = (t) => String(t || '').trim().split(/\s+/).filter(Boolean).length || 1;
+function splitVoice(dir, src, texts) {
+  const clean = path.join(dir, 'owner.wav');
+  // Silence at the start and end trimmed, level evened out.
+  run(['-i', src, '-af', 'aresample=44100,silenceremove=start_periods=1:start_threshold=-42dB,areverse,silenceremove=start_periods=1:start_threshold=-42dB,areverse,loudnorm=I=-16:TP=-1.5,aresample=44100',
+    '-ac', '2', clean]);
+  const total = duration(clean);
+  const err = probeText(clean, ['-af', 'silencedetect=noise=-34dB:d=0.45', '-f', 'null', '-']);
+  const sil = [];
+  const re = /silence_start: ([\d.]+)[\s\S]*?silence_end: ([\d.]+)/g;
+  let m; while ((m = re.exec(err))) sil.push((+m[1] + +m[2]) / 2);
+  const all = texts.reduce((n, t) => n + words(t), 0);
+  const cuts = [0];
+  let acc = 0;
+  for (let k = 0; k < texts.length - 1; k++) {
+    acc += words(texts[k]);
+    const want = total * acc / all;
+    const near = sil.filter((x) => x > cuts[cuts.length - 1] + 1 && Math.abs(x - want) < 3.5).sort((a, b) => Math.abs(a - want) - Math.abs(b - want))[0];
+    cuts.push(near != null ? near : want);
+  }
+  cuts.push(total);
+  return texts.map((_, k) => {
+    const f = path.join(dir, `own${k}.wav`);
+    run(['-i', clean, '-ss', cuts[k].toFixed(3), '-to', cuts[k + 1].toFixed(3), '-af', 'afade=t=in:d=0.05', f]);
+    return f;
+  });
 }
 
 // Posts from before the bot kept a list of its media: find each post's folder in output/ by its time.
@@ -186,7 +188,8 @@ function fromOutput(state) {
   return out;
 }
 
-async function makeDigest(state, { force = false } = {}) {
+// Step 1: pick the day's events and write the script.
+async function prepare(state, { force = false } = {}) {
   const dc = config.digest || {};
   const day = (state.dayMedia || []).concat(fromOutput(state));
   const list = day.filter((m) => Date.now() - m.at < 24 * 3600e3 && fs.existsSync(m.file));
@@ -194,7 +197,6 @@ async function makeDigest(state, { force = false } = {}) {
   const uniq = list.filter((m) => { const k = m.summary; if (seen.has(k)) return false; seen.add(k); return true; }).sort((a, b) => a.at - b.at);
   if (uniq.length < 3 && !force) { console.log('[digest] too few stories with media:', uniq.length); return null; }
   if (!uniq.length) throw new Error('ما فيه أخبار بصور أو مقاطع آخر 24 ساعة');
-  // The editor groups and picks; if that fails, the day's most important posts by hand (urgent and videos first).
   let events = await pickDigest(uniq.slice(-80), Math.min(dc.stories || 6, uniq.length)).catch((e) => { console.warn('[digest] editor failed:', e.message); return []; });
   if (!events.length) {
     events = [...uniq].sort((a, b) => (b.urgent - a.urgent) || (b.video - a.video) || (b.at - a.at)).slice(0, dc.stories || 6)
@@ -206,53 +208,102 @@ async function makeDigest(state, { force = false } = {}) {
   const dir = path.join(OUT, 'digest-' + riyadhDate(Date.now() - 3600e3));
   fs.rmSync(dir, { recursive: true, force: true });
   fs.mkdirSync(dir, { recursive: true });
-  // The narrator: if the voice service fails, the video still goes out with music only.
-  let voiceOk = dc.voice !== false;
-  const say = async (t, f) => {
-    if (!voiceOk) return null;
-    try { return await speak(t, f); } catch (e) { console.warn('[digest] voice failed, music only:', e.message); voiceOk = false; return null; }
-  };
+  return { events, label, dir };
+}
+
+// Step 2: the video. voice: 'owner' (his voice note, file given), 'ai' (the Arabic narrator) or 'none'.
+async function render(prep, { voice = 'none', ownFile } = {}) {
+  const { events, label, dir } = prep;
+  const own = voice === 'owner';
+  let voices = [];
+  if (own) voices = splitVoice(dir, ownFile, [OPENING, ...events.map((e) => e.say)]);
+  else if (voice === 'ai') {
+    let ok = true;
+    for (const [k, t] of [OPENING, ...events.map((e) => e.say)].entries()) {
+      if (!ok) { voices.push(null); continue; }
+      try { voices.push(await speak(t, path.join(dir, `v${k}.mp3`))); } catch (e) { console.warn('[digest] voice failed:', e.message); ok = false; voices.push(null); }
+    }
+  }
   const parts = [];
   const title = await titleCard(dir, label, events.length);
-  parts.push(titleSegment(dir, title, await say('أبرزُ أخبارِ اليوم', path.join(dir, 'v0.mp3'))));
+  parts.push(titleSegment(dir, title, voices[0], { own }));
   for (const [k, e] of events.entries()) {
     try {
       const ov = await lineCard(dir, k + 1, events.length, e);
-      parts.push(segment(dir, k + 1, e, ov, await say(e.say, path.join(dir, `v${k + 1}.mp3`))));
+      parts.push(segment(dir, k + 1, e, ov, voices[k + 1], { own }));
     } catch (err) { console.warn('[digest] part failed:', e.line, err.message); }
   }
   await closeBrowser().catch(() => {});
   if (parts.length < 2) throw new Error('ما قدرت أركّب المقاطع');
-  let video = join(parts, path.join(dir, 'digest.mp4'), path.join(dir, 'bed.m4a'));
+  let video = join(parts, path.join(dir, 'digest.mp4'));
   try { video = await addOutro(video); } catch (e) { console.warn('[digest] ending not added:', e.message); }
-  const text = `🗞️ أبرز أخبار اليوم | ${label}\n\n${events.map((e) => '▪️ ' + e.line).join('\n')}`;
-  return { video, text, events, voice: voiceOk };
+  return video;
 }
+const OPENING = 'أبرز أخبار اليوم.';
+const tweetText = (prep) => `🗞️ أبرز أخبار اليوم | ${prep.label}\n\n${prep.events.map((e) => '▪️ ' + e.line).join('\n')}`;
+const load = () => { try { return JSON.parse(fs.readFileSync(PENDING, 'utf8')); } catch { return null; } };
+const save = (d) => fs.writeFileSync(PENDING, JSON.stringify(d));
 
-async function sendDigest(state, opts) {
-  const d = await makeDigest(state, opts);
-  if (!d) return null;
-  const id = 'digest:' + Date.now().toString(36);
-  fs.writeFileSync(PENDING, JSON.stringify({ id, video: d.video, text: d.text, at: Date.now() }));
+async function sendVideo(d) {
   const mb = fs.statSync(d.video).size / 1e6;
   if (TGB.enabled() && mb < 49) {
-    await TGB.sendVideo(d.video, `🎬 جاهز: أبرز أخبار اليوم\n\nالنص المقترح:\n${d.text}\n\nإذا تبيه ينزل اضغط ✅`, { approveId: id, approveLabel: '✅ انشره' });
+    await TGB.sendVideo(d.video, `🎬 جاهز: أبرز أخبار اليوم\n\nالنص المقترح:\n${d.text}\n\nإذا تبيه ينزل اضغط ✅`, { approveId: d.id, approveLabel: '✅ انشره' });
   } else {
-    await notify(`🎬 أبرز أخبار اليوم جاهز (${mb.toFixed(0)}MB):\n${d.video}\n\n${d.text}`, { title: 'STQ - ملخص اليوم', approveId: id, approveLabel: '✅ انشره' });
+    await notify(`🎬 أبرز أخبار اليوم جاهز (${mb.toFixed(0)}MB):\n${d.video}\n\n${d.text}`, { title: 'STQ - ملخص اليوم', approveId: d.id, approveLabel: '✅ انشره' });
   }
   console.log('[digest] sent:', d.video);
+}
+
+// Nightly: with the owner's voice (default) the script goes to him first; he answers with a voice note.
+async function sendDigest(state, opts) {
+  const prep = await prepare(state, opts);
+  if (!prep) return null;
+  const id = 'digest:' + Date.now().toString(36);
+  const mode = (config.digest || {}).voice || 'owner';
+  const d = { id, at: Date.now(), events: prep.events, label: prep.label, dir: prep.dir, text: tweetText(prep) };
+  if (mode === 'owner') {
+    d.stage = 'voice'; save(d);
+    const script = [OPENING, ...prep.events.map((e, k) => `${k + 1}. ${e.say}`)].join('\n\n');
+    await notify(`🎙️ أبرز أخبار اليوم: سجّل بصوتك\n\nأرسل رسالة صوتية وحدة هنا تقرا فيها النص هذا، ووقّف ثانيتين بين كل خبر:\n\n${script}\n\n(أو اضغط الزر يطلع بصوت المذيع)`,
+      { title: 'STQ - ملخص اليوم', approveId: 'digestai:' + id.slice(7), approveLabel: '🤖 بصوت المذيع' });
+    return d;
+  }
+  d.video = await render(prep, { voice: mode });
+  d.stage = 'ready'; save(d);
+  await sendVideo(d);
   return d;
+}
+
+// The owner's voice note arrived (or "بصوت المذيع" pressed): make the video and send it.
+async function onVoice(fileId, { ai } = {}) {
+  const d = load();
+  if (!d || d.stage !== 'voice' || Date.now() - d.at > 12 * 3600e3) return false;
+  d.stage = 'rendering'; save(d);
+  await notify('⏳ وصل، أركّب المقطع الحين (دقايق).', { title: 'STQ', priority: 2 });
+  try {
+    const prep = { events: d.events, label: d.label, dir: d.dir };
+    let ownFile = null;
+    if (!ai) ownFile = await TGB.download(fileId, path.join(d.dir, 'owner-voice.ogg'));
+    d.video = await render(prep, ai ? { voice: 'ai' } : { voice: 'owner', ownFile });
+    d.stage = 'ready'; save(d);
+    await sendVideo(d);
+  } catch (e) {
+    d.stage = 'voice'; save(d);
+    console.error('[digest]', e);
+    await notify(`❌ ما قدرت أركّب المقطع: ${e.message}\nأرسل الرسالة الصوتية مرة ثانية.`, { title: 'STQ - خطأ' });
+  }
+  return true;
 }
 
 // "✅ انشره" pressed: post the video with its text.
 async function publishDigest(id, { dryRun } = {}) {
-  let d; try { d = JSON.parse(fs.readFileSync(PENDING, 'utf8')); } catch { d = null; }
-  if (!d || d.id !== id || !fs.existsSync(d.video)) { await notify('⚠️ ملخص اليوم هذا ما عاد موجود.', { title: 'STQ' }); return; }
+  const d = load();
+  if (!d || d.id !== id || !d.video || !fs.existsSync(d.video)) { await notify('⚠️ ملخص اليوم هذا ما عاد موجود.', { title: 'STQ' }); return; }
   if (d.posted) { await notify('ℹ️ ملخص اليوم نزل من قبل.', { title: 'STQ' }); return; }
   if (dryRun) { await notify('🧪 تجربة: ما نشرت ملخص اليوم.', { title: 'STQ' }); return; }
   const X = require('./x');
   const tid = await X.postWithVideo(d.text, d.video);
-  d.posted = true; fs.writeFileSync(PENDING, JSON.stringify(d));
+  d.posted = true; save(d);
   const url = `https://x.com/${config.brand.handle.replace('@', '')}/status/${tid}`;
   await notify(`✅ نشرت أبرز أخبار اليوم\n${url}`, { title: 'STQ', click: url });
 }
@@ -274,10 +325,10 @@ async function maybeDigest(state) {
   }
 }
 
-module.exports = { maybeDigest, publishDigest, makeDigest };
+module.exports = { maybeDigest, publishDigest, onVoice, prepare, render };
 
 if (require.main === module) {
   fs.mkdirSync(store.DIR, { recursive: true });
   fs.writeFileSync(NOW, '{}');
-  console.log('OK: البوت بيسوي "أبرز أخبار اليوم" الحين ويرسله لك في تيليجرام خلال دقايق.');
+  console.log('OK: البوت بيجهز "أبرز أخبار اليوم" ويرسل لك النص في تيليجرام خلال دقايق. سجّله بصوتك وأرسله رسالة صوتية.');
 }

@@ -216,6 +216,7 @@
   "digest": {
     "enabled": true,
     "hourRiyadh": 0,
-    "stories": 6
+    "stories": 6,
+    "voice": "owner"
   }
 }

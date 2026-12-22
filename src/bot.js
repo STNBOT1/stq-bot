@@ -79,6 +79,14 @@ async function handleApprovals(state) {
   try { ids = await readApprovals(since); } catch (e) { console.warn('[approve] read failed:', e.message); return; }
   state.approveCheck = checkedAt;
   for (const id of ids) {
+    // The owner's voice note for the nightly video, or "🤖 بصوت المذيع": made on the side (minutes), news goes on.
+    if (id.startsWith('voice:') || id.startsWith('digestai:')) {
+      const ai = id.startsWith('digestai:');
+      require('./digest').onVoice(ai ? null : id.slice(6), { ai }).then((used) => {
+        if (!used && !ai) notify('ℹ️ وصلتني رسالة صوتية، بس ما فيه ملخص ينتظر صوتك الحين.', { title: 'STQ', priority: 2 }).catch(() => {});
+      }).catch((e) => console.error('[digest] voice', e));
+      continue;
+    }
     // "✅ انشره" on the nightly "أبرز أخبار اليوم" video.
     if (id.startsWith('digest:')) {
       try { await require('./digest').publishDigest(id, { dryRun: DRY }); } catch (e) { await notify(`❌ فشل نشر ملخص اليوم: ${e.message}`, { title: 'STQ - خطأ' }); }

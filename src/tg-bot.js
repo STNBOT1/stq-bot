@@ -51,6 +51,11 @@ async function readApprovals() {
     offset = Math.max(offset, u.update_id + 1);
     // A text the owner wrote (his edited tweet): handed on as "msg:" + JSON, with the message it replies to.
     const m = u.message;
+    // A voice note or audio from the owner (his narration of the nightly video): "voice:" + its file id.
+    if (m && String(m.chat && m.chat.id) === String(chat()) && (m.voice || m.audio)) {
+      ids.push('voice:' + (m.voice || m.audio).file_id);
+      continue;
+    }
     if (m && String(m.chat && m.chat.id) === String(chat()) && m.text && !m.text.startsWith('/')) {
       ids.push('msg:' + JSON.stringify({ text: m.text, re: (m.reply_to_message && m.reply_to_message.text) || '' }));
       continue;
@@ -148,6 +153,15 @@ async function sendVideo(file, caption, { approveId, approveLabel = '✅' } = {}
   } finally { clearTimeout(t); }
 }
 
-module.exports = { enabled, send, sendVideo, readApprovals, setup };
+// Download a file the owner sent (a voice note) to a local path. Bots can download up to 20 MB.
+async function download(fileId, file) {
+  const f = await api('getFile', { file_id: fileId });
+  const r = await fetch(`https://api.telegram.org/file/bot${token()}/${f.file_path}`);
+  if (!r.ok) throw new Error('download ' + r.status);
+  fs.writeFileSync(file, Buffer.from(await r.arrayBuffer()));
+  return file;
+}
+
+module.exports = { enabled, send, sendVideo, download, readApprovals, setup };
 
 if (require.main === module) setup().catch((e) => { console.error('Failed:', e.message); process.exit(1); });
