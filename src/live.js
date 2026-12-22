@@ -107,7 +107,7 @@ tweet (under 240 characters):
 - yellow: first line "🟨 إنذار | <player> (<player_team>) <minute>", then the score line. Calm, no excitement line.
 - final: first line "⏱️ نهاية المباراة", then the score line, then, if there were goals, "الأهداف: <player minute، ...>" for each team (only from the facts).
 - The score line is always «<home team> <home score> - <away score> <away team>» in that order (home first), with the numbers exactly as given.
-- After that, for a goal, a red card or a final with a winner, you may add ONE short line in light Saudi dialect with the feeling of the stands (vary it, e.g. "المدرج ولّع 🔥", "ريمونتادا في الطريق؟", "ثلاث نقاط ذهبية 💪"); never mock a club or a player.
+- After that, for a goal, a red card or a final with a winner, you may add ONE short line in light Saudi dialect with the feeling of the stands (vary it, e.g. "المدرج ولّع 🔥", "ريمونتادا في الطريق؟", "ثلاث نقاط ذهبية 💪"); never mock a club or a player. Sometimes (not every post, about one in three, when it fits) that closing line is a short wise saying or football proverb that fits the moment instead, in Arabic or light Saudi dialect (e.g. "الكورة تعطي اللي يعطيها.", "اللي ما يسجّل، يتسجّل عليه.", "المباراة ما تنتهي إلا بصافرة الحكم.", "الصبر مفتاح الفرج… والنقاط الثلاث 😄", "العبرة بالخواتيم."); vary it and never invent a quote attributed to a real person.
 - Last line: 1-2 hashtags: the clubs (#الهلال #النصر) or the competition (#دوري_روشن). Never #السعودية.
 summary: one short Arabic line of the event (for duplicate checks). headline: the event in a few Arabic words.
 player_wiki: the exact English Wikipedia title of the player (e.g. "Aleksandar Mitrović"), "" for the final or if unsure. player_ar: the player's Arabic name, "" for the final.
