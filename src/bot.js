@@ -508,7 +508,9 @@ async function handleStory(state, s, its, opts = {}) {
         try { if (await isRepeat(s, near)) dup2 = near[near.length - 1]; } catch (e) { console.warn('[bot] repeat check failed:', e.message); }
       }
     }
-    if (dup || dup2) {
+    // A channel the owner marked instant (e.g. the Yemeni army's media centre): every post goes out (the owner's rule).
+    if ((dup || dup2) && its.some((i) => i.instant)) console.log('[bot] instant channel: posted even though close to', (dup || dup2).summary);
+    else if (dup || dup2) {
       const d = dup || dup2;
       console.log(`[bot] already published${dup2 ? ' (same event, nothing new)' : ''}, skipped:`, s.summary, '~', d.summary);
       // A Saudi official account (وزارة الدفاع، الخارجية…) posted photos of an event we already wrote (the owner's

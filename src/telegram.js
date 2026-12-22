@@ -164,7 +164,7 @@ function toItem(ch, p, now = Date.now()) {
   if (!text) return null;
   return {
     id: crypto.createHash('sha1').update('tg:' + p.chan + ':' + p.id).digest('hex').slice(0, 12),
-    source: p.name, official: false, trusted: !!ch.trusted, strict: !!ch.strict, visual: !!ch.visual, mediaOk: !!ch.mediaOk,
+    source: p.name, official: false, trusted: !!ch.trusted, strict: !!ch.strict, visual: !!ch.visual, mediaOk: !!ch.mediaOk, instant: !!ch.instant,
     title: text.slice(0, 400), summary: '', time: p.time || now, link: p.link, tg: true,
     media: ch.mediaOk ? p.items.find((m) => m.type === 'video') || p.items[0] || null : null,
     mediaAll: ch.mediaOk && p.items.length ? p.items : null,
