@@ -20,6 +20,45 @@ const YEMEN_TAGS = new Set(YEMEN_PLACES.map(([t]) => t));
 // The owner's choice: hashtags sit INSIDE the text, once: the first time a Yemeni place (or Gaza) is named,
 // it gets its tag in place ("في الحديدة" -> "في #الحديدة"). A tag line the editor still wrote at the end is folded
 // in the same way; a tag whose word is not in the text stays at the end (never written twice).
+// Saudi royals (the owner's choice): always "الأمير" before the name, the name tagged once (#خالد_بن_سلمان),
+// and when he is the one acting, the label is his post ("وزير الدفاع | الأمير #خالد_بن_سلمان يبحث…"),
+// never the foreign city he is in.
+const SAUDI_ROYALS = [
+  ['محمد بن سلمان', 'ولي العهد'], ['خالد بن سلمان', 'وزير الدفاع'], ['فيصل بن فرحان', 'وزير الخارجية'],
+  ['عبدالعزيز بن سلمان', 'وزير الطاقة'], ['عبد العزيز بن سلمان', 'وزير الطاقة'], ['عبدالعزيز بن سعود', 'وزير الداخلية'],
+  ['عبد العزيز بن سعود', 'وزير الداخلية'], ['بدر بن عبدالله', 'وزير الثقافة'], ['عبدالله بن بندر', 'وزير الحرس الوطني'],
+  ['عبد الله بن بندر', 'وزير الحرس الوطني'], ['سلمان بن عبدالعزيز', 'خادم الحرمين الشريفين'], ['سلمان بن عبد العزيز', 'خادم الحرمين الشريفين'],
+];
+function saudiPeople(tweet) {
+  let t = tweet;
+  // "أثينا | وزير الدفاع السعودي يصل…" -> "وزير الدفاع | الأمير خالد بن سلمان يصل…" (the person, by name).
+  for (const [name, role] of SAUDI_ROYALS) {
+    if (/^(ولي العهد|خادم)/.test(role) || t.includes(name)) continue;
+    const re = new RegExp(`^(🔴\\s*[^\\n|]+?\\s*\\|\\s*)${role}\\s+السعودي\\s`, 'u');
+    if (re.test(t)) { t = t.replace(re, (m, head) => `${head}${name} `); break; }
+  }
+  const urgent = /^🚨/.test(t);
+  for (const [name, role] of SAUDI_ROYALS) {
+    const at = t.indexOf(name);
+    if (at < 0) continue;
+    const tag = '#' + name.replace(/\s+/g, '_');
+    const king = /^سلمان بن/.test(name);
+    // "الأمير" (the King: "الملك") before the first mention, then the tag on that mention.
+    if (!t.includes(tag)) {
+      const title = king ? 'الملك' : 'الأمير';
+      const before = t.slice(Math.max(0, at - 12), at);
+      const pre = before.includes(title) ? '' : title + ' ';
+      t = t.slice(0, at) + pre + tag + t.slice(at + name.length);
+    }
+    // He is the subject (named at the start of the sentence) and the label is a place: the label becomes his post.
+    if (!urgent && !king) {
+      t = t.replace(/^(🔴\s*)([^\n|]+?)(\s*\|\s*)(?=(?:الأمير\s+)?#)/u, (m, a, label, sep) => (label.trim() === role ? m : `${a}${role}${sep}`));
+    }
+    break; // one person tagged: the main one
+  }
+  return t;
+}
+
 function addYemenTags(tweet) {
   const lines = tweet.split('\n');
   const tagLine = /^\s*(#\S+\s*)+$/.test(lines[lines.length - 1] || '') ? lines.pop() : '';
@@ -453,6 +492,7 @@ async function handleStory(state, s, its, opts = {}) {
   if (s.speaker === 'coalition') s.tweet = s.tweet.split('\n').map((l) => (/^\s*(#\S+\s*)+$/.test(l)
     ? l.split(/\s+/).filter((t) => YEMEN_TAGS.has(t)).join(' ') : l)).filter((l) => l.trim()).join('\n').trim();
   s.tweet = addYemenTags(s.tweet);
+  s.tweet = saudiPeople(s.tweet);
   // "التحالف | التحالف: ..." -> "التحالف | ..." (the statement title repeats the label).
   // "إيران | إسلام آباد تعلن ..." -> "إسلام آباد | تعلن ...": the one who announces is the label.
   s.tweet = s.tweet.replace(/^((?:🚨\s*#?عاجل|🔴)\s*\|?\s*)([^\n|]+?)\s*(\|\s*|\n)(\S+(?:\s(?!ت|ي)\S+)?)\s+((?:ت|ي)(?:علن|ؤكد|قول|نفي|دين|حذر|كشف|طالب|رفض|توعد|ستدعي|عتزم|دشن|دشّن|طلق|وقع|وقّع|قدم|قدّم|وزع|وزّع|ستقبل|ودع))/u,
