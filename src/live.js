@@ -212,6 +212,29 @@ module.exports = { tick, readMatch, newEvents, covered };
 if (require.main === module) {
   (async () => {
     const args = process.argv.slice(2);
+    // node src/live.js apif [YYYY-MM-DD]: does the API-Football key work, and which Saudi matches it has that day.
+    // The key is APIFOOTBALL_KEY in .env (the owner types it there; it is never written in the chat).
+    if (args[0] === 'apif') {
+      const key = process.env.APIFOOTBALL_KEY;
+      if (!key) return console.log('❌ ما فيه APIFOOTBALL_KEY في ملف .env');
+      const get = async (q) => {
+        const r = await fetch(`https://v3.football.api-sports.io/${q}`, { headers: { 'x-apisports-key': key }, signal: AbortSignal.timeout(20000) });
+        const j = await r.json();
+        const err = j.errors && Object.values(j.errors).join(' ');
+        if (!r.ok || err) throw new Error(`${r.status} ${err || ''}`);
+        return j;
+      };
+      try {
+        const st = (await get('status')).response || {};
+        const rq = st.requests || {};
+        console.log(`✅ المفتاح شغال: الخطة ${(st.subscription || {}).plan || '?'}، الطلبات اليوم ${rq.current ?? '?'}/${rq.limit_day ?? '?'}`);
+        const d = args[1] || new Date().toISOString().slice(0, 10);
+        const fx = ((await get(`fixtures?date=${d}&timezone=Asia/Riyadh`)).response || [])
+          .filter((f) => /saudi/i.test(f.league.country || '') || /^Al[- ]/.test(f.teams.home.name + ' ' + f.teams.away.name) && /saudi/i.test(f.league.name));
+        console.log(`   مباريات سعودية في ${d}: ${fx.length}` + fx.slice(0, 10).map((f) => `\n   ${f.teams.home.name} ${f.goals.home ?? ''}-${f.goals.away ?? ''} ${f.teams.away.name} [${f.league.name} #${f.league.id}] ${f.fixture.status.short} ${f.fixture.date.slice(11, 16)}`).join(''));
+      } catch (e) { console.log(`❌ API-Football ${e.message}`); }
+      return;
+    }
     // node src/live.js sofa [YYYY-MM-DD]: does SofaScore answer this server? (a possible second source)
     if (args[0] === 'sofa') {
       const d = args[1] || new Date().toISOString().slice(0, 10);
