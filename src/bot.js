@@ -288,7 +288,9 @@ function scheduleClipRetry(state, story, replyTo, hours) {
   // Videos often appear a little later: look again after 15 and 45 minutes.
   const tries = (story._clipTries || 0) + 1;
   if (tries > 3) return;
-  state.clipRetry = (state.clipRetry || []).concat({ at: Date.now() + [15, 30, 75][tries - 1] * MIN, story: { ...story, _clipTries: tries }, replyTo, hours });
+  // A live goal: its video is on the Telegram channels within minutes, so look again soon.
+  const waits = story.live ? [3, 7, 15] : [15, 30, 75];
+  state.clipRetry = (state.clipRetry || []).concat({ at: Date.now() + waits[tries - 1] * MIN, story: { ...story, _clipTries: tries }, replyTo, hours });
 }
 
 // What the editor compares new items with: everything of the last 2 days (a story repeated the next day
