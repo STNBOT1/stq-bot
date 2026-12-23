@@ -378,7 +378,8 @@ async function trustedMedia(state, item, dup, s) {
   dup.extraLinks = dup.extraLinks || [];
   if (!id || dup.extraLinks.length >= 3 || dup.extraLinks.includes(item.link)) return;
   const saudi = (s.card && s.card.iso) === 'sa' || /السعودية|الرياض|جدة|أرامكو|ارامكو|saudi/i.test(s.tweet || '');
-  if (saudi) return; // no clips for Saudi stories
+  const dupText = `${(dup.story || {}).tweet || ''} ${dup.summary || ''} ${item.title || ''}`;
+  if (saudi || item.official || SAUDI_ACCOUNTS.test(item.username || '') || /واس|SPA|أمير منطقة|أمير المنطقة|نائب أمير|الأمير|ولي العهد|خادم الحرمين|سمو|السعودية|المملكة/i.test(dupText)) return; // no clips for Saudi stories
   dup.extraLinks.push(item.link);
   const list = [...item.mediaAll].sort((a, b) => (b.type === 'video') - (a.type === 'video')).slice(0, 4);
   try {
@@ -640,6 +641,12 @@ async function handleStory(state, s, its, opts = {}) {
     const tags = String(s.tweet || '').match(/#\S+/g) || [];
     s.tweet = `${s.urgent ? '🚨' : '🔴'} ${s.card.place || ''} | ${s.card.headline}${s.card.sub ? '، ' + s.card.sub : ''}${tags.length ? '\n' + tags.join(' ') : ''}`;
     console.warn('[bot] empty text from the editor, built from the headline:', s.tweet);
+  }
+  // Only a label (e.g. "🔴 واس | #واس"): no news written, never posted (the owner saw SPA videos go out like that).
+  const body = String(s.tweet || '').replace(/#\S+/g, '').replace(/[🔴🚨]/gu, '').split('|').slice(1).join('|').trim() || String(s.tweet || '').replace(/#\S+/g, '').replace(/[🔴🚨|]/gu, '').trim();
+  if (body.length < 12 || /^(واس|سبا|spa)$/i.test(body)) {
+    console.warn('[bot] tweet is only a label, not posted:', s.tweet);
+    return false;
   }
   if (!String(s.tweet || '').replace(/#\S+/g, '').trim()) {
     console.warn('[bot] empty tweet text, not posted:', JSON.stringify(s).slice(0, 400));
