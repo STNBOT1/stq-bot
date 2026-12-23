@@ -214,7 +214,9 @@ async function findClips(story, hours) {
   // Telegram channels first: free. X search (paid) only when Telegram has nothing,
   // and then only as config.telegram.xFallback says: "always", "urgent" (default: urgent stories, first try) or "never".
   if (TG.enabled()) {
-    const tgFound = TG.searchClips(story.clip_query, { hours, max: 10, photos: !!story.photos });
+    let tgFound = TG.searchClips(story.clip_query, { hours, max: 10, photos: !!story.photos });
+    // Live match posts: only footage posted after the moment itself (an older post is an older match).
+    if (story.since) tgFound = tgFound.filter((c) => Date.parse(c.created_at) >= story.since);
     console.log(`[clips] telegram "${story.clip_query}": ${tgFound.length}`);
     const good = await lookAt(story, tgFound);
     if (good.length) return good;

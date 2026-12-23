@@ -181,11 +181,14 @@ async function handle(state, post, m) {
         card: { place: '', iso: '', iso2: '', city: '', lat: null, lon: null, headline: w.headline, sub: '', link: '',
           visual: people.length ? 'people' : 'flag', people, image: { wiki: '', query: '', logo: false, label: '' } },
       };
+      // Only fresh footage: posted after this moment, and showing this match (checked on the frames).
+      story.since = Date.now() - 3 * MIN;
+      story.clipNote = `The video must be from today's match ${m.home} vs ${m.away} (${m.leagueName}), score now ${m.hs}-${m.as}${ev.d ? `, the ${ev.kind} at ${ev.d.minute} by ${ev.d.player}` : ''}.`;
       // Fans in the stands: at most 2 searches a match (the first goals or the final), posted as their own clip post.
       if (w.crowd_query && w.crowd_tweet && (ev.kind === 'goal' || ev.kind === 'final') && (seen.crowd || 0) < 2) {
         seen.crowd = (seen.crowd || 0) + 1;
         story.crowd = { live: true, tweet: w.crowd_tweet, summary: `فيديو جماهير ${ev.scoring || m.home + ' و' + m.away} يحتفلون في المدرج (${m.home} - ${m.away})`,
-          clip_query: w.crowd_query, urgent: false, speaker: 'media_report', reply: '', card: { ...story.card, people: [], visual: 'flag' } };
+          clip_query: w.crowd_query, since: story.since, clipNote: `The video must show fans in the stands at today's match ${m.home} vs ${m.away}, not another day or stadium.`, urgent: false, speaker: 'media_report', reply: '', card: { ...story.card, people: [], visual: 'flag' } };
       }
       console.log(`[live] ${m.home} ${m.hs}-${m.as} ${m.away}: ${ev.kind}`, ev.d ? `${ev.d.player} ${ev.d.minute}` : '');
       await post(story);
@@ -212,9 +215,12 @@ async function apifGet(state, q) {
   if (!r.ok || err) throw new Error(`${r.status} ${err || ''}`);
   return j.response || [];
 }
-const apifCovered = (f) => /saudi/i.test(f.league.country || '') && /pro league|super cup|king/i.test(f.league.name || '')
-  && !/division|youth|u\d|women/i.test(f.league.name || '');
-const AR_LEAGUE = (n) => /super cup/i.test(n) ? 'Saudi Super Cup' : /king/i.test(n) ? "King's Cup" : 'Saudi Pro League';
+const SAUDI_CLUB = /^al[- ]?(hilal|nassr|ittihad|ahli|shabab|ettifaq|qadsiah|qadisiyah|taawoun)/i;
+const apifCovered = (f) => (/saudi/i.test(f.league.country || '') && /pro league|super cup|king/i.test(f.league.name || '')
+  && !/division|youth|u\d|women/i.test(f.league.name || ''))
+  // Saudi clubs abroad: AFC Champions League and other club cups.
+  || (/afc|champions|club world|arab/i.test(f.league.name || '') && (SAUDI_CLUB.test(f.teams.home.name) || SAUDI_CLUB.test(f.teams.away.name)));
+const AR_LEAGUE = (n) => /afc|champions|world|arab/i.test(n) ? n : /super cup/i.test(n) ? 'Saudi Super Cup' : /king/i.test(n) ? "King's Cup" : 'Saudi Pro League';
 function apifMatch(f) {
   const st = f.fixture.status.short;
   const done = ['FT', 'AET', 'PEN'].includes(st);

@@ -72,7 +72,8 @@ async function checkClip(story, clip, model) {
       content: [
         ...imgs.map((data) => ({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data } })),
         { type: 'text', text: `${photo ? 'This is a photo' : 'These are 4 frames from a video'} posted on X by @${clip.username}, with the text: "${clip.text.slice(0, 300)}".
-News story: "${story.summary}" (place: ${story.card && (story.card.city || story.card.place)}).
+News story: "${story.summary}" (place: ${story.card && (story.card.city || story.card.place)}).${story.clipNote ? `
+FRESHNESS RULE (football, live): ${story.clipNote} shows_event is false when it looks like ANOTHER or an OLDER match: other teams or kits, an on-screen score or minute that does not fit, a different competition or season graphic, archive or old highlights, training, a press conference or a compilation of past goals.` : ''}
 Answer strictly:
 - shows_event: do the frames/photo plausibly show THIS event (the kind of scene described: e.g. strikes/fire/smoke at a port, a protest in a street)? Give the benefit of the doubt when the scene fits and the post text is about this event. false only if they clearly show something else (people talking, a studio, a map, a speech, unrelated scenes).
 - logo_or_watermark: any TV channel or news outlet logo, watermark or on-screen branding (e.g. "إيجاز", "الجزيرة", "RT", any corner logo or ticker)?
