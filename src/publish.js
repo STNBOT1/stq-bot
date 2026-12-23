@@ -204,7 +204,7 @@ async function publishStory(story, { dryRun, makeVideo }) {
     // No free photo: a meeting, call or visit gets a picture of what it was about (the owner's choice);
     // a person killed, arrested or hurt: text only, never another picture.
     if (!card.peopleImgs.length && card.image && (card.image.query || card.image.wiki)
-      && !/اغتيال|مقتل|قتل|اعتقال|القبض|توقيف|وفاة|توفي|إصابة|اصابة|استشهاد/.test(story.tweet + ' ' + (story.summary || ''))) {
+      && !/اغتيال|مقتل|قتل|اعتقال|القبض|توقيف|وفاة|توفي|إصابة|اصابة|استشهاد|حكم|إعدام|اعدام|محاكمة|المؤبد|بالسجن/.test(story.tweet + ' ' + (story.summary || ''))) {
       const im = card.image;
       const verify = config.checkPictures === false ? null
         : (file, name) => checkPicture(file, { subject: [im.label, im.wiki, im.query].filter(Boolean).join(' / '), story: story.summary || firstLine, name, place: card.place }, config.model);
