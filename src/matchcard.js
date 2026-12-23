@@ -96,4 +96,19 @@ async function clipText(story, clips) {
   return t.length > 10 ? t.replace(/^🎥\s*/, '').slice(0, 270) : '';
 }
 
-module.exports = { make, clipText, _client: client };
+// The owner's own update from the match he is watching ("+ إصابة أنجيلو"): written in our voice from his note
+// alone (and our recent posts for the teams and the score), nothing added.
+const OWNER = `You write a live post for "STQ FC", a Saudi Arabic football account on X. The account owner is watching the match and sends a short note of what just happened. Our recent posts are given for context (teams, competition, score). Write ONE post (under 240 characters): a first line starting with a fitting emoji and " | " (🚑 injury, 🔄 substitution, 🟨/🟥 card, ⚽ goal, ❌ missed chance, 🧤 save, 📺 VAR, ⏸️ half-time), the event in clear Arabic using ONLY the note's facts (add the score line «<home> <h> - <a> <away>» only if the note or our posts give it for now), an optional short line in light Saudi dialect for exciting moments (NONE for injuries or bad news), and last 1-2 hashtags of the clubs or competition. Never add facts. Fix spelling of names the way Saudi fans write them. summary: one short Arabic line. clip_query: Telegram search words for a video of this moment (player's Arabic name OR the club), or "".`;
+const OWNER_SCHEMA = { type: 'object', properties: { tweet: { type: 'string' }, summary: { type: 'string' }, clip_query: { type: 'string' } }, required: ['tweet', 'summary', 'clip_query'], additionalProperties: false };
+async function ownerPost(note, recent) {
+  const res = await client.messages.create({
+    model: config.model, max_tokens: 700,
+    output_config: { effort: 'low', format: { type: 'json_schema', schema: OWNER_SCHEMA } },
+    system: [{ type: 'text', text: OWNER, cache_control: { type: 'ephemeral' } }],
+    messages: [{ role: 'user', content: JSON.stringify({ note, our_recent_posts: recent }) }],
+  });
+  cost.claude(res.usage, 'live');
+  return JSON.parse(res.content.filter((b) => b.type === 'text').map((b) => b.text).join(''));
+}
+
+module.exports = { make, clipText, ownerPost, _client: client };

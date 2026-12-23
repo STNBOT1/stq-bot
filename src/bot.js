@@ -156,6 +156,19 @@ async function handleApprovals(state) {
     // The owner's edited text: for the story he pressed "تعديل" on (or the one named in the message he replied to).
     if (id.startsWith('msg:')) {
       let m; try { m = JSON.parse(id.slice(4)); } catch { continue; }
+      // Football: the owner watching a match sends "+ <what happened>" and it goes up at once, written in our voice.
+      if (config.editor === 'sport' && /^\s*[+＋]/.test(m.text || '')) {
+        const note = m.text.replace(/^\s*[+＋]\s*/, '').trim();
+        if (note.length < 3) continue;
+        try {
+          const recent = state.published.filter((p) => p.live || Date.now() - p.at < 3 * 3600e3).slice(-6).map((p) => p.story && p.story.tweet).filter(Boolean);
+          const w = await require('./matchcard').ownerPost(note, recent);
+          await postLive(state, { live: true, tweet: w.tweet, summary: w.summary || note, urgent: false, speaker: 'media_report', reply: '', clip_query: w.clip_query || '',
+            card: { place: '', iso: '', iso2: '', city: '', lat: null, lon: null, headline: note.slice(0, 60), sub: '', link: '', visual: 'flag', people: [], image: { wiki: '', query: '', logo: false, label: '' } } });
+          await notify(`✅ نزل: ${w.tweet}`, { title: 'STQ FC' });
+        } catch (e) { await notify(`❌ ما نزل: ${e.message}`, { title: 'STQ FC - خطأ', priority: 4 }); }
+        continue;
+      }
       // Without a reply, only within 15 minutes of pressing "تعديل", so a chat message never gets published by mistake.
       const hid = (m.re.match(/رقم التعديل (\w+)/) || [])[1] || (Date.now() - (state.editAt || 0) < 15 * MIN ? state.editWait : null);
       const h = hid && state.held.find((x) => x.id === hid);
