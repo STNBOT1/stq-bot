@@ -67,6 +67,7 @@ function readMatch(e) {
     home: (H.team || {}).displayName || '', away: (A.team || {}).displayName || '',
     hs: Number(H.score || 0), as: Number(A.score || 0),
     state: st.state, completed: !!st.completed, statusText: st.shortDetail || st.detail || '',
+    half: st.name === 'STATUS_HALFTIME' || /^HT$|half/i.test(st.shortDetail || ''),
     details: (c.details || []).map((d, i) => ({
       key: `${(d.type || {}).id || ''}:${(d.clock || {}).value || ''}:${((d.athletesInvolved || [])[0] || {}).id || i}`,
       type: (d.type || {}).text || '', minute: (d.clock || {}).displayValue || '',
@@ -106,6 +107,7 @@ function newEvents(m, seen) {
   }
   for (const g of goals) if (!g.scoring) g.scoring = g.d.own ? (g.d.team === m.home ? m.away : m.home) : g.d.team;
   seen.hs = m.hs; seen.as = m.as;
+  if (m.half && !seen.half && !m.completed) { seen.half = true; out.push({ kind: 'half' }); }
   if (m.completed && !seen.final) { seen.final = true; out.push({ kind: 'final' }); }
   return out;
 }
@@ -126,13 +128,14 @@ tweet (under 240 characters):
 - goal: first line "⚽ هدف <scoring team>!" (excitement welcome, e.g. "⚽ هدددف للهلال!"), then a line "<player> <minute>" (add "(ركلة جزاء)" for a penalty; for an own goal write "(بالخطأ في مرماه)"); the team in the first line is always scoring_team), then the score line.
 - red: first line "🟥 طرد | <player> (<player_team>) <minute>", then the score line.
 - yellow: first line "🟨 إنذار | <player> (<player_team>) <minute>", then the score line. Calm, no excitement line.
+- half: first line "⏸️ نهاية الشوط الأول", then the score line, then, if there were goals, "الأهداف: <player minute، ...>" (only from the facts). No closing line unless the half was exciting.
 - final: first line "⏱️ نهاية المباراة", then the score line (if penalty_shootout is given, add a line "بركلات الترجيح <home> - <away>" and the winner), then, if there were goals, "الأهداف: <player minute، ...>" for each team (only from the facts).
 - The score line is always «<home team> <home score> - <away score> <away team>» in that order (home first), with the numbers exactly as given.
 - After that, for a goal, a red card or a final with a winner, you may add ONE short line in light Saudi dialect with the feeling of the stands (vary it, e.g. "المدرج ولّع 🔥", "ريمونتادا في الطريق؟", "ثلاث نقاط ذهبية 💪"); never mock a club or a player. Sometimes (not every post, about one in three, when it fits) that closing line is a short wise saying or football proverb that fits the moment instead, in Arabic or light Saudi dialect (e.g. "الكورة تعطي اللي يعطيها.", "اللي ما يسجّل، يتسجّل عليه.", "المباراة ما تنتهي إلا بصافرة الحكم.", "العبرة بالخواتيم."); vary it and never invent a quote attributed to a real person.
 - No closing line or proverb for a red card, a yellow card or an own goal against a team (calm).
 - Last line, always the very last, nothing after it: 1-2 hashtags: the clubs (#الهلال #النصر) or the competition (#دوري_روشن). Never #السعودية.
 summary: one short Arabic line of the event (for duplicate checks). headline: the event in a few Arabic words.
-player_wiki: the exact English Wikipedia title of the player (e.g. "Aleksandar Mitrović"), "" for the final or if unsure. player_ar: the player's Arabic name, "" for the final.
+player_wiki: the exact English Wikipedia title of the player (e.g. "Aleksandar Mitrović"), "" for the final or half-time or if unsure. player_ar: the player's Arabic name, "" for the final or half-time.
 clip_query: for a goal, words to find its video in Telegram posts: the scorer's Arabic name OR his common short name OR the two clubs, separated by " OR " (e.g. "ميتروفيتش OR هدف الهلال"); "" otherwise.
 crowd_query: for a goal or a final, words to find videos of the celebrating fans in the stands in Telegram posts: for the scoring team (for a final, the winner; "" for a draw) "جمهور <club>" OR "مدرج <club>" OR "<club fans' Arabic nickname if well known, e.g. الأهلاوية، النصراوية، الهلالية، الاتحادية>" OR "تيفو <club>", separated by " OR "; "" for a red or yellow card.
 crowd_tweet: with crowd_query, a short Arabic post for those fan videos (under 140 characters), lively Saudi fan voice, starting "🎥 | " (e.g. "🎥 | المدرج الأهلاوي بعد الهدف… ولّعت 🔥" or "🎥 | احتفالات الجماهير النصراوية بالتتويج 💛"), then 1-2 hashtags of the club; "" when crowd_query is "".`;
@@ -141,7 +144,7 @@ async function write(m, ev) {
   const facts = {
     event: ev.kind, competition: m.leagueName, ...(m.pens ? { penalty_shootout: m.pens } : {}), home: m.home, away: m.away, home_score: m.hs, away_score: m.as,
     ...(ev.d ? { player: ev.d.player, player_team: ev.d.team, minute: ev.d.minute, penalty: ev.d.pen, own_goal: ev.d.own, ...(ev.scoring ? { scoring_team: ev.scoring } : {}) } : {}),
-    ...(ev.kind === 'final' ? { goals: m.details.filter((d) => d.goal && !d.shootout).map((d) => ({ player: d.player, team: d.team, minute: d.minute, penalty: d.pen, own_goal: d.own })) } : {}),
+    ...(ev.kind === 'final' || ev.kind === 'half' ? { goals: m.details.filter((d) => d.goal && !d.shootout).map((d) => ({ player: d.player, team: d.team, minute: d.minute, penalty: d.pen, own_goal: d.own })) } : {}),
   };
   const res = await client.messages.create({
     model: config.model, max_tokens: 1500,
@@ -165,7 +168,7 @@ async function handle(state, post, m) {
   if (!seen) {
     // First look at a match already going (or over) when the bot starts: remember what is there,
     // post only what happens from now on.
-    state.live[m.id] = { at: Date.now(), keys: m.details.map((d) => d.key), final: m.completed, hs: m.hs, as: m.as };
+    state.live[m.id] = { at: Date.now(), keys: m.details.map((d) => d.key), final: m.completed, half: m.half, hs: m.hs, as: m.as };
     return m.state === 'in';
   }
   seen.at = Date.now();
@@ -175,7 +178,7 @@ async function handle(state, post, m) {
     if ((state.liveDaily[day] || 0) >= (cfg.maxPerDay || 120)) { console.log('[live] daily limit reached'); break; }
     try {
       const w = await write(m, ev);
-      const people = w.player_wiki && ev.kind !== 'final' ? [{ name: w.player_ar || ev.d.player, wiki: w.player_wiki, role: '', role_iso: '' }] : [];
+      const people = w.player_wiki && !['final', 'half'].includes(ev.kind) ? [{ name: w.player_ar || ev.d.player, wiki: w.player_wiki, role: '', role_iso: '' }] : [];
       const story = {
         live: true, tweet: w.tweet, summary: w.summary, urgent: false, speaker: 'media_report', reply: '',
         clip_query: ev.kind === 'goal' ? w.clip_query : '',
@@ -258,7 +261,7 @@ function apifMatch(f) {
   return {
     id: 'apif:' + f.fixture.id, league: /pro league/i.test(f.league.name) ? 'ksa.1' : 'ksa.cup', leagueName: AR_LEAGUE(f.league.name),
     home: f.teams.home.name, away: f.teams.away.name, hs: Number(f.goals.home || 0), as: Number(f.goals.away || 0),
-    state: pre ? 'pre' : done ? 'post' : 'in', completed: done, statusText: st, pens: st === 'PEN' && pens ? pens : null,
+    state: pre ? 'pre' : done ? 'post' : 'in', completed: done, statusText: st, half: st === 'HT', pens: st === 'PEN' && pens ? pens : null,
     details: (f.events || []).map((e, i) => {
       const goal = e.type === 'Goal' && !/missed/i.test(e.detail || '');
       const minute = `${e.time.elapsed}${e.time.extra ? '+' + e.time.extra : ''}'`;
