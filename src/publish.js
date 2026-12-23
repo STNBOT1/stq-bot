@@ -89,7 +89,17 @@ const SA_CITIES = [['الرياض', 'Riyadh'], ['جدة', 'Jeddah'], ['مكة ا
   ['عسير', 'Asir Province'], ['النماص', 'Al Namas'], ['بيشة', 'Bisha'], ['القنفذة', 'Al Qunfudhah'], ['رابغ', 'Rabigh'],
   ['المنطقة الشرقية', 'Eastern Province, Saudi Arabia'], ['الشرقية', 'Eastern Province, Saudi Arabia'], ['السعودية', 'Riyadh']];
 
+// Football: a line of hashtags always ends the post (the editor once put a proverb after them).
+function tagsLast(t) {
+  if (config.editor !== 'sport' || !t) return t;
+  const lines = t.split('\n');
+  const isTags = (l) => /^\s*(#[^\s#]+\s*)+$/.test(l);
+  if (!lines.some(isTags) || isTags(lines[lines.length - 1])) return t;
+  return [...lines.filter((l) => !isTags(l)), ...lines.filter(isTags)].join('\n');
+}
+
 async function publishStory(story, { dryRun, makeVideo }) {
+  story.tweet = tagsLast(story.tweet);
   cleanup();
   const stamp = new Date().toISOString().replace(/[:.]/g, '-');
   const dir = path.join(OUT, stamp);
@@ -282,6 +292,7 @@ async function publishStory(story, { dryRun, makeVideo }) {
 const { addOutro } = require('./outro');
 const FP = require('./fingerprint');
 async function publishClip(story, media, replyTo, { dryRun, source, quote, extra } = {}) {
+  if (story.tweet) story = { ...story, tweet: tagsLast(story.tweet) };
   let list = (Array.isArray(media) ? media : [media]).slice(0, 4);
   // Last guard before posting: a photo that is a news card (often our own card reposted by someone) never goes out,
   // even from a suggestion made before this check existed.
