@@ -978,6 +978,8 @@ async function postLive(state, s) {
     state.published.push({ at: Date.now(), summary: s.summary, headline: s.card.headline, url: r.url, live: true, story: { summary: s.summary, tweet: s.tweet, card: s.card, urgent: false } });
     state.published = state.published.slice(-300);
     if (s.clip_query) await suggestClips(state, s, r.tweetId, 1);
+    // The fans' videos: a post of their own (not a quote), found now or on the retries.
+    if (s.crowd) await suggestClips(state, s.crowd, null, 2);
   } catch (e) {
     console.error('[live] publish failed:', e);
     await notify(`❌ فشل نشر تحديث مباراة: ${s.summary}\nالسبب: ${e.message}`, { title: 'STQ - خطأ', priority: 3 });

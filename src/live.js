@@ -115,8 +115,9 @@ const SCHEMA = {
   properties: {
     tweet: { type: 'string' }, summary: { type: 'string' }, headline: { type: 'string' },
     player_wiki: { type: 'string' }, player_ar: { type: 'string' }, clip_query: { type: 'string' }, hashtags_ok: { type: 'boolean' },
+    crowd_query: { type: 'string' }, crowd_tweet: { type: 'string' },
   },
-  required: ['tweet', 'summary', 'headline', 'player_wiki', 'player_ar', 'clip_query', 'hashtags_ok'],
+  required: ['tweet', 'summary', 'headline', 'player_wiki', 'player_ar', 'clip_query', 'hashtags_ok', 'crowd_query', 'crowd_tweet'],
   additionalProperties: false,
 };
 const WRITER = `You write live match updates for "STQ FC", a Saudi Arabic football account on X, from facts given as JSON (from a live scoreboard). The facts are all you know: never add a fact, a quote, an assist, a record or a stat that is not given.
@@ -131,7 +132,9 @@ tweet (under 240 characters):
 - Last line: 1-2 hashtags: the clubs (#الهلال #النصر) or the competition (#دوري_روشن). Never #السعودية.
 summary: one short Arabic line of the event (for duplicate checks). headline: the event in a few Arabic words.
 player_wiki: the exact English Wikipedia title of the player (e.g. "Aleksandar Mitrović"), "" for the final or if unsure. player_ar: the player's Arabic name, "" for the final.
-clip_query: for a goal, words to find its video in Telegram posts: the scorer's Arabic name OR his common short name OR the two clubs, separated by " OR " (e.g. "ميتروفيتش OR هدف الهلال"); "" otherwise.`;
+clip_query: for a goal, words to find its video in Telegram posts: the scorer's Arabic name OR his common short name OR the two clubs, separated by " OR " (e.g. "ميتروفيتش OR هدف الهلال"); "" otherwise.
+crowd_query: for a goal or a final, words to find videos of the celebrating fans in the stands in Telegram posts: for the scoring team (for a final, the winner; "" for a draw) "جمهور <club>" OR "مدرج <club>" OR "<club fans' Arabic nickname if well known, e.g. الأهلاوية، النصراوية، الهلالية، الاتحادية>" OR "تيفو <club>", separated by " OR "; "" for a red or yellow card.
+crowd_tweet: with crowd_query, a short Arabic post for those fan videos (under 140 characters), lively Saudi fan voice, starting "🎥 | " (e.g. "🎥 | المدرج الأهلاوي بعد الهدف… ولّعت 🔥" or "🎥 | احتفالات الجماهير النصراوية بالتتويج 💛"), then 1-2 hashtags of the club; "" when crowd_query is "".`;
 
 async function write(m, ev) {
   const facts = {
@@ -178,6 +181,12 @@ async function handle(state, post, m) {
         card: { place: '', iso: '', iso2: '', city: '', lat: null, lon: null, headline: w.headline, sub: '', link: '',
           visual: people.length ? 'people' : 'flag', people, image: { wiki: '', query: '', logo: false, label: '' } },
       };
+      // Fans in the stands: at most 2 searches a match (the first goals or the final), posted as their own clip post.
+      if (w.crowd_query && w.crowd_tweet && (ev.kind === 'goal' || ev.kind === 'final') && (seen.crowd || 0) < 2) {
+        seen.crowd = (seen.crowd || 0) + 1;
+        story.crowd = { live: true, tweet: w.crowd_tweet, summary: `فيديو جماهير ${ev.scoring || m.home + ' و' + m.away} يحتفلون في المدرج (${m.home} - ${m.away})`,
+          clip_query: w.crowd_query, urgent: false, speaker: 'media_report', reply: '', card: { ...story.card, people: [], visual: 'flag' } };
+      }
       console.log(`[live] ${m.home} ${m.hs}-${m.as} ${m.away}: ${ev.kind}`, ev.d ? `${ev.d.player} ${ev.d.minute}` : '');
       await post(story);
       state.liveDaily[day] = (state.liveDaily[day] || 0) + 1;
