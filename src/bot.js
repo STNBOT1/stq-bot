@@ -610,7 +610,8 @@ async function handleStory(state, s, its, opts = {}) {
     s.media = withMedia.media; s.mediaFromSpeaker = !!withMedia.houthiOk;
     // The coalition's post goes out as it was posted: all its pictures/videos, untouched, with our text.
     // So do Saudi official accounts' own posts (e.g. the civil defence's instructions picture).
-    const rawOk = withMedia.houthiOk || (s.speaker === 'saudi_government' && withMedia.official && withMedia.username);
+    // Other Saudi official photos (SPA, ministries) go in our frame (the owner's order: "بطريقتنا").
+    const rawOk = withMedia.houthiOk || (s.speaker === 'saudi_government' && /^SaudiDCD$/i.test(withMedia.username || ''));
     if (rawOk && (withMedia.mediaAll || []).length) s.mediaRaw = withMedia.mediaAll;
   }
   // Auto clips: look for an eyewitness video first and post the story with it instead of the card.
