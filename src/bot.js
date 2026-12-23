@@ -492,7 +492,13 @@ async function handleStory(state, s, its, opts = {}) {
   const srcTitles = its.map((i) => i.title).join(' ');
   const noAttr = (t) => t.replace(/وكالة الأنباء السعودية|واس/g, '');
   const saudiNamed = SAUDI_WORD.test(noAttr(ownText)) || SAUDI_WORD.test(noAttr(srcTitles));
-  if (!saudiOk && ((s.action === 'hold_saudi' && saudiNamed) || isSaudiSensitive(ownText))) {
+  // The football account: "Saudi" is in almost every story (الدوري السعودي، السوبر السعودي) and football words
+  // look hostile to the news safety net (ضربة جزاء، هجوم، تهدد مشاركة، عقوبات الاتحاد): there only the editor's
+  // judgement and plainly political words hold a story.
+  const sensitive = config.editor === 'sport'
+    ? /(غسيل رياضي|الغسيل الرياضي|غسيل السمعة|sportswash|حقوق الإنسان|حقوق الانسان|human rights|النظام السعودي)/i.test(ownText)
+    : isSaudiSensitive(ownText);
+  if (!saudiOk && ((s.action === 'hold_saudi' && saudiNamed) || sensitive)) {
     const id = crypto.randomBytes(3).toString('hex');
     state.held.push({ id, at: now, story: s, clipHours: opts.clipHours });
     state.held = state.held.slice(-50);
