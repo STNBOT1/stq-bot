@@ -157,7 +157,8 @@ async function publishStory(story, { dryRun, makeVideo }) {
       const city = SA_CITIES.find(([ar]) => new RegExp(`(^|[\\s#،,.:|(«"]|[وبل])${ar}(?=$|[\\s،,.:|)»"])`, 'u').test(hay));
       if (city) {
         card.place = city[0]; card.visual = 'image'; delete card.peopleImgs;
-        card.image = { label: city[0], wiki: city[1], query: `${city[1]} Saudi Arabia city | ${city[1]} skyline` };
+        card.image = { label: city[0], wiki: city[1], query: `${city[1]} skyline panorama | ${city[1]} aerial view city | ${city[1]} landmark`,
+          need: 'a WIDE view of the whole city: its skyline, a famous landmark or its landscape; NOT one ordinary building, office, shop, street corner or sign' };
       }
     }
   }
@@ -191,7 +192,7 @@ async function publishStory(story, { dryRun, makeVideo }) {
   // The thing the story is about (an organisation's logo, a railway, a passport...), looked up like a person would.
   if (card.visual === 'image' && !card.peopleImgs) {
     const im = card.image || {};
-    const subject = [im.label, im.wiki, im.query].filter(Boolean).join(' / ');
+    const subject = [im.label, im.wiki, im.query].filter(Boolean).join(' / ') + (im.need ? ` (must be ${im.need})` : '');
     const verify = config.checkPictures === false ? null
       : (file, name) => checkPicture(file, { subject, story: story.summary || firstLine, name, place: card.place }, config.model);
     const got = await topicImage(im, { verify, tag: (im.label || '').replace(/[^\w\u0600-\u06FF]+/g, '_').slice(0, 40) }).catch((e) => { console.warn('[publish] topic image failed:', e.message); return null; });
