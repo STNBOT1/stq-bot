@@ -73,7 +73,8 @@ async function candidates({ wiki, query, logo }, key) {
     try {
       const f = await wikidataFiles(wiki);
       if (logo) { if (f.logo) tries.push([f.logo, true]); if (f.image) tries.push([f.image, false]); }
-      else { if (f.image) tries.push([f.image, false]); if (f.logo) tries.push([f.logo, true]); }
+      // The football account (the owner's choice): a photo or nothing, never a club crest instead of a photo.
+      else { if (f.image) tries.push([f.image, false]); if (f.logo && require('./config').editor !== 'sport') tries.push([f.logo, true]); }
     } catch (e) { console.warn('[images] wikidata', wiki, e.message); }
   }
   // Several searches can be given, separated by "|" (e.g. "C-17 Globemaster unloading | military cargo aircraft").
