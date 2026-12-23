@@ -37,6 +37,18 @@ function saudiPeople(tweet) {
     const re = new RegExp(`^(🔴\\s*[^\\n|]+?\\s*\\|\\s*)${role}\\s+السعودي\\s`, 'u');
     if (re.test(t)) { t = t.replace(re, (m, head) => `${head}${name} `); break; }
   }
+  // The title alone ("ولي العهد | يستقبل…", "…وصل ولي العهد…") gets the name too (the owner's order: our own touch,
+  // not SPA's words): "ولي العهد | الأمير #محمد_بن_سلمان يستقبل…".
+  for (const [title, name] of [['ولي العهد', 'محمد بن سلمان'], ['خادم الحرمين الشريفين', 'سلمان بن عبدالعزيز']]) {
+    if (t.includes(name) || t.includes(name.replace('عبدالعزيز', 'عبد العزيز')) || !t.includes(title)) continue;
+    const sep = t.indexOf('|');
+    const label = sep > 0 ? t.slice(0, sep) : '';
+    let body = sep > 0 ? t.slice(sep + 1) : t;
+    const who = (title === 'ولي العهد' ? 'الأمير ' : 'الملك ') + name;
+    if (label.includes(title) && !body.includes(title)) body = body.replace(/^(\s*)/, `$1${who} `);
+    else body = body.replace(new RegExp(`${title}(?:\\s+السعودي)?(?!\\s+(?:الأمير|الملك))`, 'u'), `${title} ${who}`);
+    t = sep > 0 ? label + '|' + body : body;
+  }
   const urgent = /^🚨/.test(t);
   for (const [name, role] of SAUDI_ROYALS) {
     const at = t.indexOf(name);
