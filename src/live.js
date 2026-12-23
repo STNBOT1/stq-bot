@@ -288,7 +288,9 @@ async function apifTick(state, post) {
     apifNext = Math.min(next.length ? Math.min(...next) : Infinity, apifSched.at + 3 * 3600e3);
     return;
   }
-  const fx = await apifGet(state, `fixtures?ids=${active.map((x) => x.id).join('-')}`);
+  // The free plan refuses "ids" (several at once): one request per match ("id" returns its events too).
+  const fx = [];
+  for (const x of active) fx.push(...await apifGet(state, `fixtures?id=${x.id}`));
   for (const f of fx) {
     const m = apifMatch(f);
     await handle(state, post, m);
@@ -297,7 +299,7 @@ async function apifTick(state, post) {
   // Spread what is left of the day's requests over what is left of today's match time.
   const end = Math.max(...apifSched.list.filter((x) => !x.done).map((x) => x.t + 150 * MIN), now);
   const left = Math.max(1, (state.apif.left ?? (100 - state.apif.used)) - 8);
-  const every = Math.min(15, Math.max(1.5, (end - now) / MIN / left));
+  const every = Math.min(15, Math.max(1.5, (end - now) / MIN / (left / active.length)));
   apifNext = now + every * MIN;
 }
 // post(story) is the bot's own posting (publish, remember, look for the video). Returns nothing.
