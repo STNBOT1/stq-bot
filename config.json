@@ -164,6 +164,10 @@
       "name": "الناطق الرسمي للقوات المسلحة اليمنية",
       "trusted": true,
       "noMedia": true
+    },
+    {
+      "username": "ConflictTR",
+      "name": "Conflict"
     }
   ],
   "clipSearch": true,

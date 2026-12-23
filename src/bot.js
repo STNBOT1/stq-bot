@@ -397,6 +397,10 @@ async function trustedMedia(state, item, dup, s) {
   const id = String(dup.url || '').match(/status\/(\d+)/);
   // Up to 3 more clips under one post (the owner wants every new angle: the tree burning, the airport, the army
   // reopening roads), never the same channel post twice.
+  // Only under a post of the last 12 hours whose words match: an old post of another operation is never quoted
+  // (the owner saw a new al-Hazm drone clip quote a strike post from two days before).
+  if (Date.now() - dup.at > 12 * 3600e3) return;
+  if (overlap(words(`${item.title || ''} ${s.summary || ''}`), words(`${(dup.story || {}).tweet || ''} ${dup.summary || ''}`)) < 0.5) return;
   dup.extraLinks = dup.extraLinks || [];
   if (!id || dup.extraLinks.length >= 3 || dup.extraLinks.includes(item.link)) return;
   const saudi = (s.card && s.card.iso) === 'sa' || /السعودية|الرياض|جدة|أرامكو|ارامكو|saudi/i.test(s.tweet || '');
