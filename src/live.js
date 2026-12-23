@@ -216,8 +216,11 @@ if (require.main === module) {
     for (const lg of codes.length ? codes : L().leagues || []) {
       try {
         const j = await getBoard(lg, day || ymd(new Date()));
-        const ev = (j.events || []).map((e) => ({ ...e, league: lg }));
-        console.log(`✅ ${lg}: ${ev.length} مباراة${day ? ' في ' + day : ' اليوم'}` + ev.slice(0, 5).map((e) => { const m = readMatch(e); return `\n   ${m.home} ${m.hs}-${m.as} ${m.away} [${m.statusText}]${covered(m) ? '' : ' (ما نغطيها)'}`; }).join(''));
+        const ms = (j.events || []).map((e) => readMatch({ ...e, league: lg }));
+        const yes = ms.filter(covered), no = ms.filter((m) => !covered(m));
+        const line = (m) => `\n   ${m.home} ${m.hs}-${m.as} ${m.away} [${m.statusText}]`;
+        console.log(`✅ ${lg}: ${ms.length} مباراة${day ? ' في ' + day : ' اليوم'}، نغطي منها ${yes.length}` + yes.map(line).join('')
+          + (no.length ? `\n   (وما نغطيها: ${no.slice(0, 3).map((m) => m.home + ' - ' + m.away).join('، ')}${no.length > 3 ? '…' : ''})` : ''));
       } catch (e) { console.log(`❌ ${e.message}`); }
     }
   })();
