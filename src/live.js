@@ -65,6 +65,7 @@ function readMatch(e) {
   return {
     id: String(e.id), league: e.league, leagueName: e.leagueName,
     home: (H.team || {}).displayName || '', away: (A.team || {}).displayName || '',
+    homeLogo: (H.team || {}).logo || '', awayLogo: (A.team || {}).logo || '',
     hs: Number(H.score || 0), as: Number(A.score || 0),
     state: st.state, completed: !!st.completed, statusText: st.shortDetail || st.detail || '',
     half: st.name === 'STATUS_HALFTIME' || /^HT$|half/i.test(st.shortDetail || ''),
@@ -118,8 +119,9 @@ const SCHEMA = {
     tweet: { type: 'string' }, summary: { type: 'string' }, headline: { type: 'string' },
     player_wiki: { type: 'string' }, player_ar: { type: 'string' }, clip_query: { type: 'string' }, hashtags_ok: { type: 'boolean' },
     crowd_query: { type: 'string' }, crowd_tweet: { type: 'string' },
+    home_ar: { type: 'string' }, away_ar: { type: 'string' }, comp_ar: { type: 'string' }, scorers_home: { type: 'string' }, scorers_away: { type: 'string' },
   },
-  required: ['tweet', 'summary', 'headline', 'player_wiki', 'player_ar', 'clip_query', 'hashtags_ok', 'crowd_query', 'crowd_tweet'],
+  required: ['tweet', 'summary', 'headline', 'player_wiki', 'player_ar', 'clip_query', 'hashtags_ok', 'crowd_query', 'crowd_tweet', 'home_ar', 'away_ar', 'comp_ar', 'scorers_home', 'scorers_away'],
   additionalProperties: false,
 };
 const WRITER = `You write live match updates for "STQ FC", a Saudi Arabic football account on X, from facts given as JSON (from a live scoreboard). The facts are all you know: never add a fact, a quote, an assist, a record or a stat that is not given.
@@ -138,6 +140,8 @@ summary: one short Arabic line of the event (for duplicate checks). headline: th
 player_wiki: the exact English Wikipedia title of the player (e.g. "Aleksandar Mitrović"), "" for the final or half-time or if unsure. player_ar: the player's Arabic name, "" for the final or half-time.
 clip_query: for a goal, words to find its video in Telegram posts: the scorer's Arabic name OR his common short name OR the two clubs, separated by " OR " (e.g. "ميتروفيتش OR هدف الهلال"); "" otherwise.
 crowd_query: for a goal or a final, words to find videos of the celebrating fans in the stands in Telegram posts: for the scoring team (for a final, the winner; "" for a draw) "جمهور <club>" OR "مدرج <club>" OR "<club fans' Arabic nickname if well known, e.g. الأهلاوية، النصراوية، الهلالية، الاتحادية>" OR "تيفو <club>", separated by " OR "; "" for a red or yellow card.
+home_ar / away_ar / comp_ar: the two clubs and the competition in Arabic (for every event).
+scorers_home / scorers_away: for half and final only, each team's goals from the facts, one per line as "<player Arabic short name> <minute>" (an own goal goes to the team it counted for, with "(ع.م)"), "" for none or other events.
 crowd_tweet: with crowd_query, a short Arabic post for those fan videos (under 140 characters), lively Saudi fan voice, starting "🎥 | " (e.g. "🎥 | المدرج الأهلاوي بعد الهدف… ولّعت 🔥" or "🎥 | احتفالات الجماهير النصراوية بالتتويج 💛"), then 1-2 hashtags of the club; "" when crowd_query is "".`;
 
 async function write(m, ev) {
@@ -193,6 +197,18 @@ async function handle(state, post, m) {
         seen.crowd = (seen.crowd || 0) + 1;
         story.crowd = { live: true, tweet: w.crowd_tweet, summary: `فيديو جماهير ${ev.scoring || m.home + ' و' + m.away} يحتفلون في المدرج (${m.home} - ${m.away})`,
           clip_query: w.crowd_query, since: story.since, clipNote: `The video must show fans in the stands at today's match ${m.home} vs ${m.away}, not another day or stadium.`, urgent: false, speaker: 'media_report', reply: '', card: { ...story.card, people: [], visual: 'flag' } };
+      }
+      // Half-time and full-time: our score card (badges, score, scorers) with the post, not a plain text.
+      if (ev.kind === 'half' || ev.kind === 'final') {
+        const file = await require('./matchcard').scoreCard({ label: ev.kind === 'half' ? 'نهاية الشوط الأول' : 'نهاية المباراة', comp_ar: w.comp_ar, home_ar: w.home_ar || m.home, away_ar: w.away_ar || m.away,
+          hs: m.hs, as: m.as, homeLogo: m.homeLogo, awayLogo: m.awayLogo, scorers_home: w.scorers_home, scorers_away: w.scorers_away, pens: m.pens });
+        console.log(`[live] ${m.home} ${m.hs}-${m.as} ${m.away}: ${ev.kind} (card)`);
+        if (DRY) await require('./notify').notify(w.tweet, { title: 'STQ FC - نتيجة', files: [file] });
+        else await require('./x').postWithImage(w.tweet, file, `${m.home} ${m.hs}-${m.as} ${m.away}`);
+        state.published = state.published || [];
+        state.published.push({ at: Date.now(), summary: w.summary, headline: w.headline, live: true, story: { summary: w.summary, tweet: w.tweet, card: story.card, urgent: false } });
+        state.liveDaily[day] = (state.liveDaily[day] || 0) + 1;
+        continue;
       }
       console.log(`[live] ${m.home} ${m.hs}-${m.as} ${m.away}: ${ev.kind}`, ev.d ? `${ev.d.player} ${ev.d.minute}` : '');
       await post(story);
@@ -260,7 +276,7 @@ function apifMatch(f) {
   const pens = f.score && f.score.penalty && f.score.penalty.home != null ? f.score.penalty : null;
   return {
     id: 'apif:' + f.fixture.id, league: /pro league/i.test(f.league.name) ? 'ksa.1' : 'ksa.cup', leagueName: AR_LEAGUE(f.league.name),
-    home: f.teams.home.name, away: f.teams.away.name, hs: Number(f.goals.home || 0), as: Number(f.goals.away || 0),
+    home: f.teams.home.name, away: f.teams.away.name, homeLogo: f.teams.home.logo || '', awayLogo: f.teams.away.logo || '', hs: Number(f.goals.home || 0), as: Number(f.goals.away || 0),
     state: pre ? 'pre' : done ? 'post' : 'in', completed: done, statusText: st, half: st === 'HT', pens: st === 'PEN' && pens ? pens : null,
     details: (f.events || []).map((e, i) => {
       const goal = e.type === 'Goal' && !/missed/i.test(e.detail || '');

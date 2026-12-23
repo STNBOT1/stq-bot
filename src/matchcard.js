@@ -111,4 +111,37 @@ async function ownerPost(note, recent) {
   return JSON.parse(res.content.filter((b) => b.type === 'text').map((b) => b.text).join(''));
 }
 
-module.exports = { make, clipText, ownerPost, _client: client };
+// Half-time / full-time card (the owner's request): both badges, the score, and each side's scorers.
+// d = { label, comp_ar, home_ar, away_ar, hs, as, homeLogo, awayLogo, scorers_home, scorers_away, pens }
+async function scoreCard(d, outDir) {
+  const dir = outDir || fs.mkdtempSync(path.join(os.tmpdir(), 'sc-'));
+  const [hl, al] = [await grab(d.homeLogo, dir, 'home'), await grab(d.awayLogo, dir, 'away')];
+  const P = R.P;
+  const side = (logo, name, sc) => `<div class="side">${logo ? `<img src="${logo}">` : `<div class="nologo">${esc(String(name).replace(/^ال/, '').slice(0, 1))}</div>`}<div class="nm">${esc(name)}</div><div class="sc">${esc(sc || '')}</div></div>`;
+  const body = `<div class="pitch">${R.pitchSvg(1144, 720)}</div>
+<div class="tag">${esc(d.label)}</div><div class="comp">${esc(d.comp_ar)}</div>
+<div class="row">${side(hl, d.home_ar, d.scorers_home)}<div class="mid"><div class="score"><span>${d.hs}</span><i>-</i><span>${d.as}</span></div>${d.pens ? `<div class="pens">ركلات الترجيح ${d.pens.home} - ${d.pens.away}</div>` : ''}</div>${side(al, d.away_ar, d.scorers_away)}</div>
+<div class="band">${R.logoHtml(26)}<span class="h">${esc(R.HANDLE)}</span></div>`;
+  const css = `${R.LOGO_CSS}
+#c{background:#2f6b34}.pitch{position:absolute;left:0;top:0;width:1144px;height:720px;background:repeating-linear-gradient(90deg,#2f6b34 0 143px,#357a3a 143px 286px)}
+.pitch svg{opacity:.35!important}.pitch svg *{stroke:#f3ead8!important}
+.band{position:absolute;right:0;top:0;width:136px;height:720px;background:${P.bg};border-left:8px solid ${P.ink};display:flex;flex-direction:column;align-items:center;padding-top:24px;gap:30px;box-sizing:border-box}
+.band .h{writing-mode:vertical-rl;font-size:26px;font-weight:800;color:${P.ink};direction:ltr;margin-top:160px}
+.tag{position:absolute;left:0;right:136px;top:34px;margin:auto;width:max-content;background:${P.q};color:#fff;font-size:32px;font-weight:900;padding:2px 28px 8px;border:4px solid ${P.ink}}
+.comp{position:absolute;left:0;right:136px;top:98px;text-align:center;color:#fff;font-size:40px;font-weight:900;text-shadow:0 3px 0 rgba(0,0,0,.35)}
+.row{position:absolute;left:0;right:136px;top:170px;display:flex;justify-content:center;align-items:flex-start;gap:40px;direction:rtl}
+.side{width:340px;display:flex;flex-direction:column;align-items:center;gap:12px}
+.side img{width:200px;height:200px;object-fit:contain;filter:drop-shadow(0 8px 10px rgba(0,0,0,.45));background:rgba(243,234,216,.92);border-radius:50%;padding:20px;border:6px solid ${P.ink}}
+.nologo{width:200px;height:200px;border-radius:50%;background:${P.bg};border:6px solid ${P.ink};display:flex;align-items:center;justify-content:center;font-size:84px;font-weight:900;color:${P.ink}}
+.nm{background:${P.ink};color:${P.bg};font-size:38px;font-weight:900;padding:0 22px 8px;white-space:nowrap}
+.sc{color:#fff;font-size:28px;font-weight:800;text-align:center;line-height:1.5;text-shadow:0 2px 0 rgba(0,0,0,.4);white-space:pre-line}
+.mid{margin-top:46px;width:330px;display:flex;flex-direction:column;align-items:center}.score{display:flex;align-items:center;gap:16px;direction:rtl;flex-wrap:nowrap}
+.score span{background:${P.bg};color:${P.ink};font-family:STQSerif,serif;font-size:104px;line-height:1;padding:10px 26px 14px;border:6px solid ${P.ink}}
+.score i{font-style:normal;color:#fff;font-size:80px;font-weight:900}
+.pens{width:100%;text-align:center;color:#fff;font-size:28px;font-weight:900;direction:rtl;margin-top:8px}`;
+  const file = path.join(dir, 'score.png');
+  await R.htmlShot(body, css, file, { transparent: false });
+  return file;
+}
+
+module.exports = { make, clipText, ownerPost, scoreCard, _client: client };
