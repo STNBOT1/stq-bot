@@ -205,13 +205,19 @@ async function tick(state, post) {
 
 module.exports = { tick, readMatch, newEvents, covered };
 
-// Check from the server: node src/live.js  -> what ESPN answers for each league (today's matches).
+// Check from the server: node src/live.js            -> what ESPN answers for each watched league (today)
+//                         node src/live.js 20261226   -> another day
+//                         node src/live.js ksa.super_cup ita.super_cup 20261222  -> other league codes
 if (require.main === module) {
   (async () => {
-    for (const lg of L().leagues || []) {
+    const args = process.argv.slice(2);
+    const day = args.find((a) => /^\d{8}$/.test(a));
+    const codes = args.filter((a) => !/^\d{8}$/.test(a));
+    for (const lg of codes.length ? codes : L().leagues || []) {
       try {
-        const ev = await scoreboard(lg);
-        console.log(`✅ ${lg}: ${ev.length} مباراة اليوم (${HOSTS[hostFirst]})` + ev.slice(0, 3).map((e) => { const m = readMatch(e); return `\n   ${m.home} ${m.hs}-${m.as} ${m.away} [${m.statusText}]`; }).join(''));
+        const j = await getBoard(lg, day || ymd(new Date()));
+        const ev = (j.events || []).map((e) => ({ ...e, league: lg }));
+        console.log(`✅ ${lg}: ${ev.length} مباراة${day ? ' في ' + day : ' اليوم'}` + ev.slice(0, 5).map((e) => { const m = readMatch(e); return `\n   ${m.home} ${m.hs}-${m.as} ${m.away} [${m.statusText}]${covered(m) ? '' : ' (ما نغطيها)'}`; }).join(''));
       } catch (e) { console.log(`❌ ${e.message}`); }
     }
   })();
