@@ -77,7 +77,7 @@ async function make(m, outDir) {
 .time{position:absolute;left:0;right:136px;top:648px;text-align:center;color:${P.bg};font-size:30px;font-weight:800}`;
   const file = path.join(dir, 'match.png');
   await R.htmlShot(body, css, file, { transparent: false });
-  return { tweet: w.tweet, file, summary: `توقعات مباراة ${w.home_ar} و${w.away_ar}` };
+  return { tweet: require('./publish').tagsLast(w.tweet), file, summary: `توقعات مباراة ${w.home_ar} و${w.away_ar}` };
 }
 
 // The text of a football clip post (the owner's request): what the video itself shows, in our voice, not the

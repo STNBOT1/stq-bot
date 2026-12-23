@@ -94,6 +94,8 @@ const SA_CITIES = [['الرياض', 'Riyadh'], ['جدة', 'Jeddah'], ['مكة ا
 // Football: a line of hashtags always ends the post (the editor once put a proverb after them).
 function tagsLast(t) {
   if (config.editor !== 'sport' || !t) return t;
+  // No exclamation marks on the football account (the owner's rule).
+  t = t.replace(/\s*[!！]+/g, '');
   const lines = t.split('\n');
   const isTags = (l) => /^\s*(#[^\s#]+\s*)+$/.test(l);
   if (!lines.some(isTags) || isTags(lines[lines.length - 1])) return t;
@@ -378,4 +380,4 @@ async function publishClip(story, media, replyTo, { dryRun, source, quote, extra
   return { files, url, tweetId: id };
 }
 
-module.exports = { publishStory, publishClip };
+module.exports = { publishStory, publishClip, tagsLast };

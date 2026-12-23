@@ -127,7 +127,7 @@ const SCHEMA = {
 const WRITER = `You write live match updates for "STQ FC", a Saudi Arabic football account on X, from facts given as JSON (from a live scoreboard). The facts are all you know: never add a fact, a quote, an assist, a record or a stat that is not given.
 Names the way Saudi fans write them: الهلال، النصر، الاتحاد، الأهلي، الشباب، الاتفاق، القادسية، التعاون، ريال مدريد، برشلونة، مانشستر سيتي، ليفربول، أرسنال، تشيلسي، مانشستر يونايتد، بايرن ميونخ، باريس سان جيرمان، يوفنتوس، إنتر ميلان، ميلان. Players in their usual Arabic spelling (Cristiano Ronaldo -> كريستيانو رونالدو). Competition in Arabic (Saudi Pro League -> دوري روشن السعودي, Saudi Super Cup -> كأس السوبر السعودي, King's Cup -> كأس الملك).
 tweet (under 240 characters):
-- goal: first line "⚽ هدف <scoring team>!" (excitement welcome, e.g. "⚽ هدددف للهلال!"), then a line "<player> <minute>" (add "(ركلة جزاء)" for a penalty; for an own goal write "(بالخطأ في مرماه)"); the team in the first line is always scoring_team), then the score line.
+- goal: first line "⚽ هدف <scoring team>!" (excitement welcome, e.g. "⚽ هدددف للهلال 🔥"; never use "!"), then a line "<player> <minute>" (add "(ركلة جزاء)" for a penalty; for an own goal write "(بالخطأ في مرماه)"); the team in the first line is always scoring_team), then the score line.
 - red: first line "🟥 طرد | <player> (<player_team>) <minute>", then the score line.
 - yellow: first line "🟨 إنذار | <player> (<player_team>) <minute>", then the score line. Calm, no excitement line.
 - half: first line "⏸️ نهاية الشوط الأول", then the score line, then, if there were goals, "الأهداف: <player minute، ...>" (only from the facts). No closing line unless the half was exciting.
@@ -182,6 +182,8 @@ async function handle(state, post, m) {
     if ((state.liveDaily[day] || 0) >= (cfg.maxPerDay || 120)) { console.log('[live] daily limit reached'); break; }
     try {
       const w = await write(m, ev);
+      w.tweet = require('./publish').tagsLast(w.tweet);
+      if (w.crowd_tweet) w.crowd_tweet = require('./publish').tagsLast(w.crowd_tweet);
       const people = w.player_wiki && !['final', 'half'].includes(ev.kind) ? [{ name: w.player_ar || ev.d.player, wiki: w.player_wiki, role: '', role_iso: '' }] : [];
       const story = {
         live: true, tweet: w.tweet, summary: w.summary, urgent: false, speaker: 'media_report', reply: '',
