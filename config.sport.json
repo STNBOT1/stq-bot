@@ -104,6 +104,8 @@
       "ksa.1",
       "ksa.kings.cup",
       "afc.champions",
+      "esp.super_cup",
+      "ita.super_cup",
       "eng.1",
       "esp.1",
       "ita.1",
@@ -115,7 +117,9 @@
     "allMatches": [
       "ksa.1",
       "ksa.kings.cup",
-      "afc.champions"
+      "afc.champions",
+      "ita.super_cup",
+      "esp.super_cup"
     ],
     "bigClubs": [
       "Al Hilal",
