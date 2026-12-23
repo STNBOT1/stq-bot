@@ -647,7 +647,10 @@ async function handleStory(state, s, its, opts = {}) {
     const parent = state._pubList[s.thread_of - 1];
     const rootUrl = parent.root || parent.url;
     const idOf = (u) => (String(u || '').match(/status\/(\d+)/) || [])[1];
-    if (idOf(rootUrl) && now - parent.at < 24 * 3600e3) {
+    // Instant channels post every operation: a quote only when the text is clearly the same event (the owner saw a
+    // rocket-artillery strike in al-Jawf quoting a drone strike in Marib).
+    const sameEnough = !its.some((i) => i.instant) || overlap(words(s.tweet), words(((parent.story && parent.story.tweet) || '') + ' ' + (parent.summary || ''))) >= 0.5;
+    if (idOf(rootUrl) && now - parent.at < 24 * 3600e3 && sameEnough) {
       root = rootUrl;
       const tail = state.published.filter((p) => p.url && (p.url === rootUrl || p.root === rootUrl)).pop();
       // Quote (default): always the event's first post. Reply mode: under the latest post of the thread.
