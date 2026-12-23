@@ -95,7 +95,7 @@ const SA_CITIES = [['الرياض', 'Riyadh'], ['جدة', 'Jeddah'], ['مكة ا
 function tagsLast(t) {
   if (config.editor !== 'sport' || !t) return t;
   // No exclamation marks on the football account (the owner's rule).
-  t = t.replace(/\s*[!！]+/g, '');
+  t = t.replace(/\s*[!！]+(?=[ \t]*\S)(?![ \t]*[\p{Extended_Pictographic}#])/gu, '،').replace(/\s*[!！]+/g, '');
   const lines = t.split('\n');
   const isTags = (l) => /^\s*(#[^\s#]+\s*)+$/.test(l);
   if (!lines.some(isTags) || isTags(lines[lines.length - 1])) return t;
