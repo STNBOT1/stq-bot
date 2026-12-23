@@ -198,6 +198,33 @@ async function handle(state, post, m) {
   return m.state === 'in';
 }
 
+// ---- "Who wins?" card, once a match, 15-70 minutes before kick-off: for matches with a big club, and cup finals.
+const DRY = String(process.env.DRY_RUN || 'true').toLowerCase() !== 'false';
+const riyadhTime = (t) => new Date(t).toLocaleTimeString('ar-SA-u-nu-latn', { timeZone: 'Asia/Riyadh', hour: 'numeric', minute: '2-digit' });
+async function maybePreview(state, x, force) {
+  const cfg = L();
+  if (cfg.previews === false) return;
+  state.previews = state.previews || {};
+  if (state.previews[x.key]) return;
+  const left = x.t - Date.now();
+  if (!force && (x.done || left > 70 * MIN || left < 15 * MIN)) return;
+  const big = (cfg.bigClubs || []).map((b) => new RegExp(`(^|[^\\p{L}])${b.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}($|[^\\p{L}])`, 'iu'));
+  const isBig = [x.home, x.away].some((t) => big.some((re) => re.test(t))) || /super cup|final/i.test(`${x.comp} ${x.round || ''}`);
+  if (!force && !isBig) return;
+  const day = new Date().toISOString().slice(0, 10);
+  state.previewDaily = state.previewDaily && state.previewDaily.day === day ? state.previewDaily : { day, n: 0 };
+  if (!force && state.previewDaily.n >= (cfg.maxPreviews || 6)) return;
+  state.previews[x.key] = Date.now();
+  state.previewDaily.n++;
+  for (const [k, v] of Object.entries(state.previews)) if (Date.now() - v > 3 * 86400e3) delete state.previews[k];
+  try {
+    const r = await require('./matchcard').make({ ...x, timeText: riyadhTime(x.t) });
+    console.log(`[live] preview: ${x.home} - ${x.away}`);
+    if (DRY) await require('./notify').notify(r.tweet, { title: 'STQ FC - بطاقة مباراة', files: [r.file] });
+    else await require('./x').postWithImage(r.tweet, r.file, `${x.home} - ${x.away}`);
+  } catch (e) { console.warn('[live] preview failed:', e.message); }
+}
+
 // ---- API-Football (free plan: 100 requests a day; key APIFOOTBALL_KEY in .env) ----
 // The day's Saudi fixtures are read every 3 hours; while a covered match is on (5 minutes before kick-off
 // until it ends), one request reads all of them with their events, as often as the day's budget allows.
@@ -249,9 +276,11 @@ async function apifTick(state, post) {
   if (now - apifSched.at > 3 * 3600e3 || new Date(apifSched.at).getUTCDate() !== new Date(now).getUTCDate()) {
     const d = new Date(now).toISOString().slice(0, 10);
     apifSched = { at: now, list: (await apifGet(state, `fixtures?date=${d}`)).filter(apifCovered)
-      .map((f) => ({ id: f.fixture.id, t: f.fixture.timestamp * 1000, done: ['FT', 'AET', 'PEN', 'CANC', 'PST', 'ABD'].includes(f.fixture.status.short) })) };
+      .map((f) => ({ id: f.fixture.id, t: f.fixture.timestamp * 1000, done: ['FT', 'AET', 'PEN', 'CANC', 'PST', 'ABD'].includes(f.fixture.status.short),
+        home: f.teams.home.name, away: f.teams.away.name, homeLogo: f.teams.home.logo, awayLogo: f.teams.away.logo, comp: AR_LEAGUE(f.league.name), round: f.league.round || '' })) };
     console.log(`[live] API-Football: ${apifSched.list.length} Saudi matches today`);
   }
+  for (const x of apifSched.list) await maybePreview(state, { ...x, key: 'apif:' + x.id });
   const active = apifSched.list.filter((x) => !x.done && now > x.t - 5 * MIN && now < x.t + 200 * MIN);
   if (!active.length) {
     const next = apifSched.list.filter((x) => !x.done && x.t - 5 * MIN > now).map((x) => x.t - 5 * MIN);
@@ -288,6 +317,11 @@ async function tick(state, post) {
       for (const e of events) {
         const m = readMatch(e);
         if (!covered(m)) continue;
+        if (m.state === 'pre') {
+          const c = (e.competitions || [])[0] || {};
+          const logo = (h) => (((c.competitors || []).find((x) => x.homeAway === h) || {}).team || {}).logo || '';
+          await maybePreview(state, { key: m.id, t: Date.parse(e.date), home: m.home, away: m.away, homeLogo: logo('home'), awayLogo: logo('away'), comp: m.leagueName });
+        }
         if (await handle(state, post, m)) playing = true;
       }
     }
@@ -329,6 +363,18 @@ if (require.main === module) {
         console.log(`   مباريات سعودية في ${d}: ${fx.length}` + fx.slice(0, 10).map((f) => `\n   ${f.teams.home.name} ${f.goals.home ?? ''}-${f.goals.away ?? ''} ${f.teams.away.name} [${f.league.name} #${f.league.id}] ${f.fixture.status.short} ${f.fixture.date.slice(11, 16)}`).join(''));
       } catch (e) { console.log(`❌ API-Football ${e.message}`); }
       return;
+    }
+    // node src/live.js preview: the "who wins?" card of the next Saudi match today, sent now (a test; not posted to X).
+    if (args[0] === 'preview') {
+      process.env.DRY_RUN = 'true';
+      const state = {};
+      const d = new Date().toISOString().slice(0, 10);
+      const list = (await apifGet(state, `fixtures?date=${d}`)).filter(apifCovered).filter((f) => f.fixture.status.short === 'NS' || true);
+      const f = list.find((x) => x.fixture.status.short === 'NS') || list[0];
+      if (!f) return console.log('ما فيه مباراة سعودية اليوم');
+      await maybePreview(state, { key: 't', t: f.fixture.timestamp * 1000, home: f.teams.home.name, away: f.teams.away.name, homeLogo: f.teams.home.logo, awayLogo: f.teams.away.logo, comp: AR_LEAGUE(f.league.name), round: f.league.round || '' }, true);
+      await require('./render').closeBrowser();
+      return console.log('✅ أرسلتها لك على تيليجرام');
     }
     // node src/live.js sofa [YYYY-MM-DD]: does SofaScore answer this server? (a possible second source)
     if (args[0] === 'sofa') {

@@ -325,7 +325,13 @@ async function suggestClips(state, story, replyTo, hours = 6) {
       const late = !!(story._clipTries || story._late) && replyTo;
       let extra = '';
       if (late) extra = await newFact(story, srcs.map((c) => c.text || '')).catch(() => '');
-      const rc = await publishClip(story, all, replyTo, { dryRun: DRY, source: srcs.map((c) => `@${c.username} ${srcLink(c)}`).join('\n'), quote: late, extra });
+      // Football: the post says what this video shows (not the story's text again).
+      let clipStory = story;
+      if (config.editor === 'sport') {
+        const t = await require('./matchcard').clipText(story, srcs).catch((e) => { console.warn('[clips] text:', e.message); return ''; });
+        if (t) clipStory = { ...story, tweet: t };
+      }
+      const rc = await publishClip(clipStory, all, replyTo, { dryRun: DRY, source: srcs.map((c) => `@${c.username} ${srcLink(c)}`).join('\n'), quote: late, extra });
       if (rc && rc.tweetId) dayMedia(state, story, rc);
     } catch (e) {
       await notify(`❌ فشل نشر المقطع: ${e.message}`, { title: 'STQ - خطأ', priority: 4 });

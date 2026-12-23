@@ -530,4 +530,4 @@ html,body{margin:0;background:transparent;font-family:Cairo}#c{width:1280px;heig
   } finally { await pg.close(); fs.rmSync(hf, { force: true }); }
 }
 
-module.exports = { oilArt: retryOnCrash(oilArt), htmlShot: retryOnCrash(htmlShot), P, HANDLE, logoHtml, renderImage: retryOnCrash(renderImage), renderVideo: retryOnCrash(renderVideo), composeVideo, renderOverlay: retryOnCrash(renderOverlay), composeMedia, closeBrowser };
+module.exports = { oilArt: retryOnCrash(oilArt), htmlShot: retryOnCrash(htmlShot), P, HANDLE, logoHtml, LOGO_CSS, pitchSvg, renderImage: retryOnCrash(renderImage), renderVideo: retryOnCrash(renderVideo), composeVideo, renderOverlay: retryOnCrash(renderOverlay), composeMedia, closeBrowser };
