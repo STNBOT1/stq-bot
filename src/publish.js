@@ -315,6 +315,7 @@ async function publishClip(story, media, replyTo, { dryRun, source, quote, extra
   list = kept;
   const dir = path.join(OUT, 'clip-' + new Date().toISOString().replace(/[:.]/g, '-'));
   fs.mkdirSync(dir, { recursive: true });
+  try { fs.writeFileSync(path.join(dir, 'text.txt'), `${story.tweet || ''}\n${story.summary || ''}`); } catch {}
   const card = { ...story.card, urgent: story.urgent, style: config.clipStyle };
   const overlay = await renderOverlay(card, dir);
   const files = [];
