@@ -81,8 +81,9 @@ const L = () => config.live || {};
 function covered(m) {
   const cfg = L();
   if ((cfg.allMatches || []).includes(m.league)) return true;
-  const big = (cfg.bigClubs || []).map((s) => s.toLowerCase());
-  return [m.home, m.away].some((t) => big.some((b) => t.toLowerCase().includes(b)));
+  // Whole words only ("Napoli" must not match "Anapolina").
+  const big = (cfg.bigClubs || []).map((b) => new RegExp(`(^|[^\\p{L}])${b.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}($|[^\\p{L}])`, 'iu'));
+  return [m.home, m.away].some((t) => big.some((re) => re.test(t)));
 }
 
 // What happened since we last looked: new goals/cards and the final whistle.
@@ -211,6 +212,18 @@ module.exports = { tick, readMatch, newEvents, covered };
 if (require.main === module) {
   (async () => {
     const args = process.argv.slice(2);
+    // node src/live.js sofa [YYYY-MM-DD]: does SofaScore answer this server? (a possible second source)
+    if (args[0] === 'sofa') {
+      const d = args[1] || new Date().toISOString().slice(0, 10);
+      try {
+        const r = await fetch(`https://api.sofascore.com/api/v1/sport/football/scheduled-events/${d}`, { headers: HEADERS, signal: AbortSignal.timeout(20000) });
+        if (!r.ok) return console.log(`❌ SofaScore ${r.status}`);
+        const ev = (await r.json()).events || [];
+        const sa = ev.filter((e) => /saudi/i.test(((e.tournament || {}).category || {}).name || '') || /al[- ](hilal|nassr|ittihad|ahli)/i.test(`${e.homeTeam && e.homeTeam.name} ${e.awayTeam && e.awayTeam.name}`));
+        console.log(`✅ SofaScore: ${ev.length} مباراة في ${d}، منها سعودية ${sa.length}` + sa.slice(0, 8).map((e) => `\n   ${e.homeTeam.name} ${(e.homeScore || {}).current ?? ''}-${(e.awayScore || {}).current ?? ''} ${e.awayTeam.name} [${(e.tournament || {}).name}] ${(e.status || {}).description || ''}`).join(''));
+      } catch (e) { console.log(`❌ SofaScore ${e.message}`); }
+      return;
+    }
     const day = args.find((a) => /^\d{8}$/.test(a));
     const codes = args.filter((a) => !/^\d{8}$/.test(a));
     for (const lg of codes.length ? codes : L().leagues || []) {
