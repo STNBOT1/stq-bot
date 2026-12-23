@@ -26,6 +26,8 @@ function cleanup() {
 
 async function download(u, file, maxBytes = 300 * 1024 * 1024) {
   if (TG.isTg(u)) return TG.download(u.replace(/\?.*$/, ''), file);
+  // A file already on this server (the owner's own video, sent to the alerts bot).
+  if (u.startsWith('file:')) { fs.copyFileSync(u.slice(5), file); return file; }
   const r = await fetch(u, { signal: AbortSignal.timeout(120000) });
   if (!r.ok) throw new Error('download ' + r.status);
   const n = Number(r.headers.get('content-length') || 0);

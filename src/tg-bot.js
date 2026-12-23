@@ -56,6 +56,12 @@ async function readApprovals() {
       ids.push('voice:' + (m.voice || m.audio).file_id);
       continue;
     }
+    // A short video from the owner with "+ <what happened>" (football: posted with our text and ending).
+    const vid = m && (m.video || (m.document && /^video\//.test(m.document.mime_type || '') ? m.document : null));
+    if (m && String(m.chat && m.chat.id) === String(chat()) && vid) {
+      ids.push('vid:' + JSON.stringify({ file_id: vid.file_id, size: vid.file_size || 0, text: m.caption || '' }));
+      continue;
+    }
     if (m && String(m.chat && m.chat.id) === String(chat()) && m.text && !m.text.startsWith('/')) {
       ids.push('msg:' + JSON.stringify({ text: m.text, re: (m.reply_to_message && m.reply_to_message.text) || '' }));
       continue;

@@ -154,6 +154,25 @@ async function handleApprovals(state) {
       continue;
     }
     // The owner's edited text: for the story he pressed "تعديل" on (or the one named in the message he replied to).
+    // Football: the owner's own short video (a goal, a red card...) with "+ <what happened>" as its caption.
+    if (id.startsWith('vid:') && config.editor === 'sport') {
+      let v; try { v = JSON.parse(id.slice(4)); } catch { continue; }
+      const note = String(v.text || '').replace(/^\s*[+＋]\s*/, '').trim();
+      if (!note) { await notify('⚠️ اكتب مع المقطع وش صار، مثل: + هدف رونالدو', { title: 'STQ FC' }); continue; }
+      if (v.size > 20e6) { await notify('⚠️ المقطع أكبر من 20 ميقا (حد بوتات تيليجرام). قصّه أقصر وأرسله مرة ثانية.', { title: 'STQ FC' }); continue; }
+      try {
+        const f = require('path').join(require('os').tmpdir(), `owner-${Date.now()}.mp4`);
+        await TGB.download(v.file_id, f);
+        const recent = state.published.filter((p) => p.live || Date.now() - p.at < 3 * 3600e3).slice(-6).map((p) => p.story && p.story.tweet).filter(Boolean);
+        const w = await require('./matchcard').ownerPost(note, recent);
+        const story = { live: true, tweet: w.tweet.replace(/^\s*\S+\s*\|\s*/, '| '), summary: w.summary || note, urgent: false, speaker: 'media_report', reply: '', clip_query: '',
+          card: { place: '', iso: '', iso2: '', city: '', lat: null, lon: null, headline: note.slice(0, 60), sub: '', link: '', visual: 'flag', people: [], image: { wiki: '', query: '', logo: false, label: '' } } };
+        const rc = await publishClip(story, [{ type: 'video', url: 'file:' + f }], null, { dryRun: DRY, source: 'مقطعك' });
+        if (rc && rc.tweetId) state.published.push({ at: Date.now(), summary: story.summary, headline: note.slice(0, 60), live: true, story: { summary: story.summary, tweet: story.tweet, card: story.card, urgent: false } });
+        if (!DRY) await notify(`✅ نزل المقطع: ${story.tweet}`, { title: 'STQ FC' });
+      } catch (e) { await notify(`❌ ما نزل المقطع: ${e.message}`, { title: 'STQ FC - خطأ', priority: 4 }); }
+      continue;
+    }
     if (id.startsWith('msg:')) {
       let m; try { m = JSON.parse(id.slice(4)); } catch { continue; }
       // Football: the owner watching a match sends "+ <what happened>" and it goes up at once, written in our voice.
