@@ -54,8 +54,24 @@ function extra(quoteId) {
   return o;
 }
 
+
+// X answers 400 "Invalid Request" for a quote of a post that was deleted (the owner deletes repeats) or a text that
+// is too long. Retry once without the quote/reply, then once with the text cut; the log says what X objected to.
+async function tweetSafe(c, text, opts) {
+  try { return await c.v2.tweet(text, opts); } catch (e) {
+    if (e.code !== 400) throw e;
+    console.warn('[x] 400:', JSON.stringify(e.data || e.errors || e.message).slice(0, 400));
+    const { quote_tweet_id, reply, ...rest } = opts || {};
+    if (quote_tweet_id || reply) {
+      try { return await c.v2.tweet(text, rest); } catch (e2) { if (e2.code !== 400) throw e2; console.warn('[x] 400 again without quote:', JSON.stringify(e2.data || e2.message).slice(0, 300)); }
+    }
+    const short = text.length > 260 ? text.slice(0, 255).replace(/\s+\S*$/, '') + '…' : text;
+    return c.v2.tweet(short, rest);
+  }
+}
+
 async function postText(text) {
-  const res = await (await x()).v2.tweet(text, extra());
+  const res = await tweetSafe(await x(), text, extra());
   cost.xPost();
   return res.data.id;
 }
@@ -64,7 +80,7 @@ async function postWithImage(text, imagePath, altText, quoteId) {
   const c = await x();
   const mediaId = await c.v2.uploadMedia(imagePath, { media_type: 'image/png', media_category: 'tweet_image' });
   if (altText) await c.v2.createMediaMetadata(mediaId, { alt_text: { text: altText.slice(0, 1000) } }).catch((e) => console.warn('[x] alt text:', e.message));
-  const res = await c.v2.tweet(text, { media: { media_ids: [mediaId] }, ...extra(quoteId) });
+  const res = await tweetSafe(c, text, { media: { media_ids: [mediaId] }, ...extra(quoteId) });
   cost.xPost();
   return res.data.id;
 }
@@ -78,7 +94,7 @@ async function postWithMedia(text, files, quoteId) {
       ? { media_type: 'video/mp4', media_category: 'tweet_video' }
       : { media_type: /\.jpe?g$/i.test(f.path) ? 'image/jpeg' : 'image/png', media_category: 'tweet_image' }));
   }
-  const res = await c.v2.tweet(text, { media: { media_ids: ids }, ...extra(quoteId) });
+  const res = await tweetSafe(c, text, { media: { media_ids: ids }, ...extra(quoteId) });
   cost.xPost();
   return res.data.id;
 }
@@ -87,7 +103,7 @@ async function postWithMedia(text, files, quoteId) {
 async function postWithVideo(text, videoPath, quoteId) {
   const c = await x();
   const mediaId = await c.v2.uploadMedia(videoPath, { media_type: 'video/mp4', media_category: 'tweet_video' });
-  const res = await c.v2.tweet(text, { media: { media_ids: [mediaId] }, ...extra(quoteId) });
+  const res = await tweetSafe(c, text, { media: { media_ids: [mediaId] }, ...extra(quoteId) });
   cost.xPost();
   return res.data.id;
 }
