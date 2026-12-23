@@ -373,10 +373,13 @@ function overlap(a, b) {
 // are often faster): offer the coalition's media as its own post, one tap (the owner decides; never automatic).
 async function trustedMedia(state, item, dup, s) {
   const id = String(dup.url || '').match(/status\/(\d+)/);
-  if (!id || dup.media || dup.trustedMedia) return;
+  // Up to 3 more clips under one post (the owner wants every new angle: the tree burning, the airport, the army
+  // reopening roads), never the same channel post twice.
+  dup.extraLinks = dup.extraLinks || [];
+  if (!id || dup.extraLinks.length >= 3 || dup.extraLinks.includes(item.link)) return;
   const saudi = (s.card && s.card.iso) === 'sa' || /السعودية|الرياض|جدة|أرامكو|ارامكو|saudi/i.test(s.tweet || '');
   if (saudi) return; // no clips for Saudi stories
-  dup.trustedMedia = true;
+  dup.extraLinks.push(item.link);
   const list = [...item.mediaAll].sort((a, b) => (b.type === 'video') - (a.type === 'video')).slice(0, 4);
   try {
     const v = await checkClip(s, { username: item.username, text: item.title, media: list[0] }, config.model);
@@ -385,7 +388,7 @@ async function trustedMedia(state, item, dup, s) {
     const story = { ...(dup.story || {}), ...s, card: { ...((dup.story || {}).card || {}), ...(s.card || {}) } };
     const extra = await newFact(story, [item.title]).catch(() => '');
     const rc = await publishClip(story, list, id[1], { dryRun: DRY, source: `${item.source} ${srcLink(item)}`, quote: true, extra });
-    if (rc && rc.tweetId) { dup.media = true; dayMedia(state, story, rc); }
+    if (rc && rc.tweetId) dayMedia(state, story, rc);
   } catch (e) {
     await notify(`❌ فشل نشر مقطع ${item.source}: ${e.message}`, { title: 'STQ - خطأ', priority: 4 });
   }
@@ -525,7 +528,9 @@ async function handleStory(state, s, its, opts = {}) {
       if (op) await officialPhotos(state, op, d, s);
       // A trusted channel (e.g. the Yemeni army's media centre) posted its video of an event we already wrote:
       // the video goes out as a quote of our post (the owner's order), after the usual look.
-      const tv = !op && its.find((i) => i.trusted && i.mediaOk && (i.mediaAll || []).length);
+      // Also a media channel that is not trusted (e.g. Open Source Intel): the event itself is already confirmed by
+      // our post, so its video only needs the usual clip check.
+      const tv = !op && its.find((i) => i.mediaOk && (i.trusted || (i.mediaAll || []).some((m) => m.type === 'video')) && (i.mediaAll || []).length);
       if (tv) await trustedMedia(state, tv, d, s);
       if (dup2) return false;
       const dup_ = d;
