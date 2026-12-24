@@ -214,7 +214,7 @@
     "xFallback": "never",
     "channels": []
   },
-  "outroSound": "sama",
+  "outroSound": "tech",
   "textOnlyUrgentOnly": true,
   "threads": true,
   "digest": {
