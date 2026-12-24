@@ -156,7 +156,7 @@ async function readChannels(state) {
   return { items: items.filter(Boolean), errors };
 }
 
-const ENEMY_MEDIA = /masirah|al-?masira|قناة المسيرة|المسيرة نت|المسيرة الفضائية|@?almasirah|tasnim|تسنيم|fars ?news|وكالة فارس|press ?tv|برس ?تي|irna|إرنا|ارنا|irib|al-?alam|قناة العالم|mayadeen|الميادين|al-?manar|قناة المنار|saba ?news|وكالة سبأ|الإعلام الحربي|sepah|sepahnews|yahya saree|يحيى سريع/i;
+const ENEMY_MEDIA = /المحور ?نيوز|masirah|al-?masira|قناة المسيرة|المسيرة نت|المسيرة الفضائية|@?almasirah|tasnim|تسنيم|fars ?news|وكالة فارس|press ?tv|برس ?تي|irna|إرنا|ارنا|irib|al-?alam|قناة العالم|mayadeen|الميادين|al-?manar|قناة المنار|saba ?news|وكالة سبأ|الإعلام الحربي|sepah|sepahnews|yahya saree|يحيى سريع/i;
 
 // A channel post as a news item (same shape as X account items; never "official": the owner's X accounts are).
 function toItem(ch, p, now = Date.now()) {

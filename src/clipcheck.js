@@ -82,7 +82,7 @@ Answer strictly:
 - graphic: dead or badly wounded people visible?
 - news_card: is it a designed news graphic rather than a real camera shot: a card with a headline written on a plain or patterned background, a flag, a map, an infographic, a breaking-news template, or a screenshot of a post? (Any such card, including one marked @STQ_sa or with a Najdi/sadu border, is true.)
 - big_logo: is a channel or outlet logo/watermark LARGE or in the MIDDLE of the picture (e.g. a big "الجديد" across the centre)? A small logo in a corner is false.
-- enemy_media: any logo, watermark or on-screen name of Houthi, Iranian or Hezbollah media (Tasnim / تسنيم, Fars / فارس, IRNA, Press TV, IRIB, Al-Alam / العالم, Al-Mayadeen / الميادين, Al-Masirah / المسيرة, Saba / سبأ, Al-Manar / المنار, the Houthi "military media" / الإعلام الحربي, IRGC / Sepah News)?
+- enemy_media: any logo, watermark or on-screen name of Houthi, Iranian or Hezbollah media (Tasnim / تسنيم, Fars / فارس, IRNA, Press TV, IRIB, Al-Alam / العالم, Al-Mayadeen / الميادين, Al-Masirah / المسيرة, Saba / سبأ, Al-Manar / المنار, the Houthi "military media" / الإعلام الحربي, IRGC / Sepah News, "المحور" / Al-Mehwar / Axis media)?
 - reason: one short Arabic line${story.clipNote || story.live || require('./config').editor === 'sport' ? ' that DESCRIBES what the video shows: who (fans of which club, which player), where (stands, pitch, stadium), what moment (before kick-off, a goal, a celebration), and any number written on screen' : ''}.` },
       ],
     }],
