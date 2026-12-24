@@ -129,7 +129,7 @@ async function publishStory(story, { dryRun, makeVideo }) {
         return { tweetId: null, url: null, dir, ...r };
       }
       const url = `https://x.com/${config.brand.handle.replace('@', '')}/status/${r.tweetId}`;
-      await notify(`✅ نشرت خبر مع ${story.media.type === 'video' ? 'فيديو' : 'صورة'}: ${firstLine}\n${url}${story.clipSource ? '\nالمصدر: ' + story.clipSource : ''}`, { title: story.urgent ? 'STQ - عاجل' : 'STQ', priority: story.urgent ? 4 : 3, click: url });
+      await notify(`✅ نشرت خبر مع ${story.media.type === 'video' ? 'فيديو' : 'صورة'}: ${firstLine}\n${url}${story.clipSource ? '\nالمصدر: ' + story.clipSource : ''}`, { title: story.urgent ? 'STQ - عاجل' : 'STQ', priority: story.urgent ? 4 : 3, click: url, approveId: 'del:' + (url.match(/status\/(\d+)/) || [])[1], approveLabel: '🗑️ احذف' });
       return { tweetId: r.tweetId, url, dir, ...r };
     } catch (e) {
       console.warn('[publish] media failed, using the normal card:', e.message);
@@ -251,7 +251,7 @@ async function publishStory(story, { dryRun, makeVideo }) {
     }
     const tweetId = await X.postText(story.tweet);
     const url = `https://x.com/${config.brand.handle.replace('@', '')}/status/${tweetId}`;
-    await notify(`✅ نشرت خبر (نص فقط، ما لقيت صورة مناسبة): ${firstLine}\n${url}`, { title: story.urgent ? 'STQ - عاجل' : 'STQ', priority: story.urgent ? 4 : 3, click: url });
+    await notify(`✅ نشرت خبر (نص فقط، ما لقيت صورة مناسبة): ${firstLine}\n${url}`, { title: story.urgent ? 'STQ - عاجل' : 'STQ', priority: story.urgent ? 4 : 3, click: url, approveId: 'del:' + (url.match(/status\/(\d+)/) || [])[1], approveLabel: '🗑️ احذف' });
     return { tweetId, url, dir };
   }
   const image = await renderImage(card, dir);
@@ -277,7 +277,7 @@ async function publishStory(story, { dryRun, makeVideo }) {
   }
   if (!tweetId) tweetId = await X.postWithImage(story.tweet, image, alt);
   const url = `https://x.com/${config.brand.handle.replace('@', '')}/status/${tweetId}`;
-  await notify(`✅ نشرت خبر: ${firstLine}\n${url}`, { title: story.urgent ? 'STQ - عاجل' : 'STQ', priority: story.urgent ? 4 : 3, click: url });
+  await notify(`✅ نشرت خبر: ${firstLine}\n${url}`, { title: story.urgent ? 'STQ - عاجل' : 'STQ', priority: story.urgent ? 4 : 3, click: url, approveId: 'del:' + (url.match(/status\/(\d+)/) || [])[1], approveLabel: '🗑️ احذف' });
 
   // Optional animated version as a reply (config makeVideo); off by default: one post per story.
   if (makeVideo) {
@@ -377,7 +377,7 @@ async function publishClip(story, media, replyTo, { dryRun, source, quote, extra
   }
   FP.remember(prints);
   const url = `https://x.com/${config.brand.handle.replace('@', '')}/status/${id}`;
-  await notify(`✅ نشرت ${files.length > 1 ? files.length + ' مقاطع/صور' : 'المقطع'} (${quote ? 'اقتباس للخبر' : 'تغريدة مستقلة'}): ${story.summary}\n${url}${source ? '\nالمصدر:\n' + source : ''}`, { title: 'STQ', click: url });
+  await notify(`✅ نشرت ${files.length > 1 ? files.length + ' مقاطع/صور' : 'المقطع'} (${quote ? 'اقتباس للخبر' : 'تغريدة مستقلة'}): ${story.summary}\n${url}${source ? '\nالمصدر:\n' + source : ''}`, { title: 'STQ', click: url, approveId: 'del:' + (url.match(/status\/(\d+)/) || [])[1], approveLabel: '🗑️ احذف' });
   return { files, url, tweetId: id };
 }
 

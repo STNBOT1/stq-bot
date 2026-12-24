@@ -173,8 +173,25 @@ async function handleApprovals(state) {
       } catch (e) { await notify(`❌ ما نزل المقطع: ${e.message}`, { title: 'STQ FC - خطأ', priority: 4 }); }
       continue;
     }
+    // "🗑️ احذف" under a publish notification: the tweet is deleted from X at once.
+    if (id.startsWith('del:')) {
+      const tid = id.slice(4);
+      try {
+        await X.deleteTweet(tid);
+        state.deleted = [...(state.deleted || []), tid].slice(-200);
+        for (const p of state.published) if (p.url && p.url.endsWith('/' + tid)) p.deleted = true;
+        await notify('🗑️ انحذفت التغريدة.', { title: 'STQ' });
+      } catch (e) { await notify(`❌ ما قدرت أحذفها: ${e.message}`, { title: 'STQ - خطأ', priority: 4 }); }
+      continue;
+    }
     if (id.startsWith('msg:')) {
       let m; try { m = JSON.parse(id.slice(4)); } catch { continue; }
+      // Owner's commands by message: "وقف" stops publishing, "مراجعة" holds every story for approval, "شغل" back to normal.
+      const cmd = String(m.text || '').trim();
+      if (/^(وقف|اوقف|أوقف|stop)$/i.test(cmd)) { state.paused = true; await notify('⏸️ وقفت النشر. أرسل «شغل» إذا تبيني أرجع.', { title: 'STQ' }); continue; }
+      if (/^(مراجعة|مراجعه|راجع)$/i.test(cmd)) { state.paused = false; state.review = true; await notify('👀 وضع المراجعة: كل خبر يجيك هنا وما ينزل إلا إذا ضغطت ✅. أرسل «شغل» للنشر العادي.', { title: 'STQ' }); continue; }
+      if (/^(شغل|تشغيل|كمل|start)$/i.test(cmd)) { state.paused = false; state.review = false; await notify('▶️ رجع النشر العادي.', { title: 'STQ' }); continue; }
+      if (/^(حالة|الحالة|status)$/i.test(cmd)) { await notify(state.paused ? '⏸️ النشر واقف.' : state.review ? '👀 وضع المراجعة شغال.' : '▶️ النشر عادي.', { title: 'STQ' }); continue; }
       // Football: the owner watching a match sends "+ <what happened>" and it goes up at once, written in our voice.
       if (config.editor === 'sport' && /^\s*[+＋]/.test(m.text || '')) {
         const note = m.text.replace(/^\s*[+＋]\s*/, '').trim();
@@ -498,6 +515,7 @@ const srcList = (its) => [...new Set(its.map((i) => i.source + (i.username ? ' (
 // One story from the editor: Houthi rule, verification, publish, clip suggestions. Returns true if posted.
 async function handleStory(state, s, its, opts = {}) {
   const now = Date.now();
+  if (state.paused) { console.log('[bot] paused by the owner, not posted:', s.summary); return false; }
   s._since = Math.min(...its.map((i) => i.time || now));
   const allText = [s.tweet, s.reply, s.summary, s.card.headline, s.card.sub, ...its.map((i) => i.title + ' ' + i.summary)].join(' ');
 
@@ -735,6 +753,14 @@ async function handleStory(state, s, its, opts = {}) {
   if (!String(s.tweet || '').replace(/#\S+/g, '').trim()) {
     console.warn('[bot] empty tweet text, not posted:', JSON.stringify(s).slice(0, 400));
     await notify(`⚠️ ما نشرت: نص التغريدة طلع فاضي (${s.summary})`, { title: 'STQ' });
+    return false;
+  }
+  // Review mode (the owner sent "مراجعة" on Telegram, e.g. while away or asleep): every story waits for the owner's ✅.
+  if (state.review) {
+    const id = crypto.randomBytes(3).toString('hex');
+    state.held.push({ id, at: now, story: s, clipHours: opts.clipHours });
+    state.held = state.held.slice(-50);
+    await notify(`👀 وضع المراجعة، ما نشرته: ${s.summary}\n\n${s.tweet}\n\nإذا تبيه ينزل اضغط ✅ (رقمه ${id})`, { title: 'STQ - مراجعة', approveId: id, editId: id, priority: 3 });
     return false;
   }
   // A thread: an update of an event we posted in the last day goes as a reply under the latest post of that thread.
