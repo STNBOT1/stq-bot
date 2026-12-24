@@ -282,8 +282,10 @@ async function renderVideo(item, outDir) {
       for (let i = 0; i < N; i++) {
         const t = i / 24;
         const bl = Math.floor(t * 2) % 2 ? 0.15 : 1;
-        const z = Math.min(Math.max((t - 0.3) / 3, 0), 1);
-        const pin = Math.min(Math.max((t - 3.3) / 0.5, 0), 1);
+        // Frame 0 is the end state (zoomed in, pin down): X shows a video's first frame as its preview,
+        // and a picture of the whole world says nothing. It lasts 1/24 s, so the zoom still plays as before.
+        const z = i === 0 ? 1 : Math.min(Math.max((t - 0.3) / 3, 0), 1);
+        const pin = i === 0 ? 1 : Math.min(Math.max((t - 3.3) / 0.5, 0), 1);
         const r = 1 + ((t - 3.8) > 0 ? ((t - 3.8) * 1.2) % 2.4 : 0);
         await pg.evaluate(([bl, z, pin, r]) => {
           draw(z);
