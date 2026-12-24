@@ -544,6 +544,23 @@ async function handleStory(state, s, its, opts = {}) {
   const sensitive = config.editor === 'sport'
     ? /(غسيل رياضي|الغسيل الرياضي|غسيل السمعة|sportswash|حقوق الإنسان|حقوق الانسان|human rights|النظام السعودي)/i.test(ownText)
     : isSaudiSensitive(ownText);
+  // The owner's hard rule: security news inside Saudi Arabia (an attack, missiles, drones, explosions, air activity)
+  // goes out only from an official Saudi source (SPA, the ministries, the civil defence, the coalition's own account),
+  // and rumours ("unconfirmed reports", "أنباء عن") about Saudi Arabia never go out on their own. Whatever the
+  // editor called the speaker: a rumour about Riyadh airport once went out labelled as a coalition story.
+  const SA_PLACE = /(السعودية|السعودي|المملكة|الرياض|جدة|مكة|المدينة المنورة|الدمام|الخبر|الظهران|جازان|جيزان|نجران|أبها|ابها|خميس مشيط|الطائف|تبوك|ينبع|الجبيل|بريدة|القصيم|حائل|الأحساء|الاحساء|عسير|الباحة|سكاكا|عرعر|رأس تنورة|بقيق|أرامكو|ارامكو|مطار الملك|saudi|riyadh|jeddah|aramco)/i;
+  const SA_SECURITY = /(هجوم|صاروخ|صواريخ|كروز|باليستي|مسي[ّ]?رة|مسي[ّ]?رات|طائرات? (مسي|بدون)|انفجار|انفجارات|دوي|اعتراض|اعترض|قصف|استهداف|غارة|صافرات|إنذار|انذار|تحليق|مسارات انتظار|إغلاق (المجال|المطار)|تعليق (الرحلات|الملاحة)|drone|missile|attack|explosion|intercept)/i;
+  const RUMOUR = /(غير مؤكد|غير مؤكدة|أنباء عن|انباء عن|أنباء غير|تقارير عن|تقارير غير|تقارير تفيد|يتردد|متداول|متداولة|unconfirmed|unverified)/i;
+  const saPlace = (s.card && s.card.iso) === 'sa' || SA_PLACE.test(noAttr(ownText));
+  const saSource = its.some((i) => i.official && SAUDI_ACCOUNTS.test(i.username || '')) || saudiStatement;
+  if (config.editor !== 'sport' && saPlace && (RUMOUR.test(ownText) || (SA_SECURITY.test(ownText) && !saSource))) {
+    const id = crypto.randomBytes(3).toString('hex');
+    state.held.push({ id, at: now, story: s, clipHours: opts.clipHours });
+    state.held = state.held.slice(-50);
+    console.log('[bot] held: Saudi security news without an official Saudi source:', s.summary);
+    await notify(`⏸️ ما نشرته (خبر أمني داخل السعودية بدون مصدر سعودي رسمي): ${s.summary}\n\n${s.tweet}\n\n📰 المصادر: ${srcList(its)}\n\nإذا تبيه ينزل اضغط ✅ (رقمه ${id})`, { title: 'STQ - يحتاج إذنك', approveId: id, editId: id, priority: 5 });
+    return false;
+  }
   if (!saudiOk && ((s.action === 'hold_saudi' && saudiNamed) || sensitive)) {
     const id = crypto.randomBytes(3).toString('hex');
     state.held.push({ id, at: now, story: s, clipHours: opts.clipHours });
@@ -662,7 +679,9 @@ async function handleStory(state, s, its, opts = {}) {
         // Same words first; otherwise (the coalition often posts the statement as a picture with little text)
         // the post closest in time to the first report of the story, if within 2 hours of it.
         let best = cands.filter((x) => x.o >= 0.2).sort((a, b) => b.o - a.o)[0];
-        if (!best) best = cands.filter((x) => x.d < 2 * 3600e3).sort((a, b) => a.d - b.d)[0];
+        // Closest in time only when it is also about the story at all (a coalition clip of a Taiz strike once went
+        // out on an unrelated Riyadh report because it was the nearest post in time).
+        if (!best) best = cands.filter((x) => x.d < 2 * 3600e3 && x.o >= 0.1).sort((a, b) => a.d - b.d)[0];
         console.log(`[bot] coalition media from X: ${posts.length} post(s), ${cands.length} with media, picked ${best ? best.p.created_at + ' (' + best.o.toFixed(2) + ')' : 'none'}`);
         if (best) offMedia.unshift({ official: true, houthiOk: true, media: best.p.media, mediaAll: best.p.mediaAll, username: 'CJFCSpox' });
       } catch (e) { console.warn('[bot] coalition media from X failed:', e.message); }
