@@ -539,6 +539,11 @@ async function handleStory(state, s, its, opts = {}) {
   // The Houthi hold only for a story that is really about them (the editor once held "North Korea threatens Japan").
   const houthiRelated = /حوث|أنصار الله|انصار الله|يحيى سريع|المسيرة|صنعاء|اليمن|يمني|houthi|ansar ?allah|yemen|sanaa/i.test(allText);
   if (houthiRelated && (s.speaker === 'houthi' || (!trusted && (s.action === 'hold_houthi' || isHouthiClaim(allText))))) {
+    // The owner's order ("احجب"): a Houthi claim of an attack on Saudi Arabia is dropped, not even sent for approval.
+    if (SAUDI_WORD.test([s.tweet, s.summary, s.card.headline, s.card.sub, s.card.place].join(' '))) {
+      console.log('[bot] blocked: Houthi claim about Saudi Arabia:', s.summary);
+      return false;
+    }
     const id = crypto.randomBytes(3).toString('hex');
     state.held.push({ id, at: now, story: s, clipHours: opts.clipHours });
     state.held = state.held.slice(-50);
