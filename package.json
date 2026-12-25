@@ -21,6 +21,7 @@
     "playwright": "^1.49.0",
     "rss-parser": "^3.13.0",
     "telegram": "^2.26.22",
+    "three": "^0.170.0",
     "topojson-client": "^3.1.0",
     "twitter-api-v2": "^1.31.0",
     "world-atlas": "^2.0.2"

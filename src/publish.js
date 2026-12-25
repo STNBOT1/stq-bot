@@ -268,7 +268,11 @@ async function publishStory(story, { dryRun, makeVideo }) {
   // Picture-only map cards: an animated video, the camera coming down from above onto the place.
   let zoomVideo = null;
   if (card.layout === 'visual' && (card.visual || 'map') === 'map' && (card.iso || (card.lat != null && card.lon != null)) && config.mapVideo !== false) {
-    try { zoomVideo = await renderVideo(card, dir); } catch (e) { console.warn('[publish] map video failed, using the picture:', e.message); }
+    // The 3D satellite map when the spot is known (the owner's choice); the flat zoom if it fails.
+    if (config.map3d !== false && card.lat != null && card.lon != null) {
+      try { zoomVideo = await require('./map3d').renderMap3d(card, image, dir); } catch (e) { console.warn('[publish] 3D map failed, flat map instead:', e.message); }
+    }
+    if (!zoomVideo) try { zoomVideo = await renderVideo(card, dir); } catch (e) { console.warn('[publish] map video failed, using the picture:', e.message); }
   }
 
   if (dryRun) {

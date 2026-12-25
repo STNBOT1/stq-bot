@@ -1,0 +1,70 @@
+<!doctype html><html><head><meta charset="utf-8">
+<style>@font-face{font-family:Cairo;src:url(/font.ttf);font-weight:200 1000}
+html,body{margin:0;width:1144px;height:720px;overflow:hidden;background:#9fb3bb;font-family:Cairo}
+#v,#shot{position:absolute;left:0;top:0;width:1144px;height:720px}
+.pin{position:absolute;transform:translate(-50%,-100%) translateY(calc((1 - var(--pin))*-80px)) scale(1.6);transform-origin:50% 100%;opacity:var(--pin)}
+.ring{position:absolute;width:34px;height:34px;border-radius:50%;border:4px solid #b3261e;transform:translate(-50%,-50%) scale(var(--r,1));opacity:calc(var(--pin)*(1.6 - var(--r,1)*.5))}
+.lbl{position:absolute;transform:translate(-50%,14px);background:#ecdcc3;color:#3b2a1e;border:4px solid #b3261e;font-weight:900;font-size:38px;padding:0 18px;white-space:nowrap;opacity:var(--pin);direction:rtl;box-shadow:0 6px 18px rgba(0,0,0,.35)}
+.cn{position:absolute;transform:translate(-50%,-50%);color:#fff;font-weight:900;font-size:44px;text-shadow:0 2px 10px rgba(0,0,0,.8);opacity:var(--cn);direction:rtl;letter-spacing:1px}
+.place{position:absolute;right:40px;top:26px;background:#ecdcc3;color:#3b2a1e;font-weight:900;font-size:34px;padding:2px 22px 6px;box-shadow:0 6px 16px rgba(0,0,0,.3);direction:rtl}
+.att{position:absolute;right:12px;bottom:8px;color:rgba(255,255,255,.75);font:600 11px sans-serif;text-shadow:0 1px 2px #000}
+</style></head><body>
+<canvas id="v" width="1144" height="720"></canvas><img id="shot" style="display:none">
+<div class="cn" id="cn"></div><div class="ring" id="ring"></div>
+<svg class="pin" id="pin" width="34" height="46" viewBox="0 0 34 46"><path d="M17 45 C17 45 2 27 2 17 A15 15 0 1 1 32 17 C32 27 17 45 17 45Z" fill="#b3261e" stroke="#ecdcc3" stroke-width="3"/><circle cx="17" cy="17" r="6" fill="#ecdcc3"/></svg>
+<div class="lbl" id="lbl"></div><div class="place" id="place"></div><div class="att">Sentinel-2 cloudless 2016 © EOX · Copernicus</div>
+<script src="/lib/d3-array.min.js"></script><script src="/lib/d3-geo.min.js"></script><script src="/lib/topojson-client.min.js"></script><script src="/topo.js"></script>
+<script type="module">
+import * as THREE from '/lib/three.module.min.js';
+const Q=new URLSearchParams(location.search);const M=await (await fetch('/meta.json')).json();
+document.getElementById('lbl').textContent=Q.get('city')||'';document.getElementById('place').textContent=Q.get('place')||'';document.getElementById('cn').textContent=Q.get('place')||'';
+const ISO=Q.get('num');const TOPO=window.TOPO;const FE=topojson.feature(TOPO,TOPO.objects.countries).features;const tgt=FE.find(f=>String(f.id)===String(ISO));
+const MESHB=topojson.mesh(TOPO,TOPO.objects.countries,(a,b)=>a!==b);
+const g10=(la,lo)=>{const n=2**10*256;return [(lo+180)/360*n,(1-Math.log(Math.tan(la*Math.PI/180)+1/Math.cos(la*Math.PI/180))/Math.PI)/2*n];};
+const mpp10=156543.03*Math.cos(M.lat*Math.PI/180)/1024;const [TX10,TY10]=g10(M.lat,M.lon);
+const toScene=(x10,y10)=>[(x10-TX10)*mpp10/1000,(y10-TY10)*mpp10/1000];
+const load=(src)=>new Promise((res,rej)=>{const im=new Image();im.onload=()=>res(im);im.onerror=()=>rej(src);im.src=src;});
+async function mosaic(pre,ext,G){const c=document.createElement('canvas');c.width=G.cols*256;c.dataset.r=1;c.height=G.rows*256;const x=c.getContext('2d');
+ await Promise.all([...Array(G.cols*G.rows)].map(async(_,k)=>{const i=k%G.cols,j=Math.floor(k/G.cols);x.drawImage(await load(`/tiles/${pre}${G.z}_${G.x0+i}_${G.y0+j}.${ext}`),i*256,j*256);}));return c;}
+async function heights(G){const c=await mosaic('e','png',G);const d=c.getContext('2d').getImageData(0,0,c.width,c.height).data;const e=new Float32Array(c.width*c.height);
+ for(let p=0;p<e.length;p++)e[p]=Math.max(0,d[p*4]*256+d[p*4+1]+d[p*4+2]/256-32768);return {e,w:c.width,h:c.height,G};}
+const EX=3.0;
+function sampleH(H,x10,y10){const s=2**(10-H.G.z);const u=x10/s-H.G.x0*256,v=y10/s-H.G.y0*256;const xi=Math.min(H.w-1,Math.max(0,Math.round(u))),yi=Math.min(H.h-1,Math.max(0,Math.round(v)));return H.e[yi*H.w+xi];}
+function drawBorders(c,G){const x=c.getContext('2d');const s=256*2**G.z;const pr=d3.geoMercator().scale(s/(2*Math.PI)).translate([s/2-G.x0*256,s/2-G.y0*256]);const gp=d3.geoPath(pr,x);
+ if(tgt){const mc=document.createElement('canvas');mc.width=c.width;mc.height=c.height;const mx=mc.getContext('2d');mx.fillStyle='rgba(20,12,6,0.42)';mx.fillRect(0,0,mc.width,mc.height);mx.globalCompositeOperation='destination-out';mx.beginPath();d3.geoPath(pr,mx)(tgt);mx.fill();x.drawImage(mc,0,0);}
+ x.strokeStyle='rgba(255,246,225,.85)';x.lineWidth=G.z>8?3:1.6;x.beginPath();gp(MESHB);x.stroke();
+ if(tgt&&G.z<=8){x.strokeStyle='rgba(255,236,200,1)';x.lineWidth=G.z>8?6:(G.z>6?4:3.2);x.beginPath();gp(tgt);x.stroke();}}
+function tone(c){const x=c.getContext('2d');const im=x.getImageData(0,0,c.width,c.height);const d=im.data;for(let o=0;o<d.length;o+=4){const r=d[o],g=d[o+1],b=d[o+2];const L=0.3*r+0.59*g+0.11*b;for(let q=0;q<3;q++){let v=d[o+q];v=L+(v-L)*0.82;v=255*Math.pow(v/255,1.12);d[o+q]=v;}}x.putImageData(im,0,0);}
+function shade(c,H,G,k){const x=c.getContext('2d');const im=x.getImageData(0,0,c.width,c.height);const d=im.data;const s=2**(10-G.z);const m=mpp10*s;
+ for(let y=0;y<c.height;y++)for(let X=0;X<c.width;X++){const x10=(G.x0*256+X)*s,y10=(G.y0*256+y)*s;const h=sampleH(H,x10,y10);if(h<=0)continue;
+  const dx=(sampleH(H,x10+s*2,y10)-sampleH(H,x10-s*2,y10))/(4*m),dy=(sampleH(H,x10,y10+s*2)-sampleH(H,x10,y10-s*2))/(4*m);
+  let sh=(-dx*-0.6+-dy*-0.6+0.55)/Math.hypot(dx,dy,1)/0.99;sh=1-k+k*(0.4+0.9*sh);const o=(y*c.width+X)*4;d[o]*=sh;d[o+1]*=sh;d[o+2]*=sh;}
+ x.putImageData(im,0,0);}
+function mesh(H,G,seg,yoff,fade){const s=2**(10-G.z);const W10=G.cols*256*s,H10=G.rows*256*s;const [x0,z0]=toScene(G.x0*256*s,G.y0*256*s);const SX=W10*mpp10/1000,SZ=H10*mpp10/1000;
+ const geo=new THREE.PlaneGeometry(SX,SZ,seg,Math.round(seg*G.rows/G.cols));geo.rotateX(-Math.PI/2);const p=geo.attributes.position;
+ for(let k=0;k<p.count;k++){const X=p.getX(k)+SX/2,Z=p.getZ(k)+SZ/2;const x10=G.x0*256*s+X/SX*W10,y10=G.y0*256*s+Z/SZ*H10;p.setY(k,sampleH(H,x10,y10)/1000*EX+yoff);}
+ geo.translate(x0+SX/2,0,z0+SZ/2);geo.computeVertexNormals();return geo;}
+const scene=new THREE.Scene();scene.background=new THREE.Color('#9fb3bb');scene.fog=new THREE.Fog('#c3cdd0',1e5,2e5);
+const mk=(c)=>{const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;return t;};
+const feather=(c,a)=>{const x=c.getContext('2d');x.globalCompositeOperation='destination-in';const g=x.createRadialGradient(c.width/2,c.height/2,c.width*a,c.width/2,c.height/2,c.width*0.5);g.addColorStop(0,'#000');g.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=g;x.fillRect(0,0,c.width,c.height);};
+const HS=[];
+for(const [k,l] of M.levels.entries()){const H=await heights(l.elv);HS.push(H);const t=await mosaic('i','jpg',l.img);tone(t);shade(t,H,l.img,[0.3,0.4,0.45][k]);drawBorders(t,l.img);if(k)feather(t,0.3);
+ const m=new THREE.Mesh(mesh(H,l.img,[300,300,320][k],k*0.12),new THREE.MeshBasicMaterial({map:mk(t),transparent:k>0,polygonOffset:k>0,polygonOffsetFactor:-2*k,polygonOffsetUnits:-2*k}));m.renderOrder=k;scene.add(m);}
+const HD=HS[2];
+const ren=new THREE.WebGLRenderer({canvas:document.getElementById('v'),antialias:true,preserveDrawingBuffer:true});ren.setSize(1144,720,false);
+const cam=new THREE.PerspectiveCamera(40,1144/720,1,20000);
+const T=new THREE.Vector3(0,sampleH(HD,TX10,TY10)/1000*EX,0);
+const cc=M.centre?[M.centre.lon,M.centre.lat]:[M.lon,M.lat];const [cx10,cy10]=g10(cc[1],cc[0]);const [CX,CZ]=toScene(cx10,cy10);const C=new THREE.Vector3(CX,0,CZ);
+const sm=(a)=>a*a*(3-2*a);const lerp=(a,b,t)=>a+(b-a)*t;
+window.draw=(z,az,pin,r)=>{const e=sm(z);const dist=Math.exp(lerp(Math.log(2500),Math.log(170),e));const pitch=lerp(89.5,46,sm(Math.min(1,z*1.15)))*Math.PI/180,yaw=(lerp(0,24,e)+az)*Math.PI/180;
+ const L=C.clone().lerp(T,sm(Math.min(1,z*1.4)));
+ cam.position.set(L.x+dist*Math.cos(pitch)*Math.sin(yaw),L.y+dist*Math.sin(pitch),L.z+dist*Math.cos(pitch)*Math.cos(yaw));cam.lookAt(L);
+ scene.fog.near=dist*1.6;scene.fog.far=dist*6;ren.render(scene,cam);
+ const pj=(v)=>{const s=v.clone().project(cam);return [(s.x+1)/2*1144,(1-s.y)/2*720];};
+ const [X,Y]=pj(T);for(const id of ['pin','ring','lbl']){const el=document.getElementById(id);el.style.left=X+'px';el.style.top=Y+'px';}
+ const [a,b]=pj(C);const cn=document.getElementById('cn');cn.style.left=a+'px';cn.style.top=b+'px';
+ document.body.style.setProperty('--pin',pin);document.body.style.setProperty('--r',r);document.body.style.setProperty('--cn',Math.max(0,1-z*3));
+ document.getElementById('place').style.opacity=Math.min(1,Math.max(0,(z-0.35)*3));
+ const im=document.getElementById('shot');im.src=ren.domElement.toDataURL('image/jpeg',0.92);im.style.display='block';return im.decode();};
+await document.fonts.ready;window.READY=true;
+</script></body></html>

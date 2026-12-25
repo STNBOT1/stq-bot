@@ -1,0 +1,138 @@
+// 3D map video for picture-only map cards (the owner's choice): real satellite imagery (Sentinel-2 cloudless 2016
+// by EOX, CC BY 4.0, credited in the corner of the map) on real terrain (AWS Terrain Tiles). The camera starts high
+// over the whole country (lit up, its neighbours dimmed), comes down onto the spot in 3D, turns slowly, the pin drops.
+// The first frame is the end state (X shows a video's first frame as its preview).
+// Three levels of tiles: the country (z6), the area (z8) and the spot (z10 imagery, z9 terrain), cached in data/tiles.
+const fs = require('fs');
+const path = require('path');
+const { execFileSync } = require('child_process');
+const { chromium } = require('playwright');
+const ffmpeg = require('ffmpeg-static');
+const countries = require('i18n-iso-countries');
+
+const ROOT = path.join(__dirname, '..');
+const NM = path.join(ROOT, 'node_modules');
+const CACHE = path.join(ROOT, 'data', 'tiles');
+const PAGE = path.join(ROOT, 'assets', 'map3d.html');
+const LIB = {
+  'three.module.min.js': path.join(NM, 'three', 'build', 'three.module.min.js'),
+  'd3-array.min.js': path.join(NM, 'd3-array', 'dist', 'd3-array.min.js'),
+  'd3-geo.min.js': path.join(NM, 'd3-geo', 'dist', 'd3-geo.min.js'),
+  'topojson-client.min.js': path.join(NM, 'topojson-client', 'dist', 'topojson-client.min.js'),
+};
+const IMG = (z, x, y) => `https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/${z}/${y}/${x}.jpg`;
+const ELV = (z, x, y) => `https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${z}/${x}/${y}.png`;
+
+const T = (la, lo, z) => { const n = 2 ** z; return [(lo + 180) / 360 * n, (1 - Math.log(Math.tan(la * Math.PI / 180) + 1 / Math.cos(la * Math.PI / 180)) / Math.PI) / 2 * n]; };
+const grid = (la, lo, z, c, r) => { const [fx, fy] = T(la, lo, z); return { z, x0: Math.floor(fx - c / 2 + 0.5), y0: Math.floor(fy - r / 2 + 0.5), cols: c, rows: r }; };
+
+async function get(url, file) {
+  if (fs.existsSync(file)) return;
+  let err;
+  for (let k = 0; k < 3; k++) {
+    try {
+      const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 15000);
+      const r = await fetch(url, { signal: ctl.signal }).finally(() => clearTimeout(t));
+      if (r.ok) { fs.writeFileSync(file, Buffer.from(await r.arrayBuffer())); return; }
+      err = new Error(`${r.status} ${url}`);
+    } catch (e) { err = e; }
+  }
+  throw err;
+}
+
+// Centre of the country (its largest part), for the opening shot.
+let TOPO = null;
+function countryCentre(num) {
+  const topojson = require('topojson-client');
+  const d3 = require('d3-geo');
+  TOPO = TOPO || JSON.parse(fs.readFileSync(path.join(NM, 'world-atlas', 'countries-50m.json'), 'utf8'));
+  const f = topojson.feature(TOPO, TOPO.objects.countries).features.find((x) => String(x.id) === String(num));
+  if (!f) return null;
+  let geom = f.geometry;
+  if (geom.type === 'MultiPolygon') {
+    const parts = geom.coordinates.map((c) => ({ type: 'Polygon', coordinates: c }));
+    geom = parts.sort((a, b) => d3.geoArea(b) - d3.geoArea(a))[0];
+  }
+  const [lon, lat] = d3.geoCentroid(geom);
+  return { lat, lon };
+}
+
+async function fetchTiles(lat, lon, clat, clon) {
+  fs.mkdirSync(CACHE, { recursive: true });
+  const levels = [
+    { img: grid(clat, clon, 6, 7, 5), elv: grid(clat, clon, 6, 7, 5) },
+    { img: grid(lat, lon, 8, 6, 6), elv: grid(lat, lon, 8, 6, 6) },
+    { img: grid(lat, lon, 10, 6, 6), elv: grid(lat, lon, 9, 4, 4) },
+  ];
+  const jobs = [];
+  for (const l of levels) {
+    const a = l.img, b = l.elv;
+    for (let j = 0; j < a.rows; j++) for (let i = 0; i < a.cols; i++) jobs.push([IMG(a.z, a.x0 + i, a.y0 + j), `i${a.z}_${a.x0 + i}_${a.y0 + j}.jpg`]);
+    for (let j = 0; j < b.rows; j++) for (let i = 0; i < b.cols; i++) jobs.push([ELV(b.z, b.x0 + i, b.y0 + j), `e${b.z}_${b.x0 + i}_${b.y0 + j}.png`]);
+  }
+  // A few at a time (polite to the tile servers).
+  for (let k = 0; k < jobs.length; k += 12) await Promise.all(jobs.slice(k, k + 12).map(([u, f]) => get(u, path.join(CACHE, f))));
+  return levels;
+}
+
+// card: the map card (lat, lon, iso, city, place); cardPng: the rendered picture card (its frame and band are kept).
+async function renderMap3d(card, cardPng, outDir) {
+  const lat = Number(card.lat), lon = Number(card.lon);
+  const iso = String(card.iso || '').toLowerCase();
+  const num = iso ? countries.alpha2ToNumeric(iso.toUpperCase()) : null;
+  const c = (num && countryCentre(num)) || { lat, lon };
+  // A huge country (Russia, the US): open over the spot's region, not the middle of the country.
+  const far = Math.hypot(c.lat - lat, (c.lon - lon) * Math.cos(lat * Math.PI / 180)) > 12;
+  const levels = await fetchTiles(lat, lon, far ? lat : c.lat, far ? lon : c.lon);
+  const meta = JSON.stringify({ lat, lon, levels, centre: far ? { lat, lon } : c });
+  const topo = 'window.TOPO=' + fs.readFileSync(path.join(NM, 'world-atlas', 'countries-50m.json'), 'utf8') + ';';
+  const html = fs.readFileSync(PAGE, 'utf8');
+
+  const fd = path.join(outDir, 'frames3d');
+  fs.mkdirSync(fd, { recursive: true });
+  const opts = { args: ['--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] };
+  if (process.env.CHROMIUM_PATH) opts.executablePath = process.env.CHROMIUM_PATH;
+  const browser = await chromium.launch(opts);
+  try {
+    const pg = await browser.newPage({ viewport: { width: 1144, height: 720 } });
+    pg.on('pageerror', (e) => console.warn('[map3d] page:', e.message));
+    await pg.route('http://m3d.local/**', async (route) => {
+      const p = new URL(route.request().url()).pathname;
+      const send = (body, type) => route.fulfill({ status: 200, contentType: type, body });
+      if (p === '/' || p === '/index.html') return send(html, 'text/html; charset=utf-8');
+      if (p === '/meta.json') return send(meta, 'application/json');
+      if (p === '/topo.js') return send(topo, 'text/javascript');
+      if (p === '/font.ttf') return send(fs.readFileSync(path.join(ROOT, 'assets', 'Cairo.ttf')), 'font/ttf');
+      if (p.startsWith('/lib/') && LIB[p.slice(5)]) return send(fs.readFileSync(LIB[p.slice(5)]), 'text/javascript');
+      if (p.startsWith('/tiles/')) {
+        const f = path.join(CACHE, path.basename(p));
+        if (fs.existsSync(f)) return send(fs.readFileSync(f), f.endsWith('.png') ? 'image/png' : 'image/jpeg');
+      }
+      return route.fulfill({ status: 404, body: '' });
+    });
+    const q = new URLSearchParams({ num: num || '', city: card.city || '', place: card.place || '' });
+    await pg.goto('http://m3d.local/?' + q.toString());
+    await pg.waitForFunction('window.READY === true', null, { timeout: 120000 });
+    // 7 s at 24 fps: 0.4 s still, 3.8 s down onto the spot, then a slow turn; the pin drops at 4.2 s.
+    const N = 168;
+    for (let i = 0; i < N; i++) {
+      const t = i / 24;
+      const z = i === 0 ? 1 : Math.min(Math.max((t - 0.4) / 3.8, 0), 1);
+      const az = i === 0 ? 0 : Math.max(0, t - 4.2) * 4;
+      const pin = i === 0 ? 1 : Math.min(Math.max((t - 4.2) / 0.5, 0), 1);
+      const r = 1 + ((t - 4.7) > 0 ? ((t - 4.7) * 1.2) % 2.4 : 0);
+      await pg.evaluate((a) => window.draw(...a), [z, az, pin, r]);
+      await pg.screenshot({ path: path.join(fd, 'f' + String(i).padStart(4, '0') + '.jpg'), type: 'jpeg', quality: 90 });
+    }
+  } finally {
+    await browser.close().catch(() => {});
+  }
+  const file = path.join(outDir, 'card.mp4');
+  execFileSync(ffmpeg, ['-loglevel', 'error', '-y', '-loop', '1', '-i', cardPng, '-framerate', '24', '-i', path.join(fd, 'f%04d.jpg'),
+    '-filter_complex', '[0][1]overlay=0:0:shortest=1,drawbox=x=0:y=0:w=iw:h=ih:color=0xb3261e:t=8,format=yuv420p',
+    '-c:v', 'libx264', '-crf', '20', '-movflags', '+faststart', file]);
+  fs.rmSync(fd, { recursive: true, force: true });
+  return file;
+}
+
+module.exports = { renderMap3d };
