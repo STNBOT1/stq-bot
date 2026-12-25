@@ -610,7 +610,8 @@ async function handleStory(state, s, its, opts = {}) {
     // They all read alike ("اعتراض وتدمير ... أطلقته ميليشيا الحوثي باتجاه ..."), so for them the key facts must match
     // too: the weapon, the target and the numbers. A cruise missile at Riyadh is not a ballistic missile at the east.
     const myFacts = facts(s.summary + ' ' + s.card.headline + ' ' + s.tweet);
-    const dup = state.published.find((p) => now - p.at < 48 * 3600e3 && overlap(mine, words(p.summary + ' ' + (p.headline || ''))) >= 0.5
+    // A post the owner deleted with the button never blocks an official statement (it was wrong, the statement is right).
+    const dup = state.published.find((p) => now - p.at < 48 * 3600e3 && !(official && p.deleted) && overlap(mine, words(p.summary + ' ' + (p.headline || ''))) >= 0.5
       && clear === ALLCLEAR.test(p.summary + ' ' + (p.headline || ''))
       && (!official || myFacts === facts(p.summary + ' ' + (p.headline || '') + ' ' + ((p.story || {}).tweet || ''))));
     // Close but not the same words (a follow-up of the same event retold): a strict, cheap second look.
