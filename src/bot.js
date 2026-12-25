@@ -1063,13 +1063,13 @@ async function tick(state) {
   const day = store.today();
   const doneToday = state.daily[day] || 0;
   let left = Math.min(config.maxPerRun, config.maxPerDay - doneToday);
+  // Over the daily limit: official statements and URGENT news still go out (the owner missed big news late in the day),
+  // the rest waits for tomorrow.
+  let urgentOnly = false;
   if (left <= 0) {
-    // Over the daily limit, official statements (coalition, Saudi government accounts) still go out.
-    const off = newItems.filter((i) => i.official && !i.strict);
-    console.log(`[bot] daily limit reached${off.length ? ', official items still allowed' : ''}`);
-    if (!off.length) return;
-    newItems.splice(0, newItems.length, ...off);
-    left = 1;
+    console.log('[bot] daily limit reached: only official statements and urgent news');
+    urgentOnly = true;
+    left = 2;
   }
 
   const newIds = new Set(newItems.map((i) => i.id));
@@ -1096,6 +1096,7 @@ async function tick(state) {
     if (posted >= left) break;
     const its = s.item_ids.map((id) => byId.get(id)).filter(Boolean);
     if (!its.length || !its.some((i) => newIds.has(i.id))) continue;
+    if (urgentOnly && !s.urgent && !its.some((i) => i.official && !i.strict)) { console.log('[bot] daily limit, not urgent:', s.summary); continue; }
     if (await handleStory(state, s, its, { day })) posted++;
     store.save(state);
   }
