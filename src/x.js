@@ -155,7 +155,7 @@ async function deleteTweet(id) {
 const USERS_FILE = path.join(__dirname, '..', 'data', 'x-users.json');
 const userIds = new Map((() => { try { return Object.entries(JSON.parse(fs.readFileSync(USERS_FILE, 'utf8'))); } catch { return []; } })());
 const saveUserIds = () => { try { fs.writeFileSync(USERS_FILE, JSON.stringify(Object.fromEntries(userIds))); } catch {} };
-async function accountPosts(username, sinceId, { max = 5, hours, media: withMedia = true } = {}) {
+async function accountPosts(username, sinceId, { max = 5, hours, media: withMedia = true, selfReplies = false } = {}) {
   const c = await x();
   let info = userIds.get(username);
   if (!info) {
@@ -169,14 +169,17 @@ async function accountPosts(username, sinceId, { max = 5, hours, media: withMedi
   const id = info.id;
   // X bills every media object it returns (a "Media" event, about as much as the post itself):
   // ask for pictures/videos only for accounts whose media the bot can use (media: false for noMedia accounts).
+  // selfReplies: the account's own threads count (the coalition often posts a statement as a reply under its last one);
+  // replies to other people are still dropped below.
+  const excl = selfReplies ? ['retweets'] : ['retweets', 'replies'];
   const opts = withMedia ? {
-    max_results: Math.max(5, Math.min(100, max)), exclude: ['retweets', 'replies'], 'tweet.fields': ['created_at', 'attachments'],
+    max_results: Math.max(5, Math.min(100, max)), exclude: excl, 'tweet.fields': ['created_at', 'attachments', 'in_reply_to_user_id'],
     expansions: ['attachments.media_keys'], 'media.fields': ['type', 'url', 'preview_image_url', 'variants', 'width', 'height'],
-  } : { max_results: Math.max(5, Math.min(100, max)), exclude: ['retweets', 'replies'], 'tweet.fields': ['created_at'] };
+  } : { max_results: Math.max(5, Math.min(100, max)), exclude: excl, 'tweet.fields': ['created_at', 'in_reply_to_user_id'] };
   if (sinceId) opts.since_id = sinceId;
   if (hours) opts.start_time = new Date(Date.now() - hours * 3600e3).toISOString();
   const tl = await c.v2.userTimeline(id, opts);
-  const posts = (tl.data && tl.data.data) || [];
+  const posts = ((tl.data && tl.data.data) || []).filter((p) => !p.in_reply_to_user_id || p.in_reply_to_user_id === id);
   cost.xRead(posts.length, 'timeline');
   cost.xRead((((tl.data && tl.data.includes) || {}).media || []).length, 'extra');
   const media = new Map((((tl.data && tl.data.includes) || {}).media || []).map((m) => [m.media_key, m]));

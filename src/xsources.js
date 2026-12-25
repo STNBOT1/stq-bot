@@ -30,7 +30,7 @@ async function readXAccounts(accounts, state, everySeconds = 60) {
   const errors = [];
   for (const acc of accounts) {
     try {
-      const posts = await X.accountPosts(acc.username, state.xSince[acc.username], { media: !acc.noMedia });
+      const posts = await X.accountPosts(acc.username, state.xSince[acc.username], { media: !acc.noMedia, selfReplies: !!acc.official });
       // The owner's choice: an account is official by its exact username in config (no badge check).
       const official = !!acc.official;
       for (const p of posts) {
