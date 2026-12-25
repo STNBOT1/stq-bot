@@ -720,6 +720,21 @@ async function handleStory(state, s, its, opts = {}) {
     }
     console.log(`[bot] coalition media: ${offMedia.some((i) => i.houthiOk) ? 'found' : 'none'}`);
   }
+  // The speaker's own account before the news agency: SPA's copy of a ministry statement is a logo card with SPA's
+  // mark (the owner saw one go out), the ministry's own post has the statement itself.
+  const AGENCY = /^(SPAregions|spagov)$/i;
+  if (offMedia.length && offMedia.every((i) => AGENCY.test(i.username || ''))) {
+    const mine = words(`${s.summary} ${s.card.headline} ${s.tweet}`);
+    const own = (state.pool || []).filter((p) => p.official && p.media && p.username && !AGENCY.test(p.username) && !p.houthiOk && now - (p.time || 0) < 3 * 3600e3)
+      .map((p) => ({ p, o: overlap(mine, words(p.title || '')) })).filter((x) => x.o >= 0.3).sort((a, b) => b.o - a.o)[0];
+    if (own) offMedia.unshift(own.p);
+  }
+  offMedia.sort((a, b) => AGENCY.test(a.username || '') - AGENCY.test(b.username || ''));
+  // Never the agency's name as the card's label (the owner's rule: no sources).
+  if (/واس|وكالة الأنباء|SPA/i.test(s.card.place || '')) {
+    const head = (s.tweet.split('\n')[0] || '').split('|').pop().replace(/[🔴🚨#]/gu, '').replace(/عاجل/, '').replace(/_/g, ' ').trim();
+    s.card.place = head && head.length <= 24 && !/واس/.test(head) ? head : '';
+  }
   const withMedia = offMedia.find((i) => i.houthiOk && s.speaker === 'coalition') || offMedia.find((i) => i.houthiOk) || offMedia[0];
   if (withMedia) {
     s.media = withMedia.media; s.mediaFromSpeaker = !!withMedia.houthiOk; s._mediaText = withMedia.title || '';
