@@ -554,6 +554,8 @@ async function handleStory(state, s, its, opts = {}) {
   // unless it is an official Saudi or coalition statement.
   // Our own attribution never counts as "naming Saudi Arabia", and is dropped (the owner's rule: no sources).
   s.tweet = s.tweet.replace(/[،,]?\s*(?:بحسب|وفقا ل|وفقًا ل|حسب|نقلا عن|نقلًا عن)\s*(?:وكالة الأنباء السعودية|واس)(?:\s*\(?واس\)?)?/g, '');
+  // "وأفادت الوطن بمقتل…" / "وذكرت قناة X بسقوط…": who reported it goes, the fact stays (the owner's rule: no sources).
+  s.tweet = s.tweet.replace(/[،,]?\s*و?(?:أفادت|أفاد|ذكرت|ذكر|نقلت|قالت|أعلنت)\s+(?:قناة|صحيفة|وكالة|موقع|مصادر|وسائل إعلام)?\s*[^\s،.]+(?:\s+[^\s،.]+)?\s+ب(مقتل|سقوط|إصابة|وقوع|مصرع)/g, '، ما أسفر عن $1');
   const saudiOk = s.speaker === 'saudi_government' || s.speaker === 'coalition' || its.some((i) => i.official && SAUDI_ACCOUNTS.test(i.username || ''));
   // Only our own words count (tweet, card, summary): source text carries unrelated headlines
   // and publisher names, which held a Turkey earthquake as a Saudi story.

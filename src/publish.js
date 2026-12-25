@@ -230,7 +230,17 @@ async function publishStory(story, { dryRun, makeVideo }) {
   // Accounts with no maps (config noMap, the football account): a map story goes out like one with no picture.
   if (config.noMap && card.visual === 'map') card.visual = 'flag';
   // A map with no exact spot would show a whole country or region (says nothing): treat it as no picture.
-  if (card.visual === 'map' && (card.lat == null || card.lon == null)) card.visual = 'flag';
+  // The editor sometimes names the spot but gives no coordinates: frequent places from a fixed list.
+  if ((card.lat == null || card.lon == null)) {
+    const KNOWN = [[/رأس عيسى|راس عيسى/, 15.12, 42.83], [/الصليف/, 15.31, 42.67], [/الحديدة/, 14.80, 42.95], [/المخا/, 13.32, 43.25],
+      [/مأرب|مارب/, 15.46, 45.32], [/تعز/, 13.58, 44.02], [/صنعاء/, 15.37, 44.19], [/عدن/, 12.79, 45.03], [/صعدة/, 16.94, 43.76],
+      [/الجوف/, 16.15, 44.78], [/البيضاء/, 13.99, 45.57], [/الضالع/, 13.70, 44.73], [/حجة/, 15.69, 43.60], [/باب المندب/, 12.58, 43.33]];
+    const hay = `${card.city || ''} ${card.headline || ''} ${story.tweet || ''}`;
+    const k = KNOWN.find(([re]) => re.test(hay));
+    if (k && (!card.iso || card.iso === 'ye')) { card.lat = k[1]; card.lon = k[2]; if (!card.city) card.city = (hay.match(k[0]) || [''])[0]; }
+  }
+  // An empty visual means a map too (the card draws one): with no exact spot it would be a whole country, never that.
+  if ((card.visual || 'map') === 'map' && (card.lat == null || card.lon == null)) card.visual = 'flag';
   // Accounts with config noPictureCard (the football account): no real picture → our own headline card
   // (the first design: headline, detail line, logo, handle, date), never a lone flag and never words only.
   if (card.visual === 'flag' && !story.statementCard && config.noPictureCard) {
