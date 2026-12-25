@@ -675,7 +675,10 @@ async function handleStory(state, s, its, opts = {}) {
   // The speaker's own media first: for a coalition statement, the coalition's post (its statement card),
   // not a news agency photo of the spokesman.
   // A coalition statement only ever carries the coalition's own media (never another outlet's picture).
-  const offMedia = its.filter((i) => i.official && i.media && (s.speaker !== 'coalition' || i.houthiOk));
+  // An official post's picture or video only when that post is about this story: the editor once grouped a coalition
+  // clip of a Taiz strike with reports about Riyadh airport, and the clip went out on the Riyadh story.
+  const aboutIt = (i) => overlap(words(i.title || ''), words(`${s.tweet} ${s.summary} ${s.card.headline}`)) >= 0.15;
+  const offMedia = its.filter((i) => i.official && i.media && (s.speaker !== 'coalition' || i.houthiOk) && aboutIt(i));
   // Accounts the owner approved for their own videos (config mediaOk, e.g. a Taiz reporter): their clip inside our frame,
   // after the same look as eyewitness clips (right event, no gore, not a compilation, not a news card). Never for Saudi stories.
   const saudiStory = (s.card && s.card.iso) === 'sa' || /السعودية|الرياض|جدة|أرامكو|ارامكو|aramco|saudi/i.test(s.tweet);
