@@ -298,6 +298,12 @@ async function lookAt(story, found) {
   const all = found.length;
   // Short clips only (long ones are usually compilations), never ours, never Houthi or TV/agency accounts.
   const me = config.brand.handle.replace('@', '').toLowerCase();
+  // Why each candidate was dropped, in the log (the owner asked why no clips came for two days).
+  for (const c of found) {
+    const why = BAD_SOURCE.test(c.username + ' ' + c.name) ? 'TV/Houthi source' : isHouthiClaim(c.text) ? 'Houthi claim in text'
+      : (story._since && Date.parse(c.created_at) < story._since - 30 * MIN) ? 'older than the event' : '';
+    if (why) console.log(`[clips] @${c.username} dropped: ${why}`);
+  }
   found = found.filter((c) => c.username.toLowerCase() !== 'stq_sa' && c.username.toLowerCase() !== me && !/stq_sa/i.test(c.text) && !c.text.toLowerCase().includes(me) && !BAD_SOURCE.test(c.username + ' ' + c.name) && !isHouthiClaim(c.text)
     // Posted after the first report of the event (minus 30 min): older posts are about something else.
     && (!story._since || Date.parse(c.created_at) >= story._since - 30 * MIN));
