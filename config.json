@@ -15,7 +15,7 @@
     },
     {
       "name": "رويترز (عبر Google News)",
-      "url": "https://news.google.com/rss/search?q=site:reuters.com/ar+when:1h&hl=ar&gl=SA&ceid=SA:ar",
+      "url": "https://news.google.com/rss/search?q=site:reuters.com/ar+when:1d&hl=ar&gl=SA&ceid=SA:ar",
       "google": true
     },
     {
