@@ -108,7 +108,7 @@ const { readXAccounts } = require('./xsources');
 const TG = require('./telegram');
 // Where a clip came from: a Telegram post or an X post.
 const srcLink = (c) => c.link || `https://x.com/${c.username || 'i'}/status/${c.tweetId || ''}`;
-const { decide, isRepeat, newFact } = require('./brain');
+const { decide, isRepeat, newFact, auditPost } = require('./brain');
 const TGB = require('./tg-bot');
 const { publishStory, publishClip } = require('./publish');
 const { checkClip } = require('./clipcheck');
@@ -719,7 +719,7 @@ async function handleStory(state, s, its, opts = {}) {
   }
   const withMedia = offMedia.find((i) => i.houthiOk && s.speaker === 'coalition') || offMedia.find((i) => i.houthiOk) || offMedia[0];
   if (withMedia) {
-    s.media = withMedia.media; s.mediaFromSpeaker = !!withMedia.houthiOk;
+    s.media = withMedia.media; s.mediaFromSpeaker = !!withMedia.houthiOk; s._mediaText = withMedia.title || '';
     // The coalition's post goes out as it was posted: all its pictures/videos, untouched, with our text.
     // So do Saudi official accounts' own posts (e.g. the civil defence's instructions picture).
     // Other Saudi official photos (SPA, ministries) go in our frame (the owner's order: "بطريقتنا").
@@ -804,6 +804,21 @@ async function handleStory(state, s, its, opts = {}) {
     if (r.skipped) {
       state.published.push({ at: now, summary: s.summary, headline: s.card.headline, url: null, skipped: true, story: { summary: s.summary, tweet: s.tweet, card: s.card, urgent: s.urgent } });
       return false;
+    }
+    // The safety net (the owner's order): a last check of what went out; a clear breach is deleted at once,
+    // and the story waits for the owner's ✅ like a held one.
+    if (!DRY && r.tweetId && config.audit !== false) {
+      try {
+        const a = await auditPost(s, its.map((i) => `${i.source}: ${i.title}`), s._mediaText);
+        if (a.bad) {
+          await X.deleteTweet(r.tweetId);
+          const hid = crypto.randomBytes(3).toString('hex');
+          state.held.push({ id: hid, at: now, story: s, clipHours: opts.clipHours });
+          state.held = state.held.slice(-50);
+          await notify(`🛑 حذفت تغريدة بعد نشرها: ${a.why}\n\n${s.tweet}\n\n📰 المصادر: ${srcList(its)}\n\nإذا كانت سليمة وتبيها ترجع اضغط ✅ (رقمه ${hid})`, { title: 'STQ - حذف تلقائي', approveId: hid, editId: hid, priority: 5 });
+          return false;
+        }
+      } catch (e) { console.warn('[audit] failed:', e.message); }
     }
     dayMedia(state, s, r);
     state.pubLinks = [...(state.pubLinks || []), ...its.map((i) => i.link).filter(Boolean)].slice(-500);

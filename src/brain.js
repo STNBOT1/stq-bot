@@ -277,4 +277,32 @@ Our wording always: ميليشيا الحوثي الإرهابية for the Houth
     .filter((e) => e.posts.length).slice(0, n);
 }
 
-module.exports = { decide, isRepeat, newFact, pickDigest };
+
+// The owner's safety net after posting: a last check of what went out against the account's hard rules.
+// Returns { bad, why } — bad true only for a clear breach, then the post is deleted at once.
+async function auditPost(story, sources, mediaText) {
+  const user = [`OUR TWEET:\n${story.tweet}`, `SUMMARY: ${story.summary || ''}`,
+    mediaText ? `THE VIDEO/PICTURE ON IT comes from this post: ${String(mediaText).slice(0, 400)}` : 'No video/picture from another post.',
+    'SOURCES it was written from:', ...sources.map((t) => '- ' + String(t).replace(/\s+/g, ' ').slice(0, 300))].join('\n');
+  const response = await client.messages.create({
+    model: config.model,
+    max_tokens: 1500,
+    output_config: { effort: 'low', format: { type: 'json_schema', schema: { type: 'object', properties: { bad: { type: 'boolean' }, why: { type: 'string' } }, required: ['bad', 'why'], additionalProperties: false } } },
+    system: `You check a post that a Saudi news account (STQ) just published. Answer bad=true ONLY for a clear breach of these rules, otherwise false:
+1. A rumour: "unconfirmed reports", "أنباء عن", "تقارير غير مؤكدة", "يتردد", news that says it is not confirmed.
+2. Security news inside Saudi Arabia (attack, missiles, drones, explosions, aircraft over an airport, flights suspended) when no source is an official Saudi or coalition statement.
+3. A Houthi claim reported as fact, or anything that spreads Houthi or Iranian propaganda.
+4. Anything against Saudi Arabia, its leaders or its forces.
+5. The video/picture is about a DIFFERENT event or place than the tweet (e.g. a strike in Taiz on a story about Riyadh).
+6. The tweet says something the sources do not support (a made-up fact, number or place).
+Normal news written neutrally is fine. When unsure, bad=false. "why": one short Arabic sentence.`,
+    messages: [{ role: 'user', content: user }],
+  });
+  cost.claude(response.usage, 'brain');
+  if (response.stop_reason !== 'end_turn') return { bad: false, why: '' };
+  const r = JSON.parse(response.content.filter((b) => b.type === 'text').map((b) => b.text).join(''));
+  console.log(`[audit] ${r.bad ? 'BAD' : 'ok'}: ${r.why}`);
+  return r;
+}
+
+module.exports = { decide, isRepeat, newFact, pickDigest, auditPost };
