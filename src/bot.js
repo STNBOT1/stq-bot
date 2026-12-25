@@ -671,7 +671,8 @@ async function handleStory(state, s, its, opts = {}) {
     // The account's own name when the story comes from it (e.g. "الدفاع المدني السعودي", not "السعودية").
     const accs = config.xAccounts || [];
     const own = its.map((i) => i.official && accs.find((a) => a.username === i.username && !a.noMedia)).find(Boolean);
-    if (own && own.name) s.card.place = own.name;
+    // A news agency (واس) is where it came from, not who speaks: never its name on the card (the owner's rule: no sources).
+    if (own && own.name && !/واس|SPA/i.test(own.name)) s.card.place = own.name;
   }
   // The speaker's own media first: for a coalition statement, the coalition's post (its statement card),
   // not a news agency photo of the spokesman.
@@ -710,7 +711,9 @@ async function handleStory(state, s, its, opts = {}) {
         let best = cands.filter((x) => x.o >= 0.2).sort((a, b) => b.o - a.o)[0];
         // Closest in time only when it is also about the story at all (a coalition clip of a Taiz strike once went
         // out on an unrelated Riyadh report because it was the nearest post in time).
-        if (!best) best = cands.filter((x) => x.d < 2 * 3600e3 && x.o >= 0.1).sort((a, b) => a.d - b.d)[0];
+        // A statement posted as a picture has almost no text: then closeness in time is enough.
+        const short = (x) => String(x.p.text || '').replace(/https?:\/\/\S+/g, '').trim().length < 60;
+        if (!best) best = cands.filter((x) => x.d < 2 * 3600e3 && (x.o >= 0.1 || short(x))).sort((a, b) => a.d - b.d)[0];
         console.log(`[bot] coalition media from X: ${posts.length} post(s), ${cands.length} with media, picked ${best ? best.p.created_at + ' (' + best.o.toFixed(2) + ')' : 'none'}`);
         if (best) offMedia.unshift({ official: true, houthiOk: true, media: best.p.media, mediaAll: best.p.mediaAll, username: 'CJFCSpox' });
       } catch (e) { console.warn('[bot] coalition media from X failed:', e.message); }
