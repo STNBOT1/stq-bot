@@ -247,7 +247,9 @@ async function answer(r) {
   const { Api } = require('telegram');
   if (r.op === 'find') {
     const res = await c.invoke(new Api.contacts.Search({ q: r.q, limit: 15 }));
-    const chans = (res.chats || []).filter((x) => x.className === 'Channel' && x.username);
+    // Adult/spam channels never shown (the owner saw them in a search). Groups too: only broadcast channels.
+    const SPAM = /سكس|نيك|قحاب|مص |لحس|محن|اثارة|إثارة|إباحي|اباحي|عارية|متجوز|جنس|porn|sex|xxx|18\+|onlyfans/i;
+    const chans = (res.chats || []).filter((x) => x.className === 'Channel' && x.username && x.broadcast && !SPAM.test(x.username + ' ' + x.title));
     if (!chans.length) return 'ما لقيت قنوات بهالاسم.';
     return chans.map((x) => `${HOUTHI_RE.test(x.username + ' ' + x.title) ? '⛔ ' : ''}@${x.username} | ${x.title}${x.participantsCount ? ' | ' + x.participantsCount.toLocaleString('en') + ' مشترك' : ''}${x.broadcast ? '' : ' (مجموعة)'}`).join('\n');
   }
