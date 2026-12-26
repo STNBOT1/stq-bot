@@ -5,6 +5,9 @@
   "maxPerRun": 3,
   "freshMinutes": 30,
   "poolHours": 3,
+  "brainEverySeconds": 75,
+  "poolMax": 70,
+  "publishedMax": 100,
   "makeVideo": false,
   "feeds": [
     {

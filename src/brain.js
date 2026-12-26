@@ -162,14 +162,17 @@ const fmt = (it) =>
   `[${it.id}] (${it.source}${it.official ? ', official' : ''}${it.trusted ? ', trusted' : ''}${it.instant ? ', INSTANT: always its own story' : ''}${it.strict ? ', major only' : ''}${it.visual ? ', media channel: biased wording' : ''}${it.houthiOk ? ', coalition statement' : ''}${it.time ? ', ' + new Date(it.time).toISOString().slice(11, 16) + ' UTC' : ''}) ${it.title}${it.summary ? ' — ' + it.summary.slice(0, 160) : ''}`;
 
 async function decide({ newItems, pool, published, maxStories, model, focus, terms }) {
+  // Two blocks: the first (owner's terms + what we already published) changes only when something is posted,
+  // so it is cached together with the system prompt; the second (time, pool, new items) changes every round.
+  const stable = [
+    ...(terms && Object.keys(terms).length ? ["OWNER'S TERMS (sources say -> we write):", ...Object.entries(terms).map(([a, b]) => `- ${a} -> ${b}`), ''] : []),
+    'RECENTLY PUBLISHED:',
+    published.length ? published.map((p, i) => `- [P${i + 1}] ${p.summary}`).join('\n') : '(none)',
+  ].join('\n');
   const user = [
     `Time now: ${new Date().toISOString()}`,
     `Maximum stories to return: ${maxStories}`,
-    ...(terms && Object.keys(terms).length ? ['', "OWNER'S TERMS (sources say -> we write):", ...Object.entries(terms).map(([a, b]) => `- ${a} -> ${b}`)] : []),
     ...(focus ? [`The owner asked for ONE specific story: "${focus}". Return only the story that matches this request (all of its words: place, people and event), or nothing if no item matches it.`] : []),
-    '',
-    'RECENTLY PUBLISHED:',
-    published.length ? published.map((p, i) => `- [P${i + 1}] ${p.summary}`).join('\n') : '(none)',
     '',
     'POOL (earlier items, last few hours):',
     pool.length ? pool.map((it) => fmt({ ...it, summary: '' })).join('\n') : '(none)',
@@ -185,7 +188,7 @@ async function decide({ newItems, pool, published, maxStories, model, focus, ter
     fallbacks: 'default',
     output_config: { effort: 'low', format: { type: 'json_schema', schema: SCHEMA } },
     system: [{ type: 'text', text: config.editor === 'sport' ? SPORT_SYSTEM.replace('__HANDLE__', config.brand.handle) : SYSTEM, cache_control: { type: 'ephemeral' } }],
-    messages: [{ role: 'user', content: user }],
+    messages: [{ role: 'user', content: [{ type: 'text', text: stable, cache_control: { type: 'ephemeral' } }, { type: 'text', text: user }] }],
   });
 
   if (response.stop_reason === 'refusal') {

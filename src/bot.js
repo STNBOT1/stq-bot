@@ -354,7 +354,7 @@ function scheduleClipRetry(state, story, replyTo, hours) {
 // is still a repeat), with the time so it can tell yesterday's from an hour ago.
 function recentPublished(state) {
   const now = Date.now();
-  return state.published.filter((p) => now - p.at < 48 * 3600e3).slice(-150)
+  return state.published.filter((p) => now - p.at < 48 * 3600e3).slice(-(config.publishedMax || 150))
     .map((p) => ({ ...p, summary: `[${Math.round((now - p.at) / 3600e3)}h ago] ${p.summary}` }));
 }
 
@@ -1055,7 +1055,7 @@ async function tick(state) {
     const byId = new Map(state.pool.map((p) => [p.id, p]));
     const waiting = (state.waiting || []).map((id) => byId.get(id)).filter((p) => p && now - p.time <= config.freshMinutes * MIN && !newItems.includes(p));
     newItems.unshift(...waiting);
-    const hurry = newItems.some((i) => i.official || i.trusted);
+    const hurry = newItems.some((i) => i.official || i.trusted || i.instant || i.houthiOk);
     if (newItems.length && !hurry && now - (state.lastBrain || 0) < config.brainEverySeconds * 1000) {
       state.waiting = newItems.map((i) => i.id).slice(-200);
       return;
