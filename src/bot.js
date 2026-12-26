@@ -628,6 +628,22 @@ async function handleStory(state, s, its, opts = {}) {
         try { if (await isRepeat(s, near)) dup2 = near[near.length - 1]; } catch (e) { console.warn('[bot] repeat check failed:', e.message); }
       }
     }
+    // An official statement retold hours later with nothing new (the owner saw the civil defence's toll posted twice:
+    // once with the interception, then again alone): same numbers as an earlier post of the last 12 hours -> the same
+    // strict second look. A new number (a new toll, a second missile) never matches, so it still goes out.
+    if (!dup && !clear && official) {
+      const nums = (t) => (t.replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).match(/\d+/g) || []).filter((n) => n.length < 4);
+      const mineN = nums(s.summary + ' ' + s.card.headline + ' ' + s.tweet);
+      const near = state.published.filter((p) => {
+        if (now - p.at > 12 * 3600e3 || p.deleted) return false;
+        const txt = p.summary + ' ' + (p.headline || '') + ' ' + ((p.story || {}).tweet || '');
+        const theirs = nums(txt);
+        return mineN.length && mineN.every((n) => theirs.includes(n)) && overlap(mine, words(txt)) >= 0.3;
+      }).slice(-5);
+      if (near.length) {
+        try { if (await isRepeat(s, near)) dup2 = near[near.length - 1]; } catch (e) { console.warn('[bot] repeat check failed:', e.message); }
+      }
+    }
     // A channel the owner marked instant (e.g. the Yemeni army's media centre): every post goes out (the owner's rule).
     // Only a NEW post of it (under 30 minutes old, its link never published): an old post read again (the channel
     // re-added, a restart) is never posted twice.
@@ -736,6 +752,13 @@ async function handleStory(state, s, its, opts = {}) {
     if (own) offMedia.unshift(own.p);
   }
   offMedia.sort((a, b) => AGENCY.test(a.username || '') - AGENCY.test(b.username || ''));
+  // Never the agency's logo as the picture (the owner saw Egypt's statement go out with SPA's logo and "واس" under it):
+  // a statement gets the speaking country's flag instead.
+  const im = s.card.image || {};
+  if (s.card.visual === 'image' && /واس|وكالة الأنباء|saudi press|\bSPA\b/i.test(`${im.wiki} ${im.query} ${im.label}`)) {
+    s.card.visual = 'flag'; s.card.image = { wiki: '', query: '', logo: false, label: '' };
+    console.log('[bot] agency logo dropped, flag instead:', s.summary);
+  }
   // Never the agency's name as the card's label (the owner's rule: no sources).
   if (/واس|وكالة الأنباء|SPA/i.test(s.card.place || '')) {
     const head = (s.tweet.split('\n')[0] || '').split('|').pop().replace(/[🔴🚨#]/gu, '').replace(/عاجل/, '').replace(/_/g, ' ').trim();
