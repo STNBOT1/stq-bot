@@ -638,7 +638,10 @@ async function handleStory(state, s, its, opts = {}) {
         if (now - p.at > 12 * 3600e3 || p.deleted) return false;
         const txt = p.summary + ' ' + (p.headline || '') + ' ' + ((p.story || {}).tweet || '');
         const theirs = nums(txt);
-        return mineN.length && mineN.every((n) => theirs.includes(n)) && overlap(mine, words(txt)) >= 0.3;
+        if (mineN.length) return mineN.every((n) => theirs.includes(n)) && overlap(mine, words(txt)) >= 0.3;
+        // A statement with no numbers (the owner saw the joint statement on Sudan posted twice, five minutes apart,
+        // once as "السودان |" and once as "الخارجية السعودية |"): the same words within 3 hours -> the same second look.
+        return now - p.at < 3 * 3600e3 && overlap(mine, words(txt)) >= 0.35;
       }).slice(-5);
       if (near.length) {
         try { if (await isRepeat(s, near)) dup2 = near[near.length - 1]; } catch (e) { console.warn('[bot] repeat check failed:', e.message); }
@@ -701,7 +704,10 @@ async function handleStory(state, s, its, opts = {}) {
   // A coalition statement only ever carries the coalition's own media (never another outlet's picture).
   // An official post's picture or video only when that post is about this story: the editor once grouped a coalition
   // clip of a Taiz strike with reports about Riyadh airport, and the clip went out on the Riyadh story.
-  const aboutIt = (i) => String(i.title || '').trim().length < 60 || overlap(words(i.title || ''), words(`${s.tweet} ${s.summary} ${s.card.headline}`)) >= 0.15;
+  // A short caption passes alone only for a picture (a statement card): a video with a short caption must match in words
+  // (the coalition's strike video once went out on its unrelated statement about the presidential palace).
+  const hasVideo = (x) => (x.mediaAll || []).some((m) => m.type === 'video' || m.type === 'animated_gif');
+  const aboutIt = (i) => (String(i.title || '').trim().length < 60 && !hasVideo(i)) || overlap(words(i.title || ''), words(`${s.tweet} ${s.summary} ${s.card.headline}`)) >= 0.15;
   const offMedia = its.filter((i) => i.official && i.media && (s.speaker !== 'coalition' || i.houthiOk) && aboutIt(i));
   // Accounts the owner approved for their own videos (config mediaOk, e.g. a Taiz reporter): their clip inside our frame,
   // after the same look as eyewitness clips (right event, no gore, not a compilation, not a news card). Never for Saudi stories.
@@ -735,7 +741,8 @@ async function handleStory(state, s, its, opts = {}) {
         // out on an unrelated Riyadh report because it was the nearest post in time).
         // A statement posted as a picture has almost no text: then closeness in time is enough.
         const short = (x) => String(x.p.text || '').replace(/https?:\/\/\S+/g, '').trim().length < 60;
-        if (!best) best = cands.filter((x) => x.d < 2 * 3600e3 && (x.o >= 0.1 || short(x))).sort((a, b) => a.d - b.d)[0];
+        // Closeness in time alone only for a picture within 30 minutes: never a video (a strike clip is a story of its own).
+        if (!best) best = cands.filter((x) => (x.d < 2 * 3600e3 && x.o >= 0.1) || (x.d < 30 * 60e3 && short(x) && !hasVideo(x.p))).sort((a, b) => a.d - b.d)[0];
         console.log(`[bot] coalition media from X: ${posts.length} post(s), ${cands.length} with media, picked ${best ? best.p.created_at + ' (' + best.o.toFixed(2) + ')' : 'none'}`);
         if (best) offMedia.unshift({ official: true, houthiOk: true, media: best.p.media, mediaAll: best.p.mediaAll, username: 'CJFCSpox' });
       } catch (e) { console.warn('[bot] coalition media from X failed:', e.message); }
