@@ -183,7 +183,7 @@ async function handleApprovals(state) {
       const note = /^\s*[+＋]/.test(v.text || '') ? String(v.text).replace(/^\s*[+＋]\s*/, '').trim() : '';
       if (note.length < 5) {
         state.pendingMedia = { pic, file_id: v.file_id, at: Date.now() };
-        await notify(`✅ وصلني ${pic ? 'الصورة' : 'المقطع'}. وش الخبر؟ اكتبه هنا بسطر واحد وأنشره على طول.`, { title: 'STQ' });
+        await notify(`✅ وصلني ${pic ? 'الصورة' : 'المقطع'}. وش الخبر؟ اكتب وش صار ووين بسطر واحد (مثل: انفجار وحريق في مبنى سكني في بيروت) وأنشره على طول.`, { title: 'STQ' });
         continue;
       }
       try {
@@ -218,11 +218,12 @@ async function handleApprovals(state) {
       if (config.editor !== 'sport' && state.pendingMedia && Date.now() - state.pendingMedia.at < 15 * MIN) {
         const pm = state.pendingMedia; state.pendingMedia = null;
         const note = String(m.text || '').replace(/^\s*[+＋]\s*/, '').trim();
-        if (note.length < 5) { await notify('⚠️ الخبر قصير. أرسل المقطع مرة ثانية واكتب الخبر كامل.', { title: 'STQ' }); continue; }
+        if (note.length < 12 || note.split(/\s+/).length < 3) { state.pendingMedia = { ...pm, at: Date.now() }; await notify('⚠️ الخبر قصير. اكتب وش صار ووين بجملة كاملة، مثل: انفجار وحريق في مبنى سكني في بيروت\n(المقطع محفوظ عندي)', { title: 'STQ' }); continue; }
         try {
           const f = require('path').join(require('os').tmpdir(), `owner-${Date.now()}.${pm.pic ? 'jpg' : 'mp4'}`);
           await TGB.download(pm.file_id, f);
-          await ownerNews(state, note, { type: pm.pic ? 'photo' : 'video', url: 'file:' + f });
+          // Not understood: the clip stays, the owner only rewrites the news.
+          if ((await ownerNews(state, note, { type: pm.pic ? 'photo' : 'video', url: 'file:' + f })) === false) state.pendingMedia = { ...pm, at: Date.now() };
         } catch (e) { await notify(`❌ ما نزل: ${e.message}`, { title: 'STQ - خطأ', priority: 4 }); }
         continue;
       }
@@ -1028,7 +1029,10 @@ async function ownerNews(state, note, media) {
   try {
     stories = await decide({ newItems: [item], pool: [], published: recentPublished(state), maxStories: 1, model: config.model, focus: note.slice(0, 120), terms: config.terms });
   } catch (e) { await notify(`❌ ما قدرت أكتب الخبر: ${e.message}`, { title: 'STQ - خطأ', priority: 4 }); return; }
-  if (!stories.length) { await notify(`⚠️ المحرر ما كتب خبر من: ${note}\n(ممكن يكون مكرر أو ادعاء حوثي). عدّل الكلام وأرسله مرة ثانية.`, { title: 'STQ' }); return; }
+  if (!stories.length) {
+    await notify(`⚠️ ما قدرت أكتب خبر من: «${note}»\nاكتب وش صار ووين بجملة كاملة، مثل: انفجار وحريق في مبنى سكني في بيروت${media ? '\n(المقطع محفوظ عندي، اكتب الخبر بس)' : ''}\n(وإذا كان مكرر أو ادعاء حوثي ما ينشر)`, { title: 'STQ' });
+    return false;
+  }
   const s = stories[0];
   s.clip_query = ''; s.photos = false;
   if (!media) { await handleStory(state, s, [item], { redo: true, skipVerify: true }); return; }
