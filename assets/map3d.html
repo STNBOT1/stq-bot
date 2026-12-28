@@ -12,7 +12,7 @@ html,body{margin:0;width:1144px;height:720px;overflow:hidden;background:#9fb3bb;
 .tw{position:absolute;transform:translate(-50%,-50%);opacity:var(--pin);display:flex;align-items:center;gap:7px;direction:rtl;white-space:nowrap;color:#fff;font-weight:800;font-size:23px;text-shadow:0 0 4px #000,0 2px 6px rgba(0,0,0,.9)}
 .tw i{width:11px;height:11px;border-radius:50%;background:#fff;border:2.5px solid #2a1d14;flex:0 0 auto}
 .tw.k2{font-size:19px;font-weight:700;color:#f3e6cf}.tw.k2 i{width:7px;height:7px;background:#f3e6cf}
-.att{position:absolute;right:12px;bottom:8px;color:rgba(255,255,255,.75);font:600 11px sans-serif;text-shadow:0 1px 2px #000}
+.att{display:none;position:absolute;right:12px;bottom:8px;color:rgba(255,255,255,.75);font:600 11px sans-serif;text-shadow:0 1px 2px #000}
 </style></head><body>
 <canvas id="v" width="1144" height="720"></canvas><img id="shot" style="display:none">
 <div class="cn" id="cn"></div><div class="ring" id="ring"></div>
@@ -45,7 +45,7 @@ function drawBorders(c,G){const x=c.getContext('2d');const s=256*2**G.z;const pr
  if(tgt){const mc=document.createElement('canvas');mc.width=c.width;mc.height=c.height;const mx=mc.getContext('2d');mx.fillStyle='rgba(20,12,6,0.42)';mx.fillRect(0,0,mc.width,mc.height);mx.globalCompositeOperation='destination-out';mx.beginPath();d3.geoPath(pr,mx)(tgt);mx.fill();x.drawImage(mc,0,0);}
  x.strokeStyle='rgba(255,246,225,.85)';x.lineWidth=G.z>8?3:1.6;x.beginPath();gp(MESHB);x.stroke();
  if(tgt&&G.z<=8){x.strokeStyle='rgba(255,236,200,1)';x.lineWidth=G.z>8?6:(G.z>6?4:3.2);x.beginPath();gp(tgt);x.stroke();}}
-function tone(c){const x=c.getContext('2d');const im=x.getImageData(0,0,c.width,c.height);const d=im.data;for(let o=0;o<d.length;o+=4){const r=d[o],g=d[o+1],b=d[o+2];const L=0.3*r+0.59*g+0.11*b;for(let q=0;q<3;q++){let v=d[o+q];v=L+(v-L)*0.82;v=255*Math.pow(v/255,1.12);d[o+q]=v;}}x.putImageData(im,0,0);}
+function tone(c){const x=c.getContext('2d');const im=x.getImageData(0,0,c.width,c.height);const d=im.data;for(let o=0;o<d.length;o+=4){const r=d[o],g=d[o+1],b=d[o+2];const L=0.3*r+0.59*g+0.11*b;for(let q=0;q<3;q++){let v=d[o+q];v=L+(v-L)*0.92;v=255*Math.pow(v/255,1.04);d[o+q]=v;}}x.putImageData(im,0,0);}
 function shade(c,H,G,k){const x=c.getContext('2d');const im=x.getImageData(0,0,c.width,c.height);const d=im.data;const s=2**(10-G.z);const m=mpp10*s;
  for(let y=0;y<c.height;y++)for(let X=0;X<c.width;X++){const x10=(G.x0*256+X)*s,y10=(G.y0*256+y)*s;const h=sampleH(H,x10,y10);if(h<=0)continue;
   const dx=(sampleH(H,x10+s*2,y10)-sampleH(H,x10-s*2,y10))/(4*m),dy=(sampleH(H,x10,y10+s*2)-sampleH(H,x10,y10-s*2))/(4*m);
@@ -60,7 +60,7 @@ const mk=(c)=>{const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSp
 const feather=(c,a)=>{const x=c.getContext('2d');x.globalCompositeOperation='destination-in';const g=x.createRadialGradient(c.width/2,c.height/2,c.width*a,c.width/2,c.height/2,c.width*0.5);g.addColorStop(0,'#000');g.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=g;x.fillRect(0,0,c.width,c.height);};
 const HS=[];
 for(const [k,l] of M.levels.entries()){const H=await heights(l.elv);HS.push(H);const t=await mosaic('i','jpg',l.img);tone(t);shade(t,H,l.img,[0.3,0.4,0.45,0.5,0.5][k]);drawBorders(t,l.img);if(k)feather(t,0.3);
- const m=new THREE.Mesh(mesh(H,l.img,[300,300,320,320,320][k],k*0.12),new THREE.MeshBasicMaterial({map:mk(t),transparent:k>0,polygonOffset:k>0,polygonOffsetFactor:-2*k,polygonOffsetUnits:-2*k}));m.renderOrder=k;scene.add(m);}
+ const m=new THREE.Mesh(mesh(H,l.img,[300,300,320,320,320][k],k*0.12),new THREE.MeshBasicMaterial({map:mk(t),transparent:k>0,polygonOffset:k>0,polygonOffsetFactor:-2*k,polygonOffsetUnits:-2*k}));m.renderOrder=k;if(k)m.onBeforeRender=(r)=>r.clearDepth();scene.add(m);}
 const HD=HS[HS.length-1];
 // Height anywhere: the finest terrain level that covers the point.
 const hAt=(x10,y10)=>{for(let k=HS.length-1;k>=0;k--){const H=HS[k],s=2**(10-H.G.z);const u=x10/s-H.G.x0*256,v=y10/s-H.G.y0*256;if(u>=0&&v>=0&&u<H.w&&v<H.h)return H.e[Math.floor(v)*H.w+Math.floor(u)];}return 0;};
@@ -73,7 +73,7 @@ const sm=(a)=>a*a*(3-2*a);const lerp=(a,b,t)=>a+(b-a)*t;
 window.draw=(z,az,pin,r)=>{const e=sm(z);const dist=Math.exp(lerp(Math.log(2500),Math.log(50),e));const pitch=lerp(89.5,46,sm(Math.min(1,z*1.15)))*Math.PI/180,yaw=(lerp(0,24,e)+az)*Math.PI/180;
  const L=C.clone().lerp(T,sm(Math.min(1,z*1.4)));
  cam.position.set(L.x+dist*Math.cos(pitch)*Math.sin(yaw),L.y+dist*Math.sin(pitch),L.z+dist*Math.cos(pitch)*Math.cos(yaw));cam.lookAt(L);
- scene.fog.near=dist*1.6;scene.fog.far=dist*6;ren.render(scene,cam);
+ scene.fog.near=dist*3;scene.fog.far=dist*12;ren.render(scene,cam);
  const pj=(v)=>{const s=v.clone().project(cam);return [(s.x+1)/2*1144,(1-s.y)/2*720];};
  const [X,Y]=pj(T);for(const id of ['pin','ring','lbl','ref']){const el=document.getElementById(id);el.style.left=X+'px';el.style.top=Y+'px';}
  // The towns around: chosen once on the end state (no overlaps with each other, the pin's label, the inset or the place box).

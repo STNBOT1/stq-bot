@@ -292,7 +292,7 @@ async function publishStory(story, { dryRun, makeVideo }) {
   const alt = `${card.headline || ''}${credits ? '\nالصور: ' + credits : ''}`;
   let tweetId = null;
   if (zoomVideo) {
-    try { tweetId = await X.postWithVideo(story.tweet, zoomVideo); } catch (e) { console.warn('[publish] map video upload failed, posting the picture:', e.message); }
+    try { tweetId = await X.postWithVideo(story.tweet, zoomVideo, undefined, `${card.headline || card.city || ''}\nصور القمر الصناعي: ${require('./map3d').attribution()}`); } catch (e) { console.warn('[publish] map video upload failed, posting the picture:', e.message); }
   }
   if (!tweetId) tweetId = await X.postWithImage(story.tweet, image, alt);
   const url = `https://x.com/${config.brand.handle.replace('@', '')}/status/${tweetId}`;

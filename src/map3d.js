@@ -229,4 +229,4 @@ async function geocode(city, lat, lon) {
   } catch (e) { console.warn('[map3d] geocode:', e.message); return null; }
 }
 
-module.exports = { renderMap3d, geocode };
+module.exports = { renderMap3d, geocode, attribution: () => att(LAYER()) };

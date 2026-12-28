@@ -100,9 +100,10 @@ async function postWithMedia(text, files, quoteId) {
 }
 
 // quoteId: post it as a quote of one of our posts (the clip under the original news).
-async function postWithVideo(text, videoPath, quoteId) {
+async function postWithVideo(text, videoPath, quoteId, altText) {
   const c = await x();
   const mediaId = await c.v2.uploadMedia(videoPath, { media_type: 'video/mp4', media_category: 'tweet_video' });
+  if (altText) await c.v2.createMediaMetadata(mediaId, { alt_text: { text: altText.slice(0, 1000) } }).catch((e) => console.warn('[x] video alt text:', e.message));
   const res = await tweetSafe(c, text, { media: { media_ids: [mediaId] }, ...extra(quoteId) });
   cost.xPost();
   return res.data.id;
