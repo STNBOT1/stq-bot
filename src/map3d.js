@@ -20,7 +20,14 @@ const LIB = {
   'd3-geo.min.js': path.join(NM, 'd3-geo', 'dist', 'd3-geo.min.js'),
   'topojson-client.min.js': path.join(NM, 'topojson-client', 'dist', 'topojson-client.min.js'),
 };
-const IMG = (z, x, y) => `https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/${z}/${y}/${x}.jpg`;
+// The imagery layer (EOX maps; config map3dLayer, or MAP3D_LAYER for a test): s2cloudless_3857 (Sentinel-2 2016,
+// CC BY 4.0), s2cloudless-2024_3857 (2024, sharper, CC BY-NC-SA 4.0), terrain-light_3857 (a terrain map with roads
+// and towns, OpenStreetMap data). Each layer has its own tile cache.
+const LAYER = () => process.env.MAP3D_LAYER || require('./config').map3dLayer || 's2cloudless_3857';
+const ATT = { 's2cloudless_3857': 'Sentinel-2 cloudless 2016 © EOX · Copernicus', 'terrain-light_3857': 'Terrain Light © EOX · © OpenStreetMap contributors' };
+const att = (l) => ATT[l] || `Sentinel-2 cloudless ${(/(\d{4})/.exec(l) || [, ''])[1]} © EOX · Copernicus`;
+const IMG = (z, x, y) => `https://tiles.maps.eox.at/wmts/1.0.0/${LAYER()}/default/g/${z}/${y}/${x}.jpg`;
+const ICACHE = () => (LAYER() === 's2cloudless_3857' ? CACHE : path.join(CACHE, LAYER()));
 const ELV = (z, x, y) => `https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${z}/${x}/${y}.png`;
 
 const T = (la, lo, z) => { const n = 2 ** z; return [(lo + 180) / 360 * n, (1 - Math.log(Math.tan(la * Math.PI / 180) + 1 / Math.cos(la * Math.PI / 180)) / Math.PI) / 2 * n]; };
@@ -58,7 +65,7 @@ function countryCentre(num) {
 }
 
 async function fetchTiles(lat, lon, clat, clon) {
-  fs.mkdirSync(CACHE, { recursive: true });
+  fs.mkdirSync(CACHE, { recursive: true }); fs.mkdirSync(ICACHE(), { recursive: true });
   const levels = [
     { img: grid(clat, clon, 6, 7, 5), elv: grid(clat, clon, 6, 7, 5) },
     { img: grid(lat, lon, 8, 6, 6), elv: grid(lat, lon, 8, 6, 6) },
@@ -75,7 +82,7 @@ async function fetchTiles(lat, lon, clat, clon) {
     for (let j = 0; j < b.rows; j++) for (let i = 0; i < b.cols; i++) jobs.push([ELV(b.z, b.x0 + i, b.y0 + j), `e${b.z}_${b.x0 + i}_${b.y0 + j}.png`]);
   }
   // A few at a time (polite to the tile servers).
-  for (let k = 0; k < jobs.length; k += 12) await Promise.all(jobs.slice(k, k + 12).map(([u, f]) => get(u, path.join(CACHE, f))));
+  for (let k = 0; k < jobs.length; k += 12) await Promise.all(jobs.slice(k, k + 12).map(([u, f]) => get(u, path.join(f[0] === 'i' ? ICACHE() : CACHE, f))));
   return levels;
 }
 
@@ -164,12 +171,12 @@ async function renderMap3d(card, cardPng, outDir) {
       if (p === '/font.ttf') return send(fs.readFileSync(path.join(ROOT, 'assets', 'Cairo.ttf')), 'font/ttf');
       if (p.startsWith('/lib/') && LIB[p.slice(5)]) return send(fs.readFileSync(LIB[p.slice(5)]), 'text/javascript');
       if (p.startsWith('/tiles/')) {
-        const f = path.join(CACHE, path.basename(p));
+        const b = path.basename(p); const f = path.join(b[0] === 'i' ? ICACHE() : CACHE, b);
         if (fs.existsSync(f)) return send(fs.readFileSync(f), f.endsWith('.png') ? 'image/png' : 'image/jpeg');
       }
       return route.fulfill({ status: 404, body: '' });
     });
-    const q = new URLSearchParams({ num: num || '', city: card.city || '', place: card.place || '', ref: refLine(lat, lon, iso, card.city) });
+    const q = new URLSearchParams({ num: num || '', city: card.city || '', place: card.place || '', ref: refLine(lat, lon, iso, card.city), att: att(LAYER()) });
     await pg.goto('http://m3d.local/?' + q.toString());
     await pg.waitForFunction('window.READY === true', null, { timeout: 120000 });
     // 7 s at 24 fps: 0.4 s still, 3.8 s down onto the spot, then a slow turn; the pin drops at 4.2 s.

@@ -22,7 +22,7 @@ html,body{margin:0;width:1144px;height:720px;overflow:hidden;background:#9fb3bb;
 <script type="module">
 import * as THREE from '/lib/three.module.min.js';
 const Q=new URLSearchParams(location.search);const M=await (await fetch('/meta.json')).json();
-document.getElementById('lbl').textContent=Q.get('city')||'';document.getElementById('place').textContent=Q.get('place')||'';document.getElementById('cn').textContent=Q.get('place')||'';
+document.getElementById('lbl').textContent=Q.get('city')||'';document.getElementById('place').textContent=Q.get('place')||'';document.getElementById('cn').textContent=Q.get('place')||'';if(Q.get('att'))document.querySelector('.att').textContent=Q.get('att');
 const REF=Q.get('ref')||'';document.getElementById('ref').textContent=REF;if(!REF)document.getElementById('ref').style.display='none';
 const ISO=Q.get('num');const TOPO=window.TOPO;const FE=topojson.feature(TOPO,TOPO.objects.countries).features;const tgt=FE.find(f=>String(f.id)===String(ISO));
 if(tgt){let geom=tgt.geometry;if(geom.type==='MultiPolygon'){const parts=geom.coordinates.map(c=>({type:'Polygon',coordinates:c}));geom={type:'MultiPolygon',coordinates:parts.filter(p=>d3.geoArea(p)>=d3.geoArea(parts.sort((a,b)=>d3.geoArea(b)-d3.geoArea(a))[0])*0.05).map(p=>p.coordinates)};}
