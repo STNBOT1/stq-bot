@@ -56,9 +56,13 @@ async function notify(message, { title = 'STQ', priority = 3, click, approveId, 
 
 // Returns approval ids sent since `sinceSec` (unix seconds).
 let tgReadUntil = 0;
+let ntfyAt = 0;
 async function readApprovals(sinceSec) {
   const ids = [];
   if (TGB.enabled() && Date.now() > tgReadUntil) { try { ids.push(...(await TGB.readApprovals())); } catch (e) { tgReadUntil = Date.now() + 2 * 60e3; console.warn('[approve] telegram read failed (skipped 2 min):', e.message); } }
+  // ntfy.sh (the old fallback) at most every 30 s: Telegram is read every 3 s now, ntfy would rate-limit that.
+  if (Date.now() - ntfyAt < 30e3) return ids;
+  ntfyAt = Date.now();
   return ids.concat(await readNtfyApprovals(sinceSec).catch(() => []));
 }
 

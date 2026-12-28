@@ -1106,7 +1106,7 @@ let clipBusy = false;
 async function tick(state) {
   await cost.dailyReport(notify).catch((e) => console.warn('[cost]', e.message));
   await cost.creditCheck(notify).catch((e) => console.warn('[cost] credit', e.message));
-  await handleApprovals(state);
+  // The owner's Telegram messages and buttons are read on their own clock (every 3 s, see main), not here.
   await handleRedo(state).catch((e) => console.error('[redo]', e));
   // Clip searches and checks take minutes: run them on the side so news is never held up by them.
   if (!clipBusy) {
@@ -1266,6 +1266,15 @@ async function main() {
     if (tgBusy) return;
     tgBusy = true;
     TG.handleRequests().catch((e) => console.error('[tg]', e.message)).finally(() => { tgBusy = false; });
+  }, 3000);
+
+  // The owner's Telegram messages (his news, clips, buttons, commands) every 3 seconds, on their own clock: a long news
+  // round (feeds, the editor, a clip render) never makes him wait. Saved right after anything was handled.
+  let apBusy = false;
+  setInterval(() => {
+    if (apBusy) return;
+    apBusy = true;
+    handleApprovals(state).then(() => store.save(state)).catch((e) => console.error('[approve]', e.message)).finally(() => { apBusy = false; });
   }, 3000);
 
   // Live match updates on their own clock (every 30 s), so a long news round never delays a goal.
