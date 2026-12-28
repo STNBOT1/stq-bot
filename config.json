@@ -8,6 +8,7 @@
   "brainEverySeconds": 75,
   "poolMax": 70,
   "publishedMax": 100,
+  "officialOnlyAuto": true,
   "makeVideo": false,
   "feeds": [
     {

@@ -309,7 +309,7 @@ async function publishStory(story, { dryRun, makeVideo }) {
 // media: one item or a list (up to 4 photos/videos from the same post): all go in ONE standalone post (owner's choice: no quote, X would show our card next to the clip).
 const { addOutro } = require('./outro');
 const FP = require('./fingerprint');
-async function publishClip(story, media, replyTo, { dryRun, source, quote, extra } = {}) {
+async function publishClip(story, media, replyTo, { dryRun, source, quote, extra, owner } = {}) {
   if (story.tweet) story = { ...story, tweet: tagsLast(story.tweet) };
   let list = (Array.isArray(media) ? media : [media]).slice(0, 4);
   // Last guard before posting: a photo that is a news card (often our own card reposted by someone) never goes out,
@@ -317,7 +317,8 @@ async function publishClip(story, media, replyTo, { dryRun, source, quote, extra
   const { checkClip } = require('./clipcheck');
   const kept = [];
   for (const m of list) {
-    if (m.type !== 'photo') { kept.push(m); continue; }
+    // The owner's own picture (a statement he chose) is his call: not checked.
+    if (m.type !== 'photo' || owner) { kept.push(m); continue; }
     try {
       const v = await checkClip(story, { username: '', text: '', media: m }, config.model);
       if (v.card) { console.log('[clip] dropped a news card photo:', v.reason); continue; }

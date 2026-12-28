@@ -173,6 +173,20 @@ async function handleApprovals(state) {
       } catch (e) { await notify(`❌ ما نزل المقطع: ${e.message}`, { title: 'STQ FC - خطأ', priority: 4 }); }
       continue;
     }
+    // News account: the owner's own video or photo with "+ <the news>": our text, in our frame.
+    if ((id.startsWith('vid:') || id.startsWith('pic:')) && config.editor !== 'sport') {
+      let v; try { v = JSON.parse(id.slice(4)); } catch { continue; }
+      const pic = id.startsWith('pic:');
+      const note = String(v.text || '').replace(/^\s*[+＋]\s*/, '').trim();
+      if (note.length < 5) { await notify(`⚠️ اكتب مع ${pic ? 'الصورة' : 'المقطع'} الخبر، مثل: + التحالف يدمر مواقع للحوثي في ريمة`, { title: 'STQ' }); continue; }
+      if (v.size > 20e6) { await notify('⚠️ الملف أكبر من 20 ميقا (حد بوتات تيليجرام). قصّه وأرسله مرة ثانية.', { title: 'STQ' }); continue; }
+      try {
+        const f = require('path').join(require('os').tmpdir(), `owner-${Date.now()}.${pic ? 'jpg' : 'mp4'}`);
+        await TGB.download(v.file_id, f);
+        await ownerNews(state, note, { type: pic ? 'photo' : 'video', url: 'file:' + f });
+      } catch (e) { await notify(`❌ ما نزل: ${e.message}`, { title: 'STQ - خطأ', priority: 4 }); }
+      continue;
+    }
     // "🗑️ احذف" under a publish notification: the tweet is deleted from X at once.
     if (id.startsWith('del:')) {
       const tid = id.slice(4);
@@ -191,7 +205,15 @@ async function handleApprovals(state) {
       if (/^(وقف|اوقف|أوقف|stop)$/i.test(cmd)) { state.paused = true; await notify('⏸️ وقفت النشر. أرسل «شغل» إذا تبيني أرجع.', { title: 'STQ' }); continue; }
       if (/^(مراجعة|مراجعه|راجع)$/i.test(cmd)) { state.paused = false; state.review = true; await notify('👀 وضع المراجعة: كل خبر يجيك هنا وما ينزل إلا إذا ضغطت ✅. أرسل «شغل» للنشر العادي.', { title: 'STQ' }); continue; }
       if (/^(شغل|تشغيل|كمل|start)$/i.test(cmd)) { state.paused = false; state.review = false; await notify('▶️ رجع النشر العادي.', { title: 'STQ' }); continue; }
-      if (/^(حالة|الحالة|status)$/i.test(cmd)) { await notify(state.paused ? '⏸️ النشر واقف.' : state.review ? '👀 وضع المراجعة شغال.' : '▶️ النشر عادي.', { title: 'STQ' }); continue; }
+      if (/^(رسمي فقط|رسمي|الرسمي فقط)$/i.test(cmd)) { state.officialOnly = true; await notify('🏛️ رسمي فقط: البوت ينشر لحاله بيانات الجهات الرسمية بس (التحالف، واس، الوزارات، الجيش اليمني). الباقي أرسله أنت هنا بـ «+». أرسل «كل الأخبار» للرجوع.', { title: 'STQ' }); continue; }
+      if (/^(كل الأخبار|كل الاخبار|الكل)$/i.test(cmd)) { state.officialOnly = false; await notify('🌍 رجع البوت ينشر كل الأخبار.', { title: 'STQ' }); continue; }
+      if (/^(حالة|الحالة|status)$/i.test(cmd)) { await notify((state.paused ? '⏸️ النشر واقف.' : state.review ? '👀 وضع المراجعة شغال.' : '▶️ النشر عادي.') + (offOnly(state) ? '\n🏛️ رسمي فقط.' : '\n🌍 كل الأخبار.'), { title: 'STQ' }); continue; }
+      // News account: the owner sends "+ <the news>" and it goes up at once as a card (map, flag or photo), written by our rules.
+      if (config.editor !== 'sport' && /^\s*[+＋]/.test(m.text || '')) {
+        const note = m.text.replace(/^\s*[+＋]\s*/, '').trim();
+        if (note.length >= 5) await ownerNews(state, note, null);
+        continue;
+      }
       // Football: the owner watching a match sends "+ <what happened>" and it goes up at once, written in our voice.
       if (config.editor === 'sport' && /^\s*[+＋]/.test(m.text || '')) {
         const note = m.text.replace(/^\s*[+＋]\s*/, '').trim();
@@ -976,6 +998,28 @@ async function handleRedo(state) {
   }
 }
 
+// The owner's "رسمي فقط" switch (Telegram), else config.officialOnlyAuto.
+const offOnly = (state) => (state.officialOnly === undefined ? !!config.officialOnlyAuto : state.officialOnly);
+
+// A news item the owner sent (text, and maybe his own video or photo). Written by the same editor and rules as
+// everything else (no sources, Houthi claims never relayed...), published at once. With media: in our clip frame;
+// without: the usual card (map with a pin, flag or photo).
+async function ownerNews(state, note, media) {
+  const item = { id: 'owner-' + Date.now(), source: 'المالك', title: note, summary: '', time: Date.now(), firstSeen: Date.now(), owner: true };
+  let stories;
+  try {
+    stories = await decide({ newItems: [item], pool: [], published: recentPublished(state), maxStories: 1, model: config.model, focus: note.slice(0, 120), terms: config.terms });
+  } catch (e) { await notify(`❌ ما قدرت أكتب الخبر: ${e.message}`, { title: 'STQ - خطأ', priority: 4 }); return; }
+  if (!stories.length) { await notify(`⚠️ المحرر ما كتب خبر من: ${note}\n(ممكن يكون مكرر أو ادعاء حوثي). عدّل الكلام وأرسله مرة ثانية.`, { title: 'STQ' }); return; }
+  const s = stories[0];
+  s.clip_query = ''; s.photos = false;
+  if (!media) { await handleStory(state, s, [item], { redo: true, skipVerify: true }); return; }
+  const rc = await publishClip(s, [media], null, { dryRun: DRY, source: media.type === 'photo' ? 'صورتك' : 'مقطعك', owner: true });
+  if (rc && rc.tweetId) {
+    state.published.push({ at: Date.now(), summary: s.summary, headline: (s.card && s.card.headline) || s.summary, url: rc.url, story: { summary: s.summary, tweet: s.tweet, card: s.card, urgent: !!s.urgent } });
+  } else if (!DRY) await notify(`⚠️ ما نزل: ${s.tweet}`, { title: 'STQ' });
+}
+
 async function redoOne(state, req) {
   // "--latest <channel>": the newest post with a photo/video from that Telegram channel, published with its media.
   if (req.latest) {
@@ -1066,7 +1110,7 @@ async function tick(state) {
 
   // Drop old pool entries; normalize missing times to "first seen".
   state.pool = state.pool.filter((p) => now - p.firstSeen < config.poolHours * 60 * MIN);
-  const newItems = [];
+  let newItems = [];
   for (const it of items) {
     if (state.seen[it.id]) continue;
     state.seen[it.id] = now;
@@ -1092,6 +1136,13 @@ async function tick(state) {
     }
     state.waiting = [];
     if (newItems.length) state.lastBrain = now;
+  }
+  // "رسمي فقط": the bot publishes on its own only official statements (coalition, SPA and ministries, the Yemeni
+  // army's channel); everything else the owner sends himself. The rest stays in the pool as background.
+  if (offOnly(state) && newItems.length) {
+    const n0 = newItems.length;
+    newItems = newItems.filter((i) => i.official || i.houthiOk || i.instant);
+    if (n0 !== newItems.length) console.log(`[bot] official only: ${n0 - newItems.length} item(s) left out`);
   }
   if (!newItems.length) return;
   console.log(`[bot] ${newItems.length} new item(s)`);

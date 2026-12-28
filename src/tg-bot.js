@@ -62,6 +62,12 @@ async function readApprovals() {
       ids.push('vid:' + JSON.stringify({ file_id: vid.file_id, size: vid.file_size || 0, text: m.caption || '' }));
       continue;
     }
+    // A photo from the owner with "+ <the news>" (news account: posted in our frame).
+    if (m && String(m.chat && m.chat.id) === String(chat()) && m.photo && m.photo.length) {
+      const ph = m.photo[m.photo.length - 1];
+      ids.push('pic:' + JSON.stringify({ file_id: ph.file_id, size: ph.file_size || 0, text: m.caption || '' }));
+      continue;
+    }
     if (m && String(m.chat && m.chat.id) === String(chat()) && m.text && !m.text.startsWith('/')) {
       ids.push('msg:' + JSON.stringify({ text: m.text, re: (m.reply_to_message && m.reply_to_message.text) || '' }));
       continue;
