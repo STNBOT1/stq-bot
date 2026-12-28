@@ -59,8 +59,8 @@ const scene=new THREE.Scene();scene.background=new THREE.Color('#9fb3bb');scene.
 const mk=(c)=>{const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;return t;};
 const feather=(c,a)=>{const x=c.getContext('2d');x.globalCompositeOperation='destination-in';const g=x.createRadialGradient(c.width/2,c.height/2,c.width*a,c.width/2,c.height/2,c.width*0.5);g.addColorStop(0,'#000');g.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=g;x.fillRect(0,0,c.width,c.height);};
 const HS=[];
-for(const [k,l] of M.levels.entries()){const H=await heights(l.elv);HS.push(H);const t=await mosaic('i','jpg',l.img);tone(t);shade(t,H,l.img,[0.3,0.4,0.45,0.5][k]);drawBorders(t,l.img);if(k)feather(t,0.3);
- const m=new THREE.Mesh(mesh(H,l.img,[300,300,320,320][k],k*0.12),new THREE.MeshBasicMaterial({map:mk(t),transparent:k>0,polygonOffset:k>0,polygonOffsetFactor:-2*k,polygonOffsetUnits:-2*k}));m.renderOrder=k;scene.add(m);}
+for(const [k,l] of M.levels.entries()){const H=await heights(l.elv);HS.push(H);const t=await mosaic('i','jpg',l.img);tone(t);shade(t,H,l.img,[0.3,0.4,0.45,0.5,0.5][k]);drawBorders(t,l.img);if(k)feather(t,0.3);
+ const m=new THREE.Mesh(mesh(H,l.img,[300,300,320,320,320][k],k*0.12),new THREE.MeshBasicMaterial({map:mk(t),transparent:k>0,polygonOffset:k>0,polygonOffsetFactor:-2*k,polygonOffsetUnits:-2*k}));m.renderOrder=k;scene.add(m);}
 const HD=HS[HS.length-1];
 // Height anywhere: the finest terrain level that covers the point.
 const hAt=(x10,y10)=>{for(let k=HS.length-1;k>=0;k--){const H=HS[k],s=2**(10-H.G.z);const u=x10/s-H.G.x0*256,v=y10/s-H.G.y0*256;if(u>=0&&v>=0&&u<H.w&&v<H.h)return H.e[Math.floor(v)*H.w+Math.floor(u)];}return 0;};
@@ -70,7 +70,7 @@ const cam=new THREE.PerspectiveCamera(40,1144/720,1,20000);
 const T=new THREE.Vector3(0,sampleH(HD,TX10,TY10)/1000*EX,0);
 const cc=M.centre?[M.centre.lon,M.centre.lat]:[M.lon,M.lat];const [cx10,cy10]=g10(cc[1],cc[0]);const [CX,CZ]=toScene(cx10,cy10);const C=new THREE.Vector3(CX,0,CZ);
 const sm=(a)=>a*a*(3-2*a);const lerp=(a,b,t)=>a+(b-a)*t;
-window.draw=(z,az,pin,r)=>{const e=sm(z);const dist=Math.exp(lerp(Math.log(2500),Math.log(62),e));const pitch=lerp(89.5,46,sm(Math.min(1,z*1.15)))*Math.PI/180,yaw=(lerp(0,24,e)+az)*Math.PI/180;
+window.draw=(z,az,pin,r)=>{const e=sm(z);const dist=Math.exp(lerp(Math.log(2500),Math.log(50),e));const pitch=lerp(89.5,46,sm(Math.min(1,z*1.15)))*Math.PI/180,yaw=(lerp(0,24,e)+az)*Math.PI/180;
  const L=C.clone().lerp(T,sm(Math.min(1,z*1.4)));
  cam.position.set(L.x+dist*Math.cos(pitch)*Math.sin(yaw),L.y+dist*Math.sin(pitch),L.z+dist*Math.cos(pitch)*Math.cos(yaw));cam.lookAt(L);
  scene.fog.near=dist*1.6;scene.fog.far=dist*6;ren.render(scene,cam);

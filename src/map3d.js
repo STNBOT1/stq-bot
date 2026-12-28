@@ -65,6 +65,8 @@ async function fetchTiles(lat, lon, clat, clon) {
     { img: grid(lat, lon, 10, 6, 6), elv: grid(lat, lon, 9, 4, 4) },
     // The spot up close (the owner asked for a closer, more exact last shot): z12 imagery on z11 terrain.
     { img: grid(lat, lon, 12, 6, 6), elv: grid(lat, lon, 11, 4, 4) },
+    // The sharpest level (Sentinel-2's full 10 m detail) around the pin itself.
+    { img: grid(lat, lon, 13, 8, 8), elv: grid(lat, lon, 12, 4, 4) },
   ];
   const jobs = [];
   for (const l of levels) {
@@ -192,4 +194,32 @@ async function renderMap3d(card, cardPng, outDir) {
   return file;
 }
 
-module.exports = { renderMap3d };
+// The editor guesses coordinates itself, which can be kilometres off for a small town: the place's own coordinates
+// from Wikidata replace them (an item with the same Arabic name within 80 km of the guess; towns and villages first,
+// then the best-known). Returns null when nothing matches (the guess is kept).
+const norm = (x) => String(x || '').replace(/[\u064B-\u065F\u0670]/g, '').replace(/[،,(].*$/, '').trim()
+  .replace(/^(مدينة|مديرية|محافظة|عزلة|قرية|بلدة|منطقة|ميناء|مطار)\s+/, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/^ال/, '').replace(/\s+/g, ' ');
+async function geocode(city, lat, lon) {
+  const n = norm(city);
+  if (!n || n.length < 2 || lat == null || lon == null) return null;
+  const re = n.replace(/[.*+?^${}()|[\]\\]/g, '').replace(/ا/g, '[اأإآ]').replace(/ه/g, '[هة]').replace(/ي/g, '[يى]');
+  const q = `SELECT ?item ?lab ?loc ?sl ?t WHERE { SERVICE wikibase:around { ?item wdt:P625 ?loc. bd:serviceParam wikibase:center "Point(${lon} ${lat})"^^geo:wktLiteral. bd:serviceParam wikibase:radius "80". } ?item rdfs:label ?lab. FILTER(lang(?lab)="ar" && REGEX(?lab, "${re}")) ?item wikibase:sitelinks ?sl. OPTIONAL { ?item wdt:P31 ?t. } } LIMIT 300`;
+  try {
+    const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 10000);
+    const r = await fetch('https://query.wikidata.org/sparql?query=' + encodeURIComponent(q), { headers: { Accept: 'application/sparql-results+json', 'User-Agent': 'stq-map/1.0' }, signal: ctl.signal }).finally(() => clearTimeout(t));
+    if (!r.ok) throw new Error('wikidata ' + r.status);
+    const by = new Map();
+    for (const b of (await r.json()).results.bindings) {
+      if (norm(b.lab.value) !== n) continue;
+      const m = /Point\(([-\d.]+) ([-\d.]+)\)/.exec(b.loc.value); if (!m) continue;
+      const id = b.item.value.split('/').pop();
+      const e = by.get(id) || { lon: +m[1], lat: +m[2], sl: +b.sl.value, set: false };
+      if (b.t && SETTLE.has(b.t.value.split('/').pop()) && b.t.value.split('/').pop() !== 'Q12225020') e.set = true;
+      by.set(id, e);
+    }
+    const best = [...by.values()].sort((a, b) => (b.set - a.set) || (b.sl - a.sl) || (Math.hypot(a.lat - lat, a.lon - lon) - Math.hypot(b.lat - lat, b.lon - lon)))[0];
+    return best ? { lat: best.lat, lon: best.lon } : null;
+  } catch (e) { console.warn('[map3d] geocode:', e.message); return null; }
+}
+
+module.exports = { renderMap3d, geocode };

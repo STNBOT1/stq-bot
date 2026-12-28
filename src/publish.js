@@ -239,6 +239,11 @@ async function publishStory(story, { dryRun, makeVideo }) {
     const k = KNOWN.find(([re]) => re.test(hay));
     if (k && (!card.iso || card.iso === 'ye')) { card.lat = k[1]; card.lon = k[2]; if (!card.city) card.city = (hay.match(k[0]) || [''])[0]; }
   }
+  // The exact spot: the place's own coordinates (Wikidata) instead of the editor's guess.
+  if ((card.visual || 'map') === 'map' && card.city && card.lat != null && card.lon != null && config.geocode !== false) {
+    const g = await require('./map3d').geocode(card.city, Number(card.lat), Number(card.lon)).catch(() => null);
+    if (g) { console.log(`[publish] spot of ${card.city}: ${card.lat},${card.lon} -> ${g.lat},${g.lon}`); card.lat = g.lat; card.lon = g.lon; }
+  }
   // An empty visual means a map too (the card draws one): with no exact spot it would be a whole country, never that.
   if ((card.visual || 'map') === 'map' && (card.lat == null || card.lon == null)) card.visual = 'flag';
   // Accounts with config noPictureCard (the football account): no real picture → our own headline card
