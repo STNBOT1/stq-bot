@@ -180,7 +180,11 @@ async function handleApprovals(state) {
       if (v.size > 20e6) { await notify('⚠️ الملف أكبر من 20 ميقا (حد بوتات تيليجرام). قصّه وأرسله مرة ثانية.', { title: 'STQ' }); continue; }
       // Without "+ <the news>" (a forwarded clip keeps the channel's caption): kept, and the owner is asked for the news;
       // his next message becomes it. A channel's own caption is never published.
-      const note = /^\s*[+＋]/.test(v.text || '') ? String(v.text).replace(/^\s*[+＋]\s*/, '').trim() : '';
+      // A forwarded clip's own caption, when it is a real news text (8+ words), is used as the news: rewritten in our style
+      // like a pasted text (never copied). A short caption or none: the owner is asked.
+      const cap = String(v.text || '').trim();
+      const capWords = cap.replace(/https?:\/\/\S+/g, '').split(/\s+/).filter(Boolean).length;
+      const note = /^\s*[+＋]/.test(cap) ? cap.replace(/^\s*[+＋]\s*/, '').trim() : capWords >= 8 ? cap : '';
       if (note.length < 5) {
         state.pendingMedia = { pic, file_id: v.file_id, at: Date.now() };
         await notify(`✅ وصلني ${pic ? 'الصورة' : 'المقطع'}. وش الخبر؟ اكتب وش صار ووين بسطر واحد (مثل: انفجار وحريق في مبنى سكني في بيروت) وأنشره على طول.`, { title: 'STQ' });
