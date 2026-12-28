@@ -345,7 +345,8 @@ function overlayHtml(it) {
   const saduV = `<svg width="40" height="720"><defs><pattern id="sv" width="40" height="40" patternUnits="userSpaceOnUse"><rect width="40" height="40" fill="${P.ink}"/><rect width="4" height="40" fill="${P.c4}"/><rect x="36" width="4" height="40" fill="${P.c4}"/><path d="M20 10 L27 20 L20 30 L13 20Z" fill="${P.bg}"/><path d="M20 15 L23 20 L20 25 L17 20Z" fill="${P.c1}"/></pattern></defs><rect width="40" height="720" fill="url(#sv)"/></svg>`;
   // The football account: no "خبر" and no place name, only "عاجل" when urgent.
   const tag = PITCH ? (u ? '<div class="tag">عاجل</div>' : '')
-    : `<div class="tag">${u ? 'عاجل' : 'خبر'}</div>${it.place ? `<div class="place">${esc(it.place)}</div>` : ''}`;
+    // The news account (the owner's choice): no "خبر" either, only "عاجل" when urgent, then the place.
+    : `${u ? '<div class="tag">عاجل</div>' : ''}${it.place ? `<div class="place">${esc(it.place)}</div>` : ''}`;
   const logo = logoHtml(st === 'c' ? 26 : 28);
   const css = `@font-face{font-family:Cairo;src:url(${url(FONT)});font-weight:200 1000}${LOGO_CSS}
 html,body{margin:0;background:transparent;font-family:Cairo}
