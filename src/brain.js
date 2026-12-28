@@ -161,7 +161,7 @@ const SCHEMA = {
 const fmt = (it) =>
   `[${it.id}] (${it.source}${it.official ? ', official' : ''}${it.trusted ? ', trusted' : ''}${it.instant ? ', INSTANT: always its own story' : ''}${it.strict ? ', major only' : ''}${it.visual ? ', media channel: biased wording' : ''}${it.houthiOk ? ', coalition statement' : ''}${it.time ? ', ' + new Date(it.time).toISOString().slice(11, 16) + ' UTC' : ''}) ${it.title}${it.summary ? ' — ' + it.summary.slice(0, 160) : ''}`;
 
-async function decide({ newItems, pool, published, maxStories, model, focus, terms }) {
+async function decide({ newItems, pool, published, maxStories, model, focus, terms, owner }) {
   // Two blocks: the first (owner's terms + what we already published) changes only when something is posted,
   // so it is cached together with the system prompt; the second (time, pool, new items) changes every round.
   const stable = [
@@ -172,7 +172,9 @@ async function decide({ newItems, pool, published, maxStories, model, focus, ter
   const user = [
     `Time now: ${new Date().toISOString()}`,
     `Maximum stories to return: ${maxStories}`,
-    ...(focus ? [`The owner asked for ONE specific story: "${focus}". Return only the story that matches this request (all of its words: place, people and event), or nothing if no item matches it.`] : []),
+    // The owner himself sends the news (with his own clip or photo): it is a trusted report, written as one story.
+    ...(owner ? [`THE OWNER HIMSELF (our editor, a trusted source) reports this and wants it published now as ONE story: "${owner}". ALWAYS return exactly one story written from it: it is not a rumour, needs no second source, and is never skipped as minor, not newsworthy or already published (if RECENTLY PUBLISHED has the event, write it as a short post of that same event, thread_of 0). Write ONLY what the owner said: add no facts he did not give (no numbers, causes, targets or sides). All wording rules still apply (no sources; "ميليشيا الحوثي الإرهابية"; full place names). Return nothing ONLY if it relays a Houthi claim (an attack on Saudi Arabia or any Houthi side's claim).`] : []),
+    ...(!owner && focus ? [`The owner asked for ONE specific story: "${focus}". Return only the story that matches this request (all of its words: place, people and event), or nothing if no item matches it.`] : []),
     '',
     'POOL (earlier items, last few hours):',
     pool.length ? pool.map((it) => fmt({ ...it, summary: '' })).join('\n') : '(none)',

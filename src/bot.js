@@ -1027,7 +1027,7 @@ async function ownerNews(state, note, media) {
   const item = { id: 'owner-' + Date.now(), source: 'المالك', title: note, summary: '', time: Date.now(), firstSeen: Date.now(), owner: true };
   let stories;
   try {
-    stories = await decide({ newItems: [item], pool: [], published: recentPublished(state), maxStories: 1, model: config.model, focus: note.slice(0, 120), terms: config.terms });
+    stories = await decide({ newItems: [item], pool: [], published: recentPublished(state), maxStories: 1, model: config.model, owner: note.slice(0, 300), terms: config.terms });
   } catch (e) { await notify(`❌ ما قدرت أكتب الخبر: ${e.message}`, { title: 'STQ - خطأ', priority: 4 }); return; }
   if (!stories.length) {
     await notify(`⚠️ ما قدرت أكتب خبر من: «${note}»\nاكتب وش صار ووين بجملة كاملة، مثل: انفجار وحريق في مبنى سكني في بيروت${media ? '\n(المقطع محفوظ عندي، اكتب الخبر بس)' : ''}\n(وإذا كان مكرر أو ادعاء حوثي ما ينشر)`, { title: 'STQ' });
