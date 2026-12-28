@@ -180,7 +180,7 @@
     }
   ],
   "clipSearch": true,
-  "autoClips": true,
+  "autoClips": false,
   "autoClipMinScore": 3,
   "clipAccounts": [
     "taha_saleh_taiz:ye"
