@@ -249,7 +249,13 @@ async function handleApprovals(state) {
       // Without a reply, only within 15 minutes of pressing "تعديل", so a chat message never gets published by mistake.
       const hid = (m.re.match(/رقم التعديل (\w+)/) || [])[1] || (Date.now() - (state.editAt || 0) < 15 * MIN ? state.editWait : null);
       const h = hid && state.held.find((x) => x.id === hid);
-      if (!h) continue;
+      // News account: a news text the owner pasted (copied from anywhere, no "+" needed): rewritten in our style and
+      // published. Only a real news text (at least 8 words), so a short chat message never goes out.
+      if (!h) {
+        const txt = String(m.text || '').trim();
+        if (config.editor !== 'sport' && txt.replace(/https?:\/\/\S+/g, '').split(/\s+/).filter(Boolean).length >= 8) await ownerNews(state, txt, null);
+        continue;
+      }
       const text = m.text.trim();
       if (text.length < 10) { await notify('⚠️ النص قصير، أرسل التغريدة كاملة.', { title: 'STQ' }); continue; }
       state.held = state.held.filter((x) => x.id !== hid);
