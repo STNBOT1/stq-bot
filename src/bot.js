@@ -406,7 +406,10 @@ function scheduleClipRetry(state, story, replyTo, hours) {
 function recentPublished(state) {
   const now = Date.now();
   return state.published.filter((p) => now - p.at < 48 * 3600e3).slice(-(config.publishedMax || 150))
-    .map((p) => ({ ...p, summary: `[${Math.round((now - p.at) / 3600e3)}h ago] ${p.summary}` }));
+    // The time it went out, as a fixed stamp (UTC; the editor compares it with "Time now"). Not "[3h ago]": that text
+    // changed every few minutes for one post or another, so the cached block was written again on almost every round
+    // (cache writes cost more than plain input) instead of being read from the cache.
+    .map((p) => ({ ...p, summary: `[${new Date(p.at).toISOString().slice(0, 16).replace('T', ' ')}Z] ${p.summary}` }));
 }
 
 async function suggestClips(state, story, replyTo, hours = 6) {
