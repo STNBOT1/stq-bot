@@ -177,9 +177,15 @@ async function handleApprovals(state) {
     if ((id.startsWith('vid:') || id.startsWith('pic:')) && config.editor !== 'sport') {
       let v; try { v = JSON.parse(id.slice(4)); } catch { continue; }
       const pic = id.startsWith('pic:');
-      const note = String(v.text || '').replace(/^\s*[+＋]\s*/, '').trim();
-      if (note.length < 5) { await notify(`⚠️ اكتب مع ${pic ? 'الصورة' : 'المقطع'} الخبر، مثل: + التحالف يدمر مواقع للحوثي في ريمة`, { title: 'STQ' }); continue; }
       if (v.size > 20e6) { await notify('⚠️ الملف أكبر من 20 ميقا (حد بوتات تيليجرام). قصّه وأرسله مرة ثانية.', { title: 'STQ' }); continue; }
+      // Without "+ <the news>" (a forwarded clip keeps the channel's caption): kept, and the owner is asked for the news;
+      // his next message becomes it. A channel's own caption is never published.
+      const note = /^\s*[+＋]/.test(v.text || '') ? String(v.text).replace(/^\s*[+＋]\s*/, '').trim() : '';
+      if (note.length < 5) {
+        state.pendingMedia = { pic, file_id: v.file_id, at: Date.now() };
+        await notify(`✅ وصلني ${pic ? 'الصورة' : 'المقطع'}. وش الخبر؟ اكتبه هنا بسطر واحد وأنشره على طول.`, { title: 'STQ' });
+        continue;
+      }
       try {
         const f = require('path').join(require('os').tmpdir(), `owner-${Date.now()}.${pic ? 'jpg' : 'mp4'}`);
         await TGB.download(v.file_id, f);
@@ -208,6 +214,18 @@ async function handleApprovals(state) {
       if (/^(رسمي فقط|رسمي|الرسمي فقط)$/i.test(cmd)) { state.officialOnly = true; await notify('🏛️ رسمي فقط: البوت ينشر لحاله بيانات الجهات الرسمية بس (التحالف، واس، الوزارات، الجيش اليمني). الباقي أرسله أنت هنا بـ «+». أرسل «كل الأخبار» للرجوع.', { title: 'STQ' }); continue; }
       if (/^(كل الأخبار|كل الاخبار|الكل)$/i.test(cmd)) { state.officialOnly = false; await notify('🌍 رجع البوت ينشر كل الأخبار.', { title: 'STQ' }); continue; }
       if (/^(حالة|الحالة|status)$/i.test(cmd)) { await notify((state.paused ? '⏸️ النشر واقف.' : state.review ? '👀 وضع المراجعة شغال.' : '▶️ النشر عادي.') + (offOnly(state) ? '\n🏛️ رسمي فقط.' : '\n🌍 كل الأخبار.'), { title: 'STQ' }); continue; }
+      // The news for the clip or photo the owner just sent without it (within 15 minutes).
+      if (config.editor !== 'sport' && state.pendingMedia && Date.now() - state.pendingMedia.at < 15 * MIN) {
+        const pm = state.pendingMedia; state.pendingMedia = null;
+        const note = String(m.text || '').replace(/^\s*[+＋]\s*/, '').trim();
+        if (note.length < 5) { await notify('⚠️ الخبر قصير. أرسل المقطع مرة ثانية واكتب الخبر كامل.', { title: 'STQ' }); continue; }
+        try {
+          const f = require('path').join(require('os').tmpdir(), `owner-${Date.now()}.${pm.pic ? 'jpg' : 'mp4'}`);
+          await TGB.download(pm.file_id, f);
+          await ownerNews(state, note, { type: pm.pic ? 'photo' : 'video', url: 'file:' + f });
+        } catch (e) { await notify(`❌ ما نزل: ${e.message}`, { title: 'STQ - خطأ', priority: 4 }); }
+        continue;
+      }
       // News account: the owner sends "+ <the news>" and it goes up at once as a card (map, flag or photo), written by our rules.
       if (config.editor !== 'sport' && /^\s*[+＋]/.test(m.text || '')) {
         const note = m.text.replace(/^\s*[+＋]\s*/, '').trim();
