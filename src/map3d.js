@@ -63,6 +63,8 @@ async function fetchTiles(lat, lon, clat, clon) {
     { img: grid(clat, clon, 6, 7, 5), elv: grid(clat, clon, 6, 7, 5) },
     { img: grid(lat, lon, 8, 6, 6), elv: grid(lat, lon, 8, 6, 6) },
     { img: grid(lat, lon, 10, 6, 6), elv: grid(lat, lon, 9, 4, 4) },
+    // The spot up close (the owner asked for a closer, more exact last shot): z12 imagery on z11 terrain.
+    { img: grid(lat, lon, 12, 6, 6), elv: grid(lat, lon, 11, 4, 4) },
   ];
   const jobs = [];
   for (const l of levels) {
@@ -73,6 +75,25 @@ async function fetchTiles(lat, lon, clat, clon) {
   // A few at a time (polite to the tile servers).
   for (let k = 0; k < jobs.length; k += 12) await Promise.all(jobs.slice(k, k + 12).map(([u, f]) => get(u, path.join(CACHE, f))));
   return levels;
+}
+
+// Where the spot is, for the viewer: "35 كم جنوب شرق تعز" from the nearest big city of the same country (Natural
+// Earth populated places, Arabic names). Nothing when the spot is that city itself or no city is near.
+let PLACES = null;
+const DIRS = ['شمال', 'شمال شرق', 'شرق', 'جنوب شرق', 'جنوب', 'جنوب غرب', 'غرب', 'شمال غرب'];
+function refLine(lat, lon, iso, city) {
+  PLACES = PLACES || JSON.parse(fs.readFileSync(path.join(ROOT, 'assets', 'places.json'), 'utf8'));
+  const R = Math.PI / 180;
+  const km = (a, b, c, d) => 6371 * 2 * Math.asin(Math.sqrt(Math.sin((c - a) * R / 2) ** 2 + Math.cos(a * R) * Math.cos(c * R) * Math.sin((d - b) * R / 2) ** 2));
+  const cands = PLACES.filter((p) => p[3] >= 100000 && (!iso || p[4] === iso)).map((p) => ({ p, d: km(lat, lon, p[1], p[2]) })).sort((a, b) => a.d - b.d);
+  const n = cands[0];
+  if (!n || n.d < 6 || n.d > 250) return '';
+  if (city && String(city).replace(/^ال/, '').includes(n.p[0].replace(/^ال/, ''))) return '';
+  const y = Math.sin((lon - n.p[2]) * R) * Math.cos(lat * R);
+  const x = Math.cos(n.p[1] * R) * Math.sin(lat * R) - Math.sin(n.p[1] * R) * Math.cos(lat * R) * Math.cos((lon - n.p[2]) * R);
+  const brg = (Math.atan2(y, x) / R + 360) % 360;
+  const d = n.d < 20 ? Math.round(n.d) : Math.round(n.d / 5) * 5;
+  return `${d} كم ${DIRS[Math.round(brg / 45) % 8]} ${n.p[0]}`;
 }
 
 // card: the map card (lat, lon, iso, city, place); cardPng: the rendered picture card (its frame and band are kept).
@@ -110,7 +131,7 @@ async function renderMap3d(card, cardPng, outDir) {
       }
       return route.fulfill({ status: 404, body: '' });
     });
-    const q = new URLSearchParams({ num: num || '', city: card.city || '', place: card.place || '' });
+    const q = new URLSearchParams({ num: num || '', city: card.city || '', place: card.place || '', ref: refLine(lat, lon, iso, card.city) });
     await pg.goto('http://m3d.local/?' + q.toString());
     await pg.waitForFunction('window.READY === true', null, { timeout: 120000 });
     // 7 s at 24 fps: 0.4 s still, 3.8 s down onto the spot, then a slow turn; the pin drops at 4.2 s.

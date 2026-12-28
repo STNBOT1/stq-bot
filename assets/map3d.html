@@ -7,18 +7,26 @@ html,body{margin:0;width:1144px;height:720px;overflow:hidden;background:#9fb3bb;
 .lbl{position:absolute;transform:translate(-50%,14px);background:#ecdcc3;color:#3b2a1e;border:4px solid #b3261e;font-weight:900;font-size:38px;padding:0 18px;white-space:nowrap;opacity:var(--pin);direction:rtl;box-shadow:0 6px 18px rgba(0,0,0,.35)}
 .cn{position:absolute;transform:translate(-50%,-50%);color:#fff;font-weight:900;font-size:44px;text-shadow:0 2px 10px rgba(0,0,0,.8);opacity:var(--cn);direction:rtl;letter-spacing:1px}
 .place{position:absolute;right:40px;top:26px;background:#ecdcc3;color:#3b2a1e;font-weight:900;font-size:34px;padding:2px 22px 6px;box-shadow:0 6px 16px rgba(0,0,0,.3);direction:rtl}
+.ref{position:absolute;transform:translate(-50%,86px);background:rgba(20,14,10,.78);color:#fff;font-weight:800;font-size:24px;padding:0 14px 3px;white-space:nowrap;opacity:var(--pin);direction:rtl;border-radius:6px}
+#loc{position:absolute;left:22px;top:22px;opacity:var(--pin);filter:drop-shadow(0 6px 14px rgba(0,0,0,.45))}
 .att{position:absolute;right:12px;bottom:8px;color:rgba(255,255,255,.75);font:600 11px sans-serif;text-shadow:0 1px 2px #000}
 </style></head><body>
 <canvas id="v" width="1144" height="720"></canvas><img id="shot" style="display:none">
 <div class="cn" id="cn"></div><div class="ring" id="ring"></div>
 <svg class="pin" id="pin" width="34" height="46" viewBox="0 0 34 46"><path d="M17 45 C17 45 2 27 2 17 A15 15 0 1 1 32 17 C32 27 17 45 17 45Z" fill="#b3261e" stroke="#ecdcc3" stroke-width="3"/><circle cx="17" cy="17" r="6" fill="#ecdcc3"/></svg>
-<div class="lbl" id="lbl"></div><div class="place" id="place"></div><div class="att">Sentinel-2 cloudless 2016 © EOX · Copernicus</div>
+<div class="lbl" id="lbl"></div><div class="ref" id="ref"></div><svg id="loc" width="190" height="160"></svg><div class="place" id="place"></div><div class="att">Sentinel-2 cloudless 2016 © EOX · Copernicus</div>
 <script src="/lib/d3-array.min.js"></script><script src="/lib/d3-geo.min.js"></script><script src="/lib/topojson-client.min.js"></script><script src="/topo.js"></script>
 <script type="module">
 import * as THREE from '/lib/three.module.min.js';
 const Q=new URLSearchParams(location.search);const M=await (await fetch('/meta.json')).json();
 document.getElementById('lbl').textContent=Q.get('city')||'';document.getElementById('place').textContent=Q.get('place')||'';document.getElementById('cn').textContent=Q.get('place')||'';
+const REF=Q.get('ref')||'';document.getElementById('ref').textContent=REF;if(!REF)document.getElementById('ref').style.display='none';
 const ISO=Q.get('num');const TOPO=window.TOPO;const FE=topojson.feature(TOPO,TOPO.objects.countries).features;const tgt=FE.find(f=>String(f.id)===String(ISO));
+if(tgt){let geom=tgt.geometry;if(geom.type==='MultiPolygon'){const parts=geom.coordinates.map(c=>({type:'Polygon',coordinates:c}));geom={type:'MultiPolygon',coordinates:parts.filter(p=>d3.geoArea(p)>=d3.geoArea(parts.sort((a,b)=>d3.geoArea(b)-d3.geoArea(a))[0])*0.05).map(p=>p.coordinates)};}
+ const box={type:'Feature',geometry:{type:'MultiPoint',coordinates:[[M.lon,M.lat],...d3.geoBounds({type:'Feature',geometry:geom})]}};
+ const pr=d3.geoMercator().fitExtent([[14,14],[176,146]],{type:'Feature',geometry:geom});const gp=d3.geoPath(pr);const [px,py]=pr([M.lon,M.lat]);
+ document.getElementById('loc').innerHTML=`<rect x="1" y="1" width="188" height="158" rx="10" fill="rgba(236,220,195,.94)" stroke="#3b2a1e" stroke-width="2"/><path d="${gp({type:'Feature',geometry:geom})}" fill="#3b2a1e" opacity=".85"/><circle cx="${px}" cy="${py}" r="13" fill="rgba(179,38,30,.3)"/><circle cx="${px}" cy="${py}" r="6.5" fill="#b3261e" stroke="#ecdcc3" stroke-width="2.5"/>`;}
+else document.getElementById('loc').style.display='none';
 const MESHB=topojson.mesh(TOPO,TOPO.objects.countries,(a,b)=>a!==b);
 const g10=(la,lo)=>{const n=2**10*256;return [(lo+180)/360*n,(1-Math.log(Math.tan(la*Math.PI/180)+1/Math.cos(la*Math.PI/180))/Math.PI)/2*n];};
 const mpp10=156543.03*Math.cos(M.lat*Math.PI/180)/1024;const [TX10,TY10]=g10(M.lat,M.lon);
@@ -48,20 +56,20 @@ const scene=new THREE.Scene();scene.background=new THREE.Color('#9fb3bb');scene.
 const mk=(c)=>{const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;return t;};
 const feather=(c,a)=>{const x=c.getContext('2d');x.globalCompositeOperation='destination-in';const g=x.createRadialGradient(c.width/2,c.height/2,c.width*a,c.width/2,c.height/2,c.width*0.5);g.addColorStop(0,'#000');g.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=g;x.fillRect(0,0,c.width,c.height);};
 const HS=[];
-for(const [k,l] of M.levels.entries()){const H=await heights(l.elv);HS.push(H);const t=await mosaic('i','jpg',l.img);tone(t);shade(t,H,l.img,[0.3,0.4,0.45][k]);drawBorders(t,l.img);if(k)feather(t,0.3);
- const m=new THREE.Mesh(mesh(H,l.img,[300,300,320][k],k*0.12),new THREE.MeshBasicMaterial({map:mk(t),transparent:k>0,polygonOffset:k>0,polygonOffsetFactor:-2*k,polygonOffsetUnits:-2*k}));m.renderOrder=k;scene.add(m);}
-const HD=HS[2];
+for(const [k,l] of M.levels.entries()){const H=await heights(l.elv);HS.push(H);const t=await mosaic('i','jpg',l.img);tone(t);shade(t,H,l.img,[0.3,0.4,0.45,0.5][k]);drawBorders(t,l.img);if(k)feather(t,0.3);
+ const m=new THREE.Mesh(mesh(H,l.img,[300,300,320,320][k],k*0.12),new THREE.MeshBasicMaterial({map:mk(t),transparent:k>0,polygonOffset:k>0,polygonOffsetFactor:-2*k,polygonOffsetUnits:-2*k}));m.renderOrder=k;scene.add(m);}
+const HD=HS[HS.length-1];
 const ren=new THREE.WebGLRenderer({canvas:document.getElementById('v'),antialias:true,preserveDrawingBuffer:true});ren.setSize(1144,720,false);
 const cam=new THREE.PerspectiveCamera(40,1144/720,1,20000);
 const T=new THREE.Vector3(0,sampleH(HD,TX10,TY10)/1000*EX,0);
 const cc=M.centre?[M.centre.lon,M.centre.lat]:[M.lon,M.lat];const [cx10,cy10]=g10(cc[1],cc[0]);const [CX,CZ]=toScene(cx10,cy10);const C=new THREE.Vector3(CX,0,CZ);
 const sm=(a)=>a*a*(3-2*a);const lerp=(a,b,t)=>a+(b-a)*t;
-window.draw=(z,az,pin,r)=>{const e=sm(z);const dist=Math.exp(lerp(Math.log(2500),Math.log(170),e));const pitch=lerp(89.5,46,sm(Math.min(1,z*1.15)))*Math.PI/180,yaw=(lerp(0,24,e)+az)*Math.PI/180;
+window.draw=(z,az,pin,r)=>{const e=sm(z);const dist=Math.exp(lerp(Math.log(2500),Math.log(62),e));const pitch=lerp(89.5,46,sm(Math.min(1,z*1.15)))*Math.PI/180,yaw=(lerp(0,24,e)+az)*Math.PI/180;
  const L=C.clone().lerp(T,sm(Math.min(1,z*1.4)));
  cam.position.set(L.x+dist*Math.cos(pitch)*Math.sin(yaw),L.y+dist*Math.sin(pitch),L.z+dist*Math.cos(pitch)*Math.cos(yaw));cam.lookAt(L);
  scene.fog.near=dist*1.6;scene.fog.far=dist*6;ren.render(scene,cam);
  const pj=(v)=>{const s=v.clone().project(cam);return [(s.x+1)/2*1144,(1-s.y)/2*720];};
- const [X,Y]=pj(T);for(const id of ['pin','ring','lbl']){const el=document.getElementById(id);el.style.left=X+'px';el.style.top=Y+'px';}
+ const [X,Y]=pj(T);for(const id of ['pin','ring','lbl','ref']){const el=document.getElementById(id);el.style.left=X+'px';el.style.top=Y+'px';}
  const [a,b]=pj(C);const cn=document.getElementById('cn');cn.style.left=a+'px';cn.style.top=b+'px';
  document.body.style.setProperty('--pin',pin);document.body.style.setProperty('--r',r);document.body.style.setProperty('--cn',Math.max(0,1-z*3));
  document.getElementById('place').style.opacity=Math.min(1,Math.max(0,(z-0.35)*3));
