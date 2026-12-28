@@ -96,6 +96,41 @@ function refLine(lat, lon, iso, city) {
   return `${d} كم ${DIRS[Math.round(brg / 45) % 8]} ${n.p[0]}`;
 }
 
+// The towns and villages around the spot, with Arabic names (Wikidata, within 35 km), for labels on the last shot.
+// Settlements first (by how known they are), then Yemen's sub-districts (عزلة); no mountains, no whole districts.
+// Cached per spot; nothing if Wikidata is slow (the map is still made).
+const SETTLE = new Set(['Q486972', 'Q515', 'Q3957', 'Q532', 'Q1549591', 'Q15284', 'Q5119', 'Q200250', 'Q1637706', 'Q2989398', 'Q12225020']);
+async function nearbyPlaces(lat, lon) {
+  const f = path.join(CACHE, `near_${lat.toFixed(3)}_${lon.toFixed(3)}.json`);
+  if (fs.existsSync(f)) return JSON.parse(fs.readFileSync(f, 'utf8'));
+  const q = `SELECT ?item ?lab ?loc ?sl ?t WHERE { SERVICE wikibase:around { ?item wdt:P625 ?loc. bd:serviceParam wikibase:center "Point(${lon} ${lat})"^^geo:wktLiteral. bd:serviceParam wikibase:radius "35". } ?item rdfs:label ?lab. FILTER(lang(?lab)="ar") ?item wikibase:sitelinks ?sl. OPTIONAL { ?item wdt:P31 ?t. } } ORDER BY DESC(?sl) LIMIT 400`;
+  try {
+    const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 10000);
+    const r = await fetch('https://query.wikidata.org/sparql?query=' + encodeURIComponent(q), { headers: { Accept: 'application/sparql-results+json', 'User-Agent': 'stq-map/1.0' }, signal: ctl.signal }).finally(() => clearTimeout(t));
+    if (!r.ok) throw new Error('wikidata ' + r.status);
+    const by = new Map();
+    for (const b of (await r.json()).results.bindings) {
+      const id = b.item.value.split('/').pop();
+      const m = /Point\(([-\d.]+) ([-\d.]+)\)/.exec(b.loc.value); if (!m) continue;
+      const e = by.get(id) || { id, n: b.lab.value, lon: +m[1], lat: +m[2], sl: +b.sl.value, types: new Set() };
+      if (b.t) e.types.add(b.t.value.split('/').pop());
+      by.set(id, e);
+    }
+    const out = [];
+    for (const e of by.values()) {
+      const isl = e.types.has('Q12225020') || /^عزلة /.test(e.n);
+      if (![...e.types].some((t) => SETTLE.has(t)) && !isl) continue;
+      if (/^(مديرية|محافظة|جبل|وادي) /.test(e.n)) continue;
+      const n = e.n.replace(/،.*$/, '').replace(/\s*\(.*\)\s*$/, '').replace(/^عزلة /, '').trim();
+      if (!n || n.length > 22 || /^(القرية|المدينة|السوق|الوادي)( (العليا|السفلى|الداخل))?$/.test(n)) continue;
+      out.push({ n, lat: e.lat, lon: e.lon, k: isl ? 2 : 1, sl: e.sl });
+    }
+    out.sort((a, b) => a.k - b.k || b.sl - a.sl);
+    fs.writeFileSync(f, JSON.stringify(out.slice(0, 60)));
+    return out.slice(0, 60);
+  } catch (e) { console.warn('[map3d] nearby places:', e.message); return []; }
+}
+
 // card: the map card (lat, lon, iso, city, place); cardPng: the rendered picture card (its frame and band are kept).
 async function renderMap3d(card, cardPng, outDir) {
   const lat = Number(card.lat), lon = Number(card.lon);
@@ -105,7 +140,8 @@ async function renderMap3d(card, cardPng, outDir) {
   // A huge country (Russia, the US): open over the spot's region, not the middle of the country.
   const far = Math.hypot(c.lat - lat, (c.lon - lon) * Math.cos(lat * Math.PI / 180)) > 12;
   const levels = await fetchTiles(lat, lon, far ? lat : c.lat, far ? lon : c.lon);
-  const meta = JSON.stringify({ lat, lon, levels, centre: far ? { lat, lon } : c });
+  const near = (await nearbyPlaces(lat, lon)).filter((p) => !card.city || p.n.replace(/^ال/, '') !== String(card.city).replace(/^ال/, ''));
+  const meta = JSON.stringify({ lat, lon, levels, centre: far ? { lat, lon } : c, near });
   const topo = 'window.TOPO=' + fs.readFileSync(path.join(NM, 'world-atlas', 'countries-50m.json'), 'utf8') + ';';
   const html = fs.readFileSync(PAGE, 'utf8');
 
