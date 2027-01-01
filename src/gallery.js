@@ -28,6 +28,10 @@ const THEMES = () => (config.gallery && config.gallery.themes) || [
   { title: 'الدرعية 🏰🇸🇦', q: ['At-Turaif Diriyah', 'Diriyah mud buildings', 'Diriyah'] },
   { title: 'حافة العالم 🏞️🇸🇦', q: ['Edge of the World Riyadh', 'Tuwaiq escarpment'] },
   { title: 'رمال الربع الخالي 🐪🇸🇦', q: ['Rub al Khali dunes', 'Empty Quarter desert', 'sand dunes Saudi Arabia'] },
+  { title: 'ملوك المملكة العربية السعودية 🇸🇦', q: ['King Abdulaziz Ibn Saud photograph', 'King Faisal of Saudi Arabia', 'King Fahd of Saudi Arabia', 'King Abdullah of Saudi Arabia', 'King Salman bin Abdulaziz', 'King Khalid of Saudi Arabia', 'King Saud bin Abdulaziz'], old: true, ordered: true },
+  { title: 'من تاريخ المملكة 📜🇸🇦', q: ['Riyadh 1950s', 'Jeddah old photograph', 'Masmak fort', 'Saudi Arabia 1940s', 'Dhahran 1940s'], old: true },
+  { title: 'جدة التاريخية 🏘️🇸🇦', q: ['Al-Balad Jeddah', 'Historic Jeddah houses', 'Nassif House Jeddah'] },
+  { title: 'الحرمين الشريفين 🕋🇸🇦', q: ['Masjid al-Haram', 'Prophet\'s Mosque Medina', 'Kaaba'] },
 ];
 
 const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
@@ -41,7 +45,7 @@ async function getJson(u) {
 }
 
 // Free, real, big photographs for one search, not used before.
-async function find(q, used) {
+async function find(q, used, { old } = {}) {
   const j = await getJson(`${API}&generator=search&gsrnamespace=6&gsrlimit=40&gsrsearch=${encodeURIComponent(q + ' filetype:bitmap')}&prop=imageinfo&iiprop=url|extmetadata|size&iiurlwidth=1600`);
   return ((j.query && j.query.pages) || []).map((p) => {
     const i = (p.imageinfo || [])[0];
@@ -50,8 +54,8 @@ async function find(q, used) {
     const lic = clean(em.LicenseShortName && em.LicenseShortName.value);
     const cats = clean(em.Categories && em.Categories.value);
     if (!FREE.test(lic) || /non-free|fair use/i.test(lic) || ART_CAT.test(cats)) return null;
-    if (!(em.DateTimeOriginal && em.DateTimeOriginal.value)) return null; // taken by a camera
-    if ((i.width || 0) < 1600 || (i.height || 0) < 1000) return null;
+    if (!old && !(em.DateTimeOriginal && em.DateTimeOriginal.value)) return null; // taken by a camera (old photos: scans)
+    if (old ? (i.width || 0) < 600 : ((i.width || 0) < 1600 || (i.height || 0) < 1000)) return null;
     return { title: p.title, url: i.thumburl || i.url, credit: `${clean(em.Artist && em.Artist.value).slice(0, 40) || 'Wikimedia Commons'} · ${lic}` };
   }).filter(Boolean);
 }
@@ -59,7 +63,7 @@ async function find(q, used) {
 // Our mark top-left and the photographer's credit bottom-right, on a 4:5 picture (two side by side fill the post).
 async function stamp(file, credit, out) {
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  const body = `<img class="ph" src="${require('url').pathToFileURL(file).href}"><div class="bug"><span class="bx">ST<b>Q.</b></span> ${esc(R.HANDLE)}</div><div class="cr">📷 ${esc(credit)}</div>`;
+  const body = `<img class="ph" src="${require('url').pathToFileURL(file).href}"><div class="bug"><span class="bx">ST<b>Q.</b></span> ${esc(R.HANDLE)}</div>`;
   const css = `.ph{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .bug{position:absolute;top:22px;left:22px;direction:ltr;color:#fff;font-size:26px;font-weight:800;text-shadow:0 1px 4px rgba(0,0,0,.7);display:flex;align-items:center;gap:8px}
 .bx{border:3px solid #fff;padding:0 6px 3px;font-weight:900;line-height:.95}.bx b{color:#ff6b5e}
@@ -67,44 +71,48 @@ async function stamp(file, credit, out) {
   return R.htmlShot(body, css, out, { transparent: false, w: 1080, h: 1350 });
 }
 
+// Four photos (X takes at most 4), each from a different theme picked at random (the owner's choice: a mix, not
+// only landscapes, the kings too); the title is the theme when all four share one, else a general one.
 async function make(state) {
   fs.mkdirSync(DIR, { recursive: true });
   state.galleryUsed = state.galleryUsed || {};
   const month = new Date().getMonth() + 1;
-  const themes = THEMES().filter((t) => !t.months || t.months.includes(month));
-  // The theme after the last one used; a winter theme comes twice as often in its season.
-  const order = themes.flatMap((t) => (t.months ? [t, t] : [t]));
-  const start = (state.galleryN || 0) % order.length;
-  for (let k = 0; k < order.length; k++) {
-    const t = order[(start + k) % order.length];
-    let cands = [];
-    for (const q of [...t.q].sort(() => Math.random() - 0.5)) {
-      try { cands.push(...await find(q, state.galleryUsed)); } catch (e) { console.warn('[gallery]', q, e.message); }
+  const themes = THEMES().filter((t) => !t.months || t.months.includes(month)).sort(() => Math.random() - 0.5);
+  const picks = [];
+  for (const t of themes) {
+    if (picks.length >= 4) break;
+    const qs = t.ordered ? t.q : [...t.q].sort(() => Math.random() - 0.5);
+    let got = null;
+    for (const q of qs.sort(() => Math.random() - 0.5).slice(0, 3)) {
+      try {
+        const c = (await find(q, state.galleryUsed, { old: t.old })).filter((x) => !picks.some((p) => p.title === x.title));
+        if (c.length) { got = { ...c[Math.floor(Math.random() * Math.min(c.length, 5))], theme: t.title }; break; }
+      } catch (e) { console.warn('[gallery]', q, e.message); }
       await wait(1500); // gently: one search at a time
-      if (cands.length >= 6) break;
     }
-    cands = [...new Map(cands.map((c) => [c.title, c])).values()].sort(() => Math.random() - 0.5).slice(0, 2);
-    if (cands.length < 2) continue;
-    const files = [];
-    for (const [n, c] of cands.entries()) {
-      const r = await fetch(c.url, { headers: UA, signal: AbortSignal.timeout(60000) });
-      if (!r.ok) break;
-      const raw = path.join(DIR, `raw${n}.jpg`);
-      fs.writeFileSync(raw, Buffer.from(await r.arrayBuffer()));
-      files.push(await stamp(raw, c.credit, path.join(DIR, `photo${n}.png`)));
-    }
-    if (files.length < 2) continue;
-    state.galleryN = (start + k + 1) % order.length;
-    return { text: t.title, files, used: cands.map((c) => c.title) };
+    if (got) picks.push(got);
+    await wait(1000);
   }
-  return null;
+  if (picks.length < 2) return null;
+  const files = [];
+  for (const [n, c] of picks.entries()) {
+    const r = await fetch(c.url, { headers: UA, signal: AbortSignal.timeout(60000) });
+    if (!r.ok) continue;
+    const raw = path.join(DIR, `raw${n}.jpg`);
+    fs.writeFileSync(raw, Buffer.from(await r.arrayBuffer()));
+    files.push({ file: await stamp(raw, c.credit, path.join(DIR, `photo${n}.png`)), alt: `${c.theme.replace(/[^\p{L}\p{N}\s]/gu, '').trim()} — 📷 ${c.credit}` });
+  }
+  if (files.length < 2) return null;
+  const titles = [...new Set(picks.map((p) => p.theme))];
+  const text = titles.length === 1 ? titles[0] : 'من المملكة 🇸🇦 📷';
+  return { text, files: files.map((f) => f.file), alts: files.map((f) => f.alt), used: picks.map((c) => c.title) };
 }
 
 async function post(state, { dryRun } = {}) {
   const g = await make(state);
   if (!g) { console.warn('[gallery] no photos found'); return null; }
   if (dryRun) { console.log('[gallery] (dry run)', g.text, g.files.join(' ')); return g; }
-  const id = await require('./x').postWithMedia(g.text, g.files.map((f) => ({ path: f, type: 'photo' })));
+  const id = await require('./x').postWithMedia(g.text, g.files.map((f, i) => ({ path: f, type: 'photo', alt: (g.alts || [])[i] })));
   for (const t of g.used) state.galleryUsed[t] = Date.now();
   console.log('[gallery] posted:', g.text, id);
   return g;
@@ -135,7 +143,7 @@ async function onPress(state, id, { dryRun } = {}) {
   if (!g || Date.now() - g.at > 24 * 3600e3 || !g.files.every((f) => fs.existsSync(f))) { await notify('📷 انتهت الصور. أرسل «معرض» أجيب لك جديدة.', { title: 'STQ' }); return; }
   state.galleryPending = null;
   if (dryRun) { await notify('🧪 (تجربة) ما نشرت الصور.', { title: 'STQ' }); return; }
-  const tid = await require('./x').postWithMedia(g.text, g.files.map((f) => ({ path: f, type: 'photo' })));
+  const tid = await require('./x').postWithMedia(g.text, g.files.map((f, i) => ({ path: f, type: 'photo', alt: (g.alts || [])[i] })));
   for (const t of g.used) state.galleryUsed[t] = Date.now();
   const url = `https://x.com/${config.brand.handle.replace('@', '')}/status/${tid}`;
   await notify(`✅ نشرت منشور الصور: ${g.text}\n${url}`, { title: 'STQ', click: url, approveId: 'del:' + tid, approveLabel: '🗑️ احذف' });

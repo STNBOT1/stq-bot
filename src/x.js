@@ -97,9 +97,11 @@ async function postWithMedia(text, files, quoteId) {
   const c = await x();
   const ids = [];
   for (const f of files.slice(0, 4)) {
-    ids.push(await c.v2.uploadMedia(f.path, f.type === 'video'
+    const id = await c.v2.uploadMedia(f.path, f.type === 'video'
       ? { media_type: 'video/mp4', media_category: 'tweet_video' }
-      : { media_type: /\.jpe?g$/i.test(f.path) ? 'image/jpeg' : 'image/png', media_category: 'tweet_image' }));
+      : { media_type: /\.jpe?g$/i.test(f.path) ? 'image/jpeg' : 'image/png', media_category: 'tweet_image' });
+    if (f.alt) await c.v2.createMediaMetadata(id, { alt_text: { text: String(f.alt).slice(0, 1000) } }).catch((e) => console.warn('[x] alt text:', e.message));
+    ids.push(id);
   }
   const res = await tweetSafe(c, text, { media: { media_ids: ids }, ...extra(quoteId) });
   cost.xPost();
