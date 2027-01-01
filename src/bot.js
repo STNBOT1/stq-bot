@@ -1290,6 +1290,7 @@ async function main() {
 
   // Live match updates on their own clock (every 30 s), so a long news round never delays a goal.
   if (config.mirror) setInterval(() => { require('./mirror').tick(state, { dryRun: DRY }).catch((e) => console.error('[mirror]', e)); }, 60e3);
+  if (config.gallery) setInterval(() => { require('./gallery').tick(state, { dryRun: DRY }).catch((e) => console.error('[gallery]', e)); }, 10 * 60e3);
   if (config.live) setInterval(() => { require('./live').tick(state, (st) => postLive(state, st)).catch((e) => console.error('[live]', e)); }, 30e3);
 
   let lastError = 0;

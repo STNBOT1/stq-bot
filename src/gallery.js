@@ -1,0 +1,126 @@
+// A daily post of beautiful photos of Saudi Arabia (the owner's request, Jan 2027, like «القارة السعودية في الشتاء»):
+// two free-licensed photographs from Wikimedia Commons on one theme, each with our mark and the photographer's
+// credit (the licence asks for it), posted once a day at config.gallery.hour (Riyadh time).
+// Only real photographs (taken by a camera, not art or AI), never a photo used before.
+//
+// Try it on the server without posting:  node src/gallery.js      (writes the two pictures, prints the text)
+// Post one now:                            node src/gallery.js now
+const fs = require('fs');
+const path = require('path');
+const config = require('./config');
+const R = require('./render');
+const store = require('./store');
+
+const API = 'https://commons.wikimedia.org/w/api.php?action=query&format=json&formatversion=2';
+const UA = { 'User-Agent': 'STQ-bot/1.0 (news account; free-licence photos)' };
+const FREE = /^(public domain|pd|cc0|cc[- ]by(-sa)?[- ]?\d|cc by(-sa)? \d|attribution)/i;
+const NOT_PHOTO = /map|logo|flag|diagram|chart|plan\b|drawing|painting|illustrat|poster|stamp|coin|banknote|\bai\b|generated|render|sketch|screenshot/i;
+const ART_CAT = /ai[- ]generated|paintings?|artworks?|drawings?|illustrations?|maps?\b|logos?|digital art|renders?/i;
+const clean = (h) => String(h || '').replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
+const DIR = path.join(__dirname, '..', 'data', 'gallery');
+
+const THEMES = () => (config.gallery && config.gallery.themes) || [
+  { title: 'القارة السعودية في الشتاء ❄️🇸🇦', q: ['snow Tabuk Saudi Arabia', 'Jabal al-Lawz snow', 'rain Riyadh', 'fog Abha', 'clouds Asir mountains'], months: [12, 1, 2] },
+  { title: 'الرياض في الليل 🌃🇸🇦', q: ['Riyadh skyline night', 'King Abdullah Financial District night', 'Kingdom Centre night', 'Riyadh night'] },
+  { title: 'جدة والبحر 🌊🇸🇦', q: ['Jeddah Corniche', 'Jeddah waterfront', 'Al Rahma Mosque Jeddah', 'Red Sea Jeddah sunset'] },
+  { title: 'العُلا 🏜️🇸🇦', q: ['AlUla rock', 'Hegra Saudi Arabia', 'Elephant Rock AlUla', 'AlUla old town'] },
+  { title: 'أبها والجنوب ⛰️🇸🇦', q: ['Abha mountains', 'Asir mountains', 'Al Soudah', 'Rijal Almaa village'] },
+  { title: 'الدرعية 🏰🇸🇦', q: ['At-Turaif Diriyah', 'Diriyah mud buildings', 'Diriyah'] },
+  { title: 'حافة العالم 🏞️🇸🇦', q: ['Edge of the World Riyadh', 'Tuwaiq escarpment'] },
+  { title: 'رمال الربع الخالي 🐪🇸🇦', q: ['Rub al Khali dunes', 'Empty Quarter desert', 'sand dunes Saudi Arabia'] },
+];
+
+async function getJson(u) {
+  const r = await fetch(u, { headers: UA, signal: AbortSignal.timeout(30000) });
+  if (!r.ok) throw new Error('Commons ' + r.status);
+  return r.json();
+}
+
+// Free, real, big photographs for one search, not used before.
+async function find(q, used) {
+  const j = await getJson(`${API}&generator=search&gsrnamespace=6&gsrlimit=40&gsrsearch=${encodeURIComponent(q + ' filetype:bitmap')}&prop=imageinfo&iiprop=url|extmetadata|size&iiurlwidth=1600`);
+  return ((j.query && j.query.pages) || []).map((p) => {
+    const i = (p.imageinfo || [])[0];
+    if (!i || used[p.title] || !/\.jpe?g$/i.test(p.title) || NOT_PHOTO.test(p.title)) return null;
+    const em = i.extmetadata || {};
+    const lic = clean(em.LicenseShortName && em.LicenseShortName.value);
+    const cats = clean(em.Categories && em.Categories.value);
+    if (!FREE.test(lic) || /non-free|fair use/i.test(lic) || ART_CAT.test(cats)) return null;
+    if (!(em.DateTimeOriginal && em.DateTimeOriginal.value)) return null; // taken by a camera
+    if ((i.width || 0) < 1600 || (i.height || 0) < 1000) return null;
+    return { title: p.title, url: i.thumburl || i.url, credit: `${clean(em.Artist && em.Artist.value).slice(0, 40) || 'Wikimedia Commons'} · ${lic}` };
+  }).filter(Boolean);
+}
+
+// Our mark top-left and the photographer's credit bottom-right, on a 4:5 picture (two side by side fill the post).
+async function stamp(file, credit, out) {
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const body = `<img class="ph" src="${require('url').pathToFileURL(file).href}"><div class="bug"><span class="bx">ST<b>Q.</b></span> ${esc(R.HANDLE)}</div><div class="cr">📷 ${esc(credit)}</div>`;
+  const css = `.ph{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.bug{position:absolute;top:22px;left:22px;direction:ltr;color:#fff;font-size:26px;font-weight:800;text-shadow:0 1px 4px rgba(0,0,0,.7);display:flex;align-items:center;gap:8px}
+.bx{border:3px solid #fff;padding:0 6px 3px;font-weight:900;line-height:.95}.bx b{color:#ff6b5e}
+.cr{position:absolute;right:14px;bottom:12px;direction:ltr;color:#fff;font-size:17px;font-weight:600;background:rgba(0,0,0,.45);padding:2px 10px 4px;border-radius:4px}`;
+  return R.htmlShot(body, css, out, { transparent: false, w: 1080, h: 1350 });
+}
+
+async function make(state) {
+  fs.mkdirSync(DIR, { recursive: true });
+  state.galleryUsed = state.galleryUsed || {};
+  const month = new Date().getMonth() + 1;
+  const themes = THEMES().filter((t) => !t.months || t.months.includes(month));
+  // The theme after the last one used; a winter theme comes twice as often in its season.
+  const order = themes.flatMap((t) => (t.months ? [t, t] : [t]));
+  const start = (state.galleryN || 0) % order.length;
+  for (let k = 0; k < order.length; k++) {
+    const t = order[(start + k) % order.length];
+    let cands = [];
+    for (const q of [...t.q].sort(() => Math.random() - 0.5)) {
+      try { cands.push(...await find(q, state.galleryUsed)); } catch (e) { console.warn('[gallery]', q, e.message); }
+      if (cands.length >= 6) break;
+    }
+    cands = [...new Map(cands.map((c) => [c.title, c])).values()].sort(() => Math.random() - 0.5).slice(0, 2);
+    if (cands.length < 2) continue;
+    const files = [];
+    for (const [n, c] of cands.entries()) {
+      const r = await fetch(c.url, { headers: UA, signal: AbortSignal.timeout(60000) });
+      if (!r.ok) break;
+      const raw = path.join(DIR, `raw${n}.jpg`);
+      fs.writeFileSync(raw, Buffer.from(await r.arrayBuffer()));
+      files.push(await stamp(raw, c.credit, path.join(DIR, `photo${n}.png`)));
+    }
+    if (files.length < 2) continue;
+    state.galleryN = (start + k + 1) % order.length;
+    return { text: t.title, files, used: cands.map((c) => c.title) };
+  }
+  return null;
+}
+
+async function post(state, { dryRun } = {}) {
+  const g = await make(state);
+  if (!g) { console.warn('[gallery] no photos found'); return null; }
+  if (dryRun) { console.log('[gallery] (dry run)', g.text, g.files.join(' ')); return g; }
+  const id = await require('./x').postWithMedia(g.text, g.files.map((f) => ({ path: f, type: 'photo' })));
+  for (const t of g.used) state.galleryUsed[t] = Date.now();
+  console.log('[gallery] posted:', g.text, id);
+  return g;
+}
+
+// Once a day at config.gallery.hour, Riyadh time.
+async function tick(state, opts) {
+  const cfg = config.gallery;
+  if (!cfg) return;
+  const h = Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Riyadh', hour: '2-digit', hour12: false }).format(new Date()));
+  const day = store.today();
+  if (h !== cfg.hour || state.galleryDay === day) return;
+  state.galleryDay = day;
+  store.save(state);
+  await post(state, opts);
+  store.save(state);
+}
+
+module.exports = { tick, post, make, stamp };
+
+if (require.main === module) {
+  const state = store.load();
+  post(state, { dryRun: process.argv[2] !== 'now' }).then(() => { if (process.argv[2] === 'now') store.save(state); return R.closeBrowser(); }).then(() => process.exit(0), (e) => { console.error(e); process.exit(1); });
+}

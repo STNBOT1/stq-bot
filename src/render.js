@@ -540,12 +540,12 @@ ${barrel(400, 200, 300, 500, 0)}
   return htmlShot(body, '', file, { transparent: false });
 }
 
-async function htmlShot(body, css, file, { transparent = true } = {}) {
+async function htmlShot(body, css, file, { transparent = true, w = 1280, h = 720 } = {}) {
   const hf = file.replace(/\.png$/, '.html');
   fs.writeFileSync(hf, `<!DOCTYPE html><html><head><meta charset="utf-8"><style>@font-face{font-family:Cairo;src:url(${url(FONT)});font-weight:200 1000}
-html,body{margin:0;background:transparent;font-family:Cairo}#c{width:1280px;height:720px;position:relative;overflow:hidden;direction:rtl}${css}</style></head><body><div id="c">${body}</div></body></html>`);
+html,body{margin:0;background:transparent;font-family:Cairo}#c{width:${w}px;height:${h}px;position:relative;overflow:hidden;direction:rtl}${css}</style></head><body><div id="c">${body}</div></body></html>`);
   const b = await getBrowser();
-  const pg = await b.newPage({ viewport: { width: 1280, height: 720 } });
+  const pg = await b.newPage({ viewport: { width: w, height: h } });
   try {
     await pg.goto(url(hf));
     await pg.evaluate(() => document.fonts.ready);

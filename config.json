@@ -274,5 +274,8 @@
     "cards": [],
     "maxPerDay": 40,
     "maxPreviews": 3
+  },
+  "gallery": {
+    "hour": 21
   }
 }
