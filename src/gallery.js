@@ -48,7 +48,7 @@ async function getJson(u) {
 
 // Free, real, big photographs for one search, not used before.
 async function find(q, used, { old } = {}) {
-  const j = await getJson(`${API}&generator=search&gsrnamespace=6&gsrlimit=40&gsrsearch=${encodeURIComponent(q + ' filetype:bitmap')}&prop=imageinfo&iiprop=url|extmetadata|size&iiurlwidth=1600`);
+  const j = await getJson(`${API}&generator=search&gsrnamespace=6&gsrlimit=40&gsrsearch=${encodeURIComponent(q + ' filetype:bitmap')}&prop=imageinfo&iiprop=url|extmetadata|size&iiurlwidth=1280`);
   return ((j.query && j.query.pages) || []).map((p) => {
     const i = (p.imageinfo || [])[0];
     if (!i || used[p.title] || !/\.jpe?g$/i.test(p.title) || NOT_PHOTO.test(p.title)) return null;
@@ -59,7 +59,7 @@ async function find(q, used, { old } = {}) {
     if (NOT_PHOTOGRAPHER.test(clean(em.Artist && em.Artist.value)) || ART_CAT.test(clean(em.ImageDescription && em.ImageDescription.value))) return null;
     if (!old && !(em.DateTimeOriginal && em.DateTimeOriginal.value)) return null; // taken by a camera (old photos: scans)
     if (old ? (i.width || 0) < 600 : ((i.width || 0) < 1600 || (i.height || 0) < 1000)) return null;
-    return { title: p.title, url: i.thumburl || i.url, credit: `${clean(em.Artist && em.Artist.value).slice(0, 40) || 'Wikimedia Commons'} · ${lic}` };
+    return { title: p.title, url: i.thumburl || i.url, orig: i.url, credit: `${clean(em.Artist && em.Artist.value).slice(0, 40) || 'Wikimedia Commons'} · ${lic}` };
   }).filter(Boolean);
 }
 
@@ -80,7 +80,7 @@ async function looksRight(file, subject, isPerson) {
       { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data } },
       { type: 'text', text: `A Saudi news account wants to share this picture in a set titled «${subject}».
 photo: true only for a real, unedited photograph (false for a caricature, cartoon, drawing, painting, AI image, meme, edited or exaggerated face).
-respectful: false if it mocks or belittles anyone, or shows something indecent or gory.
+respectful: false if it mocks or belittles anyone, shows something indecent or gory, or puts a leader of Iran, the Houthis, Hezbollah or a hostile group beside the subject.
 fits: ${isPerson ? 'true only if that person is clearly in the photo as a main subject (not a building, a place or a crowd named after him).' : 'true only if the photo clearly shows that subject, beautiful enough to share.'}
 why: one short English line.` }] }] });
   require('./cost').claude(r.usage, 'gallery');
@@ -228,7 +228,7 @@ async function tick(state, opts) {
   store.save(state);
 }
 
-module.exports = { tick, post, make, stamp, preview, onPress };
+module.exports = { tick, post, make, stamp, preview, onPress, find };
 
 if (require.main === module) {
   const state = store.load();
