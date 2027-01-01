@@ -51,7 +51,10 @@ async function portrait(title) {
 // article's main photo, the other freely licensed photos of that person on the article are kept as a pool, and
 // each post takes the next one in turn. Only files whose name carries the person's name (so it is them), no
 // logos, maps, flags, signatures or charts.
-const SKIP_FILE = /\.(svg|gif|tiff?|webm|ogv|pdf)$|signature|logo|flag|map|coat[_ ]of|seal|emblem|chart|graph|results|election|diagram|locator|icon|cartoon|caricature/i;
+const SKIP_FILE = /\.(svg|gif|tiff?|webm|ogv|pdf)$|signature|logo|flag|map|coat[_ ]of|seal|emblem|chart|graph|results|election|diagram|locator|icon|cartoon|caricature|\bai\b|generated|painting|artwork|art\b|meme|parody|satir|illustrat|drawing|depict|jesus|statue|wax|mural|graffiti|poster|cover|magazine|stamp|coin|banknote|doll|figure|tattoo/i;
+// A real photograph only (a real mistake: an AI painting of Trump from his article went out): not in an art/AI/meme
+// category, and either taken by a camera (its metadata has the date it was taken) or filed under photographs.
+const ART_CAT = /ai[- ]generated|artificial intelligence|paintings?|artworks?|caricatur|memes?|parod|drawings?|illustrations?|cartoons?|satir|fiction|statues?|sculptures?|wax figures|murals?|graffiti|posters?|digital art|fan art/i;
 async function pool(title, mainName) {
   const API = 'https://en.wikipedia.org/w/api.php?action=query&format=json&formatversion=2&redirects=1';
   const words = title.replace(/\(.*?\)/g, '').split(/[\s_]+/).filter((w) => w.length >= 4 && !/^(bin|ibn|abdul|abdel)$/i.test(w));
@@ -70,6 +73,9 @@ async function fetchFree(fileName, key) {
   const lic = clean(em.LicenseShortName?.value);
   if (!info || !FREE.test(lic) || /non-free|fair use/i.test(lic)) return null;
   if ((info.width || 0) < 400) return null; // too small for a full card
+  const cats = clean(em.Categories?.value);
+  if (ART_CAT.test(cats) || ART_CAT.test(clean(em.ImageDescription?.value))) return null;
+  if (!em.DateTimeOriginal?.value && !/photograph/i.test(cats)) return null;
   const r = await fetch(info.thumburl || info.url, { headers: UA, signal: AbortSignal.timeout(30000) });
   if (!r.ok) return null;
   const file = path.join(DIR, key + (/\.png$/i.test(info.thumburl || '') ? '.png' : '.jpg'));
@@ -82,7 +88,7 @@ async function varied(title) {
   const m = await portrait(title);
   if (!m) return null;
   const key = title.replace(/[^\w.-]+/g, '_').slice(0, 80);
-  const vf = path.join(DIR, key + '.pool.json');
+  const vf = path.join(DIR, key + '.pool2.json'); // pool2: the old pools may hold non-photos, built again
   let v = null;
   try { v = JSON.parse(fs.readFileSync(vf, 'utf8')); } catch {}
   if (!v || Date.now() - (v.at || 0) > 30 * 86400e3) {
