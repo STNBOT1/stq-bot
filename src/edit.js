@@ -88,8 +88,8 @@ function prep(src, out, secs, bug) {
   const flash = `drawbox=c=white@1:t=fill:enable='lt(t,0.12)',drawbox=c=white@0.5:t=fill:enable='between(t,0.12,0.2)'`;
   const v = `[0:v]split[a][b];[a]scale=${W}:${H}:force_original_aspect_ratio=increase,crop=${W}:${H},boxblur=20:2,eq=brightness=-0.15[bg];` +
     `[b]scale=${W}:${H}:force_original_aspect_ratio=decrease[fg];[bg][fg]overlay=(W-w)/2:(H-h)/2,setsar=1,fps=${FPS},` +
-    `${flash}[m];[1:v]format=rgba[bug];[m][bug]overlay=20:18[v]`;
-  const args = ['-i', src, '-i', bug];
+    `${flash}[m];[1:v]format=rgba[bug];[m][bug]overlay=20:18:shortest=1[v]`;
+  const args = ['-i', src, '-loop', '1', '-i', bug];
   if (!info.audio) args.push('-f', 'lavfi', '-i', 'anullsrc=r=44100:cl=stereo');
   args.push('-filter_complex', v, '-map', '[v]', '-map', info.audio ? '0:a:0' : '2:a', '-t', String(Math.min(secs, info.dur || secs)),
     '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '20', '-preset', 'veryfast', '-c:a', 'aac', '-ar', '44100', '-ac', '2', '-shortest', out);
@@ -153,7 +153,7 @@ async function onPress(state, id, { dryRun } = {}) {
   await notify(`✅ نزل الإديت\n${url}`, { title: 'STQ', click: url, approveId: 'del:' + tid, approveLabel: '🗑️ احذف' });
 }
 
-module.exports = { add, clear, list, build, titleCard, prep, onClip, preview, onPress };
+module.exports = { add, clear, list, build, titleCard, bugPng, prep, onClip, preview, onPress };
 
 if (require.main === module) {
   // Local check: node src/edit.js clip1.mp4 clip2.mp4 …  (adds them, builds, prints the file)
