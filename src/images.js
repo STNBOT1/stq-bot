@@ -7,7 +7,7 @@ const fs = require('fs');
 const path = require('path');
 
 const DIR = path.join(__dirname, '..', 'data', 'images');
-const UA = { 'User-Agent': 'STQ-news-bot/1.0 (news cards)' };
+const UA = { 'User-Agent': 'STQ-news-bot/1.1 (https://x.com/STQ_sa; news cards, free-licence photos only) node-fetch' }; // Wikimedia asks bots for a contact: generic agents get 429
 const COMMONS = 'https://commons.wikimedia.org/w/api.php?action=query&format=json&formatversion=2';
 const FREE = /^(public domain|pd|cc0|cc[- ]by(-sa)?[- ]?\d|cc by(-sa)? \d|attribution|gfdl)/i;
 const clean = (s) => String(s || '').replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim();

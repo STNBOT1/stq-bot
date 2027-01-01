@@ -4,7 +4,7 @@ const fs = require('fs');
 const path = require('path');
 
 const DIR = path.join(__dirname, '..', 'data', 'portraits');
-const UA = { 'User-Agent': 'STQ-news-bot/1.0 (news cards)' };
+const UA = { 'User-Agent': 'STQ-news-bot/1.1 (https://x.com/STQ_sa; news cards, free-licence photos only) node-fetch' }; // Wikimedia asks bots for a contact: generic agents get 429
 const FREE = /^(public domain|pd|cc0|cc[- ]by(-sa)?[- ]?\d|cc by(-sa)? \d|attribution|gfdl)/i;
 const PERSON = /politician|president|prime minister|king|crown prince|prince|emir|sheikh|sultan|minister|leader|diplomat|monarch|general|officer|businessman|chancellor|ruler|secretary|spokes|official|commander|senator|statesman|footballer|football|soccer|association football|manager|coach|player|athlete|sportsperson|سياسي/i;
 const clean = (s) => String(s || '').replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim();

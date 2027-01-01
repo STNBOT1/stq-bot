@@ -12,7 +12,7 @@ const R = require('./render');
 const store = require('./store');
 
 const API = 'https://commons.wikimedia.org/w/api.php?action=query&format=json&formatversion=2';
-const UA = { 'User-Agent': 'STQ-bot/1.0 (news account; free-licence photos)' };
+const UA = { 'User-Agent': 'STQ-news-bot/1.1 (https://x.com/STQ_sa; news cards, free-licence photos only) node-fetch' }; // Wikimedia asks bots for a contact: generic agents get 429
 const FREE = /^(public domain|pd|cc0|cc[- ]by(-sa)?[- ]?\d|cc by(-sa)? \d|attribution)/i;
 const NOT_PHOTO = /map|logo|flag|diagram|chart|plan\b|drawing|painting|illustrat|poster|stamp|coin|banknote|\bai\b|generated|render|sketch|screenshot/i;
 const ART_CAT = /ai[- ]generated|paintings?|artworks?|drawings?|illustrations?|maps?\b|logos?|digital art|renders?/i;
@@ -30,10 +30,14 @@ const THEMES = () => (config.gallery && config.gallery.themes) || [
   { title: 'رمال الربع الخالي 🐪🇸🇦', q: ['Rub al Khali dunes', 'Empty Quarter desert', 'sand dunes Saudi Arabia'] },
 ];
 
+const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
 async function getJson(u) {
-  const r = await fetch(u, { headers: UA, signal: AbortSignal.timeout(30000) });
-  if (!r.ok) throw new Error('Commons ' + r.status);
-  return r.json();
+  for (let i = 1; ; i++) {
+    const r = await fetch(u, { headers: UA, signal: AbortSignal.timeout(30000) });
+    if (r.ok) return r.json();
+    if (r.status !== 429 || i >= 4) throw new Error('Commons ' + r.status);
+    await wait(Math.min(60, Number(r.headers.get('retry-after')) || 5 * i) * 1000); // rate limited: wait as asked
+  }
 }
 
 // Free, real, big photographs for one search, not used before.
@@ -76,6 +80,7 @@ async function make(state) {
     let cands = [];
     for (const q of [...t.q].sort(() => Math.random() - 0.5)) {
       try { cands.push(...await find(q, state.galleryUsed)); } catch (e) { console.warn('[gallery]', q, e.message); }
+      await wait(1500); // gently: one search at a time
       if (cands.length >= 6) break;
     }
     cands = [...new Map(cands.map((c) => [c.title, c])).values()].sort(() => Math.random() - 0.5).slice(0, 2);
