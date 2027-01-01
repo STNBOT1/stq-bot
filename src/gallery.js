@@ -86,10 +86,15 @@ async function themeFor(topic) {
   if (hit) return hit;
   const Anthropic = require('@anthropic-ai/sdk');
   const client = new Anthropic({ apiKey: (process.env.ANTHROPIC_API_KEY || '').trim() });
-  const r = await client.messages.create({ model: config.model, max_tokens: 300, messages: [{ role: 'user', content:
-    `A Saudi news account wants real photographs of: «${topic}». Give 4 short English search queries for Wikimedia Commons that find photos of exactly that (a person: their common English names, e.g. "King Abdullah bin Abdulaziz", "Abdullah of Saudi Arabia"). Also say if it is a person or a historical subject (old photos allowed). Answer only JSON: {"q":["..."],"old":true|false,"title":"<short Arabic title with 1-2 emoji>"}` }] });
+  // The text comes after the model's thinking block: read the text blocks, with a fixed JSON shape.
+  const r = await client.messages.create({ model: config.model, max_tokens: 2000,
+    output_config: { effort: 'low', format: { type: 'json_schema', schema: { type: 'object', properties: { q: { type: 'array', items: { type: 'string' } }, old: { type: 'boolean' }, title: { type: 'string' } }, required: ['q', 'old', 'title'], additionalProperties: false } } },
+    messages: [{ role: 'user', content:
+    `A Saudi news account wants real photographs of: «${topic}». Give 4 short English search queries for Wikimedia Commons that find photos of exactly that (a person: their common English names, e.g. "King Abdullah bin Abdulaziz", "Abdullah of Saudi Arabia"). old = true for a person or a historical subject (old photos allowed). title = a short Arabic title with 1-2 emoji.` }] });
   require('./cost').claude(r.usage, 'gallery');
-  const t = JSON.parse(String(r.content[0].text).replace(/^[^{]*/, '').replace(/[^}]*$/, ''));
+  const txt = r.content.filter((b) => b.type === 'text').map((b) => b.text).join('');
+  let t;
+  try { t = JSON.parse(txt); } catch { t = { q: [topic], old: true, title: topic }; }
   return { title: t.title || topic, q: (t.q || []).slice(0, 4), old: !!t.old };
 }
 
