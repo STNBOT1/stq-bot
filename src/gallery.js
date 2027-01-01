@@ -37,19 +37,24 @@ const THEMES = () => (config.gallery && config.gallery.themes) || [
 ];
 
 const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
+// Wikimedia sometimes answers "too many requests" with status 200 and an error body (the owner got «ما لقيت صور»
+// at once for every person): read the body, and wait and try again as asked.
 async function getJson(u) {
   for (let i = 1; ; i++) {
     const r = await fetch(u, { headers: UA, signal: AbortSignal.timeout(30000) });
-    if (r.ok) return r.json();
-    if (r.status !== 429 || i >= 4) throw new Error('Commons ' + r.status);
-    await wait(Math.min(60, Number(r.headers.get('retry-after')) || 5 * i) * 1000); // rate limited: wait as asked
+    const txt = await r.text();
+    let j = null;
+    try { j = JSON.parse(txt); } catch {}
+    const limited = r.status === 429 || !j || /ratelimit|maxlag/i.test((j.error && j.error.code) || '');
+    if (r.ok && j && !j.error) return j;
+    if (!limited || i >= 5) throw new Error('Commons ' + r.status + ' ' + ((j && j.error && j.error.code) || txt.slice(0, 60)));
+    console.warn('[gallery] Wikimedia busy, waiting');
+    await wait(Math.min(60, Number(r.headers.get('retry-after')) || 8 * i) * 1000);
   }
 }
 
-// Free, real, big photographs for one search, not used before.
-async function find(q, used, { old } = {}) {
-  const j = await getJson(`${API}&generator=search&gsrnamespace=6&gsrlimit=40&gsrsearch=${encodeURIComponent(q + ' filetype:bitmap')}&prop=imageinfo&iiprop=url|extmetadata|size&iiurlwidth=1280`);
-  return ((j.query && j.query.pages) || []).map((p) => {
+function pick(pages, used, old) {
+  return (pages || []).map((p) => {
     const i = (p.imageinfo || [])[0];
     if (!i || used[p.title] || !/\.jpe?g$/i.test(p.title) || NOT_PHOTO.test(p.title)) return null;
     const em = i.extmetadata || {};
@@ -61,6 +66,23 @@ async function find(q, used, { old } = {}) {
     if (old ? (i.width || 0) < 600 : ((i.width || 0) < 1600 || (i.height || 0) < 1000)) return null;
     return { title: p.title, url: i.thumburl || i.url, orig: i.url, credit: `${clean(em.Artist && em.Artist.value).slice(0, 40) || 'Wikimedia Commons'} · ${lic}` };
   }).filter(Boolean);
+}
+
+// Free, real, big photographs for one search, not used before.
+async function find(q, used, { old } = {}) {
+  const j = await getJson(`${API}&generator=search&gsrnamespace=6&gsrlimit=40&gsrsearch=${encodeURIComponent(q + ' filetype:bitmap')}&prop=imageinfo&iiprop=url|extmetadata|size&iiurlwidth=1280`);
+  return pick(j.query && j.query.pages, used, old);
+}
+
+// A person or a club: the photos in its English Wikipedia article (chosen by editors, so they really show him),
+// found by name; two requests in all.
+async function fromArticle(name, used) {
+  const WP = 'https://en.wikipedia.org/w/api.php?action=query&format=json&formatversion=2';
+  const s = await getJson(`${WP}&list=search&srlimit=1&srsearch=${encodeURIComponent(name)}`);
+  const title = ((s.query && s.query.search) || [])[0];
+  if (!title) return [];
+  const j = await getJson(`${WP}&generator=images&gimlimit=50&titles=${encodeURIComponent(title.title)}&prop=imageinfo&iiprop=url|extmetadata|size&iiurlwidth=1280`);
+  return pick(j.query && j.query.pages, used, true);
 }
 
 // Every photo is looked at before it is sent (the owner's order after a caricature of King Abdullah and a photo of
@@ -134,7 +156,7 @@ async function themeFor(topic) {
   const r = await client.messages.create({ model: config.model, max_tokens: 2000,
     output_config: { effort: 'low', format: { type: 'json_schema', schema: { type: 'object', properties: { q: { type: 'array', items: { type: 'string' } }, old: { type: 'boolean' }, person: { type: 'boolean' }, title: { type: 'string' } }, required: ['q', 'old', 'person', 'title'], additionalProperties: false } } },
     messages: [{ role: 'user', content:
-    `A Saudi news account wants real photographs of: «${topic}». Give 4 short English search queries for Wikimedia Commons that find photos of exactly that (a person: their common English names, e.g. "King Abdullah bin Abdulaziz", "Abdullah of Saudi Arabia"). old = true for a person or a historical subject (old photos allowed). person = true for a person, a club or a team (photos of him or of its players, stadium and fans), false for a place or a thing. For a club, queries like "<club English name> players", "<club> stadium", "<club> fans". title = a short Arabic title with 1-2 emoji.` }] });
+    `A Saudi news account wants real photographs of: «${topic}». Give 4 short English search queries for Wikimedia Commons that find photos of exactly that (a person: their common English names, e.g. "King Abdullah bin Abdulaziz", "Abdullah of Saudi Arabia"). old = true for a person or a historical subject (old photos allowed). person = true for a person, a club or a team (photos of him or of its players, stadium and fans), false for a place or a thing. For a club, queries like "<club English name> players", "<club> stadium", "<club> fans". title = a short Arabic title with 1-2 emoji (Saudi royals with their titles: «ولي العهد الأمير محمد بن سلمان»، «خادم الحرمين الشريفين الملك سلمان»). The first query is the person's or club's exact English Wikipedia article name.` }] });
   require('./cost').claude(r.usage, 'gallery');
   const txt = r.content.filter((b) => b.type === 'text').map((b) => b.text).join('');
   let t;
@@ -155,6 +177,7 @@ async function make(state, n = 4, topic = '') {
       let got = [];
       if (!person) { try { got = await unsplash(q, state.galleryUsed); } catch (e) { console.warn('[gallery]', e.message); } }
       if (!person && got.length < n) { try { got = got.concat(await find(q + ' incategory:"Quality images"', state.galleryUsed, { old: t.old })); } catch {} await wait(1500); }
+      if (person && !cands.length) { try { got = await fromArticle(q, state.galleryUsed); } catch (e) { console.warn('[gallery] article', e.message); } await wait(1500); }
       if (got.length < n) got = got.concat(await find(q, state.galleryUsed, { old: t.old }));
       for (const x of got) if (!cands.some((p) => p.title === x.title)) cands.push({ ...x, theme: t.title });
     } catch (e) { console.warn('[gallery]', q, e.message); }
@@ -259,7 +282,7 @@ async function tick(state, opts) {
   store.save(state);
 }
 
-module.exports = { tick, post, make, stamp, preview, onPress, find };
+module.exports = { tick, post, make, stamp, preview, onPress, find, fromArticle };
 
 if (require.main === module) {
   const state = store.load();
