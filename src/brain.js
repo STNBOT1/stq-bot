@@ -217,6 +217,7 @@ async function decide({ newItems, pool, published, maxStories, model, focus, ter
 // A strict second look when a new story is close to one we posted in the last day: is it the same event with
 // nothing that counts as new? Only the owner's four kinds of update pass. Cheap (a few hundred tokens).
 const REPEAT_SYSTEM = `You check a news account for repeats. You get a NEW story and the account's EARLIER posts from the last day.
+Interceptions (a real complaint: the coalition's interceptions went out again and again): a NEW report of drones, missiles or boats intercepted is the SAME event as an earlier post of the last 6 hours about interceptions in the same area, even when the wording, the weapon names («كروز»، «طوّاف») or the order differ, unless it clearly says this is a new, separate attack (a new wave, a new time, a new target or a new place named).
 Answer repeat=true when the NEW story is about the same event or the same statement as an earlier post (the same strike, attack, incident, decision, condemnation or order, even in other words, from another side, or as a reaction), unless the NEW story adds one of these, which the earlier post did NOT have:
 (a) the names of people killed, assassinated, arrested or targeted, revealed for the first time;
 (b) the exact place or target identified for the first time;

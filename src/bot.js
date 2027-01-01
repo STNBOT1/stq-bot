@@ -705,6 +705,9 @@ async function handleStory(state, s, its, opts = {}) {
         if (now - p.at > 12 * 3600e3 || p.deleted) return false;
         const txt = p.summary + ' ' + (p.headline || '') + ' ' + ((p.story || {}).tweet || '');
         const theirs = nums(txt);
+        // The same kind of statement within 6 hours (the owner saw the coalition's interceptions posted again and again,
+        // told with other words and numbers): the strict second look decides whether anything in it is new.
+        if (now - p.at < 6 * 3600e3 && overlap(mine, words(txt)) >= 0.2) return true;
         if (mineN.length) return mineN.every((n) => theirs.includes(n)) && overlap(mine, words(txt)) >= 0.3;
         // A statement with no numbers (the owner saw the joint statement on Sudan posted twice, five minutes apart,
         // once as "السودان |" and once as "الخارجية السعودية |"): the same words within 3 hours -> the same second look.
