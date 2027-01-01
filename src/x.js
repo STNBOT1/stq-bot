@@ -76,6 +76,13 @@ async function postText(text) {
   return res.data.id;
 }
 
+// A quote of another account's post with a short text (the news account quoting the football account's goals).
+async function quoteText(text, quoteId) {
+  const res = await tweetSafe(await x(), text, { quote_tweet_id: quoteId });
+  cost.xPost();
+  return res.data.id;
+}
+
 async function postWithImage(text, imagePath, altText, quoteId) {
   const c = await x();
   const mediaId = await c.v2.uploadMedia(imagePath, { media_type: 'image/png', media_category: 'tweet_image' });
@@ -279,4 +286,4 @@ async function whoAmI() {
   return me.data.username;
 }
 
-module.exports = { threadUnder, _client: x, postText, userInfo, postWithMedia, avatar, deleteTweet, getTweet, searchClips, accountPosts, postWithImage, postWithVideo, replyWithVideo, replyText, whoAmI, appClient, saveTokens, SCOPES, REDIRECT, TOKEN_FILE };
+module.exports = { threadUnder, _client: x, postText, quoteText, userInfo, postWithMedia, avatar, deleteTweet, getTweet, searchClips, accountPosts, postWithImage, postWithVideo, replyWithVideo, replyText, whoAmI, appClient, saveTokens, SCOPES, REDIRECT, TOKEN_FILE };

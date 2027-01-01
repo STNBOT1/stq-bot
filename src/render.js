@@ -38,12 +38,14 @@ const HANDLE = config.brand.handle;
 // The news account's right band (the owner's choice, Jan 2027): the slogan, big, then the X logo and handle.
 // The news band by kind of story (the owner's choice, Jan 2027): its colour and a big icon say what the story is
 // about before a word is read; urgent news turns the whole band red with "عاجل" in big letters.
-const KIND_BG = { military: '#6e1a1a', politics: '#1c2b4a', economy: '#1d5a3c', sea: '#10465c', other: '#3b2a1e' };
+const KIND_BG = { military: '#6e1a1a', politics: '#1c2b4a', economy: '#1d5a3c', sea: '#10465c', sport: '#4a2377', viral: '#a4501a', other: '#3b2a1e' };
 const KIND_ICON = (k, bg) => ({
   military: '<path fill="#fff" d="M12 1.5l1.6 6.3 7.4 4.3v2.2l-7.4-2.2-.5 5.3 2.6 2v1.6L12 19.9l-3.7 1.1v-1.6l2.6-2-.5-5.3L3 14.3v-2.2l7.4-4.3z"/>',
   politics: '<path fill="#fff" d="M12 2 2 7v2h20V7zM4 10h2.4v8H4zm4.5 0h2.4v8H8.5zm4.6 0h2.4v8h-2.4zm4.5 0H20v8h-2.4zM2 19h20v3H2z"/>',
   economy: `<rect x="5.5" y="2.5" width="13" height="19" rx="2.2" fill="#fff"/><rect x="5.5" y="7.6" width="13" height="1.7" fill="${bg}"/><rect x="5.5" y="15" width="13" height="1.7" fill="${bg}"/><path fill="${bg}" d="M12 10.3c-1.1 1.5-1.7 2.4-1.7 3.1a1.7 1.7 0 0 0 3.4 0c0-.7-.6-1.6-1.7-3.1z"/>`,
   sea: '<path fill="#fff" d="M2 15.5h20l-3 5H5zm3.2-1 1-5h11.6l1 5zM9 8.5V4.5h6v4z"/>',
+  sport: '<circle cx="12" cy="12" r="9.5" fill="#fff"/><path fill="#333" d="M12 7.2l3.3 2.4-1.3 3.9h-4l-1.3-3.9zM12 2.6v3.1M21 9.4l-2.9 1M18 19.6l-1.9-2.5M6 19.6l1.9-2.5M3 9.4l2.9 1" stroke="#333" stroke-width="1.3"/>',
+  viral: '<path fill="#fff" d="M1.5 12S5.5 4.5 12 4.5 22.5 12 22.5 12 18.5 19.5 12 19.5 1.5 12 1.5 12z"/><circle cx="12" cy="12" r="4.3" fill="${bg}"/><circle cx="12" cy="12" r="2" fill="#fff"/>',
   other: '<circle cx="12" cy="12" r="9.2" fill="none" stroke="#fff" stroke-width="2"/><path fill="none" stroke="#fff" stroke-width="1.7" d="M3 12h18M12 2.8c3 3.3 3 15.1 0 18.4M12 2.8c-3 3.3-3 15.1 0 18.4"/>',
 }[k] || '');
 const riyadhTime = (d = new Date()) => new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Riyadh', hour: '2-digit', minute: '2-digit', hour12: false }).format(d);
