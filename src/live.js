@@ -188,7 +188,7 @@ async function handle(state, post, m) {
       const story = {
         live: true, tweet: w.tweet, summary: w.summary, urgent: false, speaker: 'media_report', reply: '',
         clip_query: ev.kind === 'goal' ? w.clip_query : '',
-        card: { place: '', iso: '', iso2: '', city: '', lat: null, lon: null, headline: w.headline, sub: '', link: '',
+        card: { kind: 'sport', place: '', iso: '', iso2: '', city: '', lat: null, lon: null, headline: w.headline, sub: '', link: '',
           visual: people.length ? 'people' : 'flag', people, image: { wiki: '', query: '', logo: false, label: '' } },
       };
       // Only fresh footage: posted after this moment, and showing this match (checked on the frames).
@@ -299,7 +299,9 @@ async function apifTick(state, post) {
     const d = new Date(now).toISOString().slice(0, 10);
     apifSched = { at: now, list: (await apifGet(state, `fixtures?date=${d}`)).filter(apifCovered)
       .map((f) => ({ id: f.fixture.id, t: f.fixture.timestamp * 1000, done: ['FT', 'AET', 'PEN', 'CANC', 'PST', 'ABD'].includes(f.fixture.status.short),
-        home: f.teams.home.name, away: f.teams.away.name, homeLogo: f.teams.home.logo, awayLogo: f.teams.away.logo, comp: AR_LEAGUE(f.league.name), round: f.league.round || '' })) };
+        home: f.teams.home.name, away: f.teams.away.name, homeLogo: f.teams.home.logo, awayLogo: f.teams.away.logo, comp: AR_LEAGUE(f.league.name), round: f.league.round || '' }))
+      // config live.saudiBigOnly (the news account): only the big clubs' Saudi matches, not the whole league.
+      .filter((x) => !L().saudiBigOnly || covered({ league: 'apif', home: x.home, away: x.away })) };
     console.log(`[live] API-Football: ${apifSched.list.length} Saudi matches today`);
   }
   for (const x of apifSched.list) await maybePreview(state, { ...x, key: 'apif:' + x.id });

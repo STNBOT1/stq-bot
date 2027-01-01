@@ -255,10 +255,24 @@
     "stories": 6,
     "voice": "owner"
   },
-  "mirror": {
-    "state": "/opt/stq-sport/data/state.json",
-    "handle": "@STQ_fc",
-    "clubs": "النصر|الهلال|الاتحاد|الأهلي|المنتخب السعودي|ريال مدريد|برشلونة",
-    "maxPerDay": 10
+  "live": {
+    "leagues": [
+      "esp.1",
+      "eng.1",
+      "uefa.champions"
+    ],
+    "allMatches": [],
+    "saudiBigOnly": true,
+    "bigClubs": [
+      "Al Hilal",
+      "Al Nassr",
+      "Al Ittihad",
+      "Al Ahli",
+      "Real Madrid",
+      "Barcelona"
+    ],
+    "cards": [],
+    "maxPerDay": 40,
+    "maxPreviews": 3
   }
 }
