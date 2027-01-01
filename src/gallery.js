@@ -73,14 +73,14 @@ async function stamp(file, credit, out) {
 
 // Four photos (X takes at most 4), each from a different theme picked at random (the owner's choice: a mix, not
 // only landscapes, the kings too); the title is the theme when all four share one, else a general one.
-async function make(state) {
+async function make(state, n = 4) {
   fs.mkdirSync(DIR, { recursive: true });
   state.galleryUsed = state.galleryUsed || {};
   const month = new Date().getMonth() + 1;
   const themes = THEMES().filter((t) => !t.months || t.months.includes(month)).sort(() => Math.random() - 0.5);
   const picks = [];
   for (const t of themes) {
-    if (picks.length >= 4) break;
+    if (picks.length >= n) break;
     const qs = t.ordered ? t.q : [...t.q].sort(() => Math.random() - 0.5);
     let got = null;
     for (const q of qs.sort(() => Math.random() - 0.5).slice(0, 3)) {
@@ -105,7 +105,7 @@ async function make(state) {
   if (files.length < 2) return null;
   const titles = [...new Set(picks.map((p) => p.theme))];
   const text = titles.length === 1 ? titles[0] : 'من المملكة 🇸🇦 📷';
-  return { text, files: files.map((f) => f.file), alts: files.map((f) => f.alt), used: picks.map((c) => c.title) };
+  return { text, files: files.map((f) => f.file), alts: files.map((f) => f.alt), used: picks.map((c) => c.title), themes: picks.map((c) => c.theme), credits: picks.map((c) => c.credit) };
 }
 
 async function post(state, { dryRun } = {}) {
@@ -118,20 +118,17 @@ async function post(state, { dryRun } = {}) {
   return g;
 }
 
-// The owner sees the photos first (his order, Jan 2027): they go to his Telegram alerts with «✅ انشر» and
-// «🔄 صور ثانية»; nothing is posted until he presses «انشر». Kept for a day.
+// The owner gets the day's photos in his Telegram alerts and posts them himself (his order, Jan 2027).
 async function preview(state) {
   const { notify } = require('./notify');
   const TGB = require('./tg-bot');
-  const g = await make(state);
-  if (!g) { await notify('📷 ما لقيت صور مناسبة اليوم. أرسل «معرض» بعد شوي أجرب مرة ثانية.', { title: 'STQ' }); return null; }
-  state.galleryPending = { ...g, at: Date.now() };
+  // The owner posts them himself (his choice, Jan 2027): more photos, sent to his Telegram, nothing posted here.
+  const g = await make(state, (config.gallery && config.gallery.count) || 8);
+  if (!g) { await notify('📷 ما لقيت صور مناسبة. أرسل «معرض» بعد شوي أجرب مرة ثانية.', { title: 'STQ' }); return null; }
+  for (const t of g.used) state.galleryUsed[t] = Date.now(); // not sent again
   store.save(state);
-  for (const [i, f] of g.files.entries()) await TGB.sendPhoto(f, i === 0 ? `📷 منشور الصور (ما نشرته):
-
-${g.text}` : '').catch((e) => console.warn('[gallery] preview', e.message));
-  await notify('تنشرها؟', { title: 'STQ', approveId: 'gal:ok', approveLabel: '✅ انشر' });
-  await notify('ما عجبتك؟', { title: 'STQ', approveId: 'gal:new', approveLabel: '🔄 صور ثانية' });
+  await notify(`📷 صور اليوم (${g.files.length}): انزلها أنت. اسم المصور تحت كل صورة، حطه في الـ ALT (شرط الترخيص).`, { title: 'STQ' });
+  for (const [i, f] of g.files.entries()) await TGB.sendPhoto(f, `${g.themes[i]}\n📷 ${g.credits[i]}`).catch((e) => console.warn('[gallery] send', e.message));
   return g;
 }
 

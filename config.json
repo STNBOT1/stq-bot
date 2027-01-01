@@ -276,6 +276,7 @@
     "maxPreviews": 3
   },
   "gallery": {
-    "hour": 21
+    "hour": 21,
+    "count": 8
   }
 }
