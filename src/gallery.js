@@ -71,27 +71,41 @@ async function stamp(file, credit, out) {
   return R.htmlShot(body, css, out, { transparent: false, w: 1080, h: 1350 });
 }
 
-// Four photos (X takes at most 4), each from a different theme picked at random (the owner's choice: a mix, not
-// only landscapes, the kings too); the title is the theme when all four share one, else a general one.
-async function make(state, n = 4) {
+// One subject per batch (the owner's choice: «مرتبة», all the photos of one thing, e.g. King Abdullah): the
+// theme he named («معرض الملك عبدالله»), else one picked at random. A subject not in the list: Claude turns it
+// into English searches for Commons.
+async function themeFor(topic) {
+  const all = THEMES();
+  if (!topic) {
+    const month = new Date().getMonth() + 1;
+    const ok = all.filter((t) => !t.months || t.months.includes(month));
+    return ok[Math.floor(Math.random() * ok.length)];
+  }
+  const norm = (x) => String(x).replace(/[^\p{L}\s]/gu, '').replace(/\s+/g, ' ').trim();
+  const hit = all.find((t) => norm(t.title).includes(norm(topic)) || norm(topic).includes(norm(t.title)));
+  if (hit) return hit;
+  const Anthropic = require('@anthropic-ai/sdk');
+  const client = new Anthropic({ apiKey: (process.env.ANTHROPIC_API_KEY || '').trim() });
+  const r = await client.messages.create({ model: config.model, max_tokens: 300, messages: [{ role: 'user', content:
+    `A Saudi news account wants real photographs of: «${topic}». Give 4 short English search queries for Wikimedia Commons that find photos of exactly that (a person: their common English names, e.g. "King Abdullah bin Abdulaziz", "Abdullah of Saudi Arabia"). Also say if it is a person or a historical subject (old photos allowed). Answer only JSON: {"q":["..."],"old":true|false,"title":"<short Arabic title with 1-2 emoji>"}` }] });
+  require('./cost').claude(r.usage, 'gallery');
+  const t = JSON.parse(String(r.content[0].text).replace(/^[^{]*/, '').replace(/[^}]*$/, ''));
+  return { title: t.title || topic, q: (t.q || []).slice(0, 4), old: !!t.old };
+}
+
+async function make(state, n = 4, topic = '') {
   fs.mkdirSync(DIR, { recursive: true });
   state.galleryUsed = state.galleryUsed || {};
-  const month = new Date().getMonth() + 1;
-  const themes = THEMES().filter((t) => !t.months || t.months.includes(month)).sort(() => Math.random() - 0.5);
+  const t = await themeFor(topic);
+  if (!t || !t.q.length) return null;
   const picks = [];
-  for (const t of themes) {
+  for (const q of [...t.q].sort(() => Math.random() - 0.5)) {
     if (picks.length >= n) break;
-    const qs = t.ordered ? t.q : [...t.q].sort(() => Math.random() - 0.5);
-    let got = null;
-    for (const q of qs.sort(() => Math.random() - 0.5).slice(0, 3)) {
-      try {
-        const c = (await find(q, state.galleryUsed, { old: t.old })).filter((x) => !picks.some((p) => p.title === x.title));
-        if (c.length) { got = { ...c[Math.floor(Math.random() * Math.min(c.length, 5))], theme: t.title }; break; }
-      } catch (e) { console.warn('[gallery]', q, e.message); }
-      await wait(1500); // gently: one search at a time
-    }
-    if (got) picks.push(got);
-    await wait(1000);
+    try {
+      const c = (await find(q, state.galleryUsed, { old: t.old })).filter((x) => !picks.some((p) => p.title === x.title));
+      for (const x of c.sort(() => Math.random() - 0.5)) { if (picks.length >= n) break; picks.push({ ...x, theme: t.title }); }
+    } catch (e) { console.warn('[gallery]', q, e.message); }
+    await wait(1500); // gently: one search at a time
   }
   if (picks.length < 2) return null;
   const files = [];
@@ -119,15 +133,15 @@ async function post(state, { dryRun } = {}) {
 }
 
 // The owner gets the day's photos in his Telegram alerts and posts them himself (his order, Jan 2027).
-async function preview(state) {
+async function preview(state, topic = '') {
   const { notify } = require('./notify');
   const TGB = require('./tg-bot');
   // The owner posts them himself (his choice, Jan 2027): more photos, sent to his Telegram, nothing posted here.
-  const g = await make(state, (config.gallery && config.gallery.count) || 8);
+  const g = await make(state, (config.gallery && config.gallery.count) || 8, topic);
   if (!g) { await notify('📷 ما لقيت صور مناسبة. أرسل «معرض» بعد شوي أجرب مرة ثانية.', { title: 'STQ' }); return null; }
   for (const t of g.used) state.galleryUsed[t] = Date.now(); // not sent again
   store.save(state);
-  await notify(`📷 صور اليوم (${g.files.length}): انزلها أنت. اسم المصور تحت كل صورة، حطه في الـ ALT (شرط الترخيص).`, { title: 'STQ' });
+  await notify(`📷 ${g.text} (${g.files.length} صور): انزلها أنت. اسم المصور تحت كل صورة، حطه في الـ ALT (شرط الترخيص).`, { title: 'STQ' });
   for (const [i, f] of g.files.entries()) await TGB.sendPhoto(f, `${g.themes[i]}\n📷 ${g.credits[i]}`).catch((e) => console.warn('[gallery] send', e.message));
   return g;
 }
@@ -165,7 +179,7 @@ async function tick(state, opts) {
   if (!p.at.length || mins(now) < p.at[0]) return;
   p.at.shift();
   store.save(state);
-  await preview(state, opts);
+  await preview(state);
   store.save(state);
 }
 
