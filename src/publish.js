@@ -111,6 +111,12 @@ async function publishStory(story, { dryRun, makeVideo }) {
   const stamp = new Date().toISOString().replace(/[:.]/g, '-');
   const dir = path.join(OUT, stamp);
   const card = { ...story.card, urgent: story.urgent, layout: config.cardLayout };
+  // The card's label is only the country or region (the owner's order): a person, a title or an organisation
+  // there («ولي العهد»، «التحالف»، «وزارة الخارجية») becomes the country.
+  if (/(^|\s)(ولي العهد|الملك|الأمير|الامير|خادم الحرمين|الرئيس|رئيس|وزير|وزارة|التحالف|الجيش|الحكومة|المتحدث|مجلس|هيئة|الأمم المتحدة|البيت الأبيض)/.test(card.place || '')) {
+    const AR = { sa: 'السعودية', ye: 'اليمن', ae: 'الإمارات', qa: 'قطر', kw: 'الكويت', bh: 'البحرين', om: 'عُمان', iq: 'العراق', sy: 'سوريا', lb: 'لبنان', jo: 'الأردن', eg: 'مصر', sd: 'السودان', ir: 'إيران', il: 'إسرائيل', ps: 'فلسطين', tr: 'تركيا', us: 'الولايات المتحدة', ru: 'روسيا', ua: 'أوكرانيا', cn: 'الصين', gb: 'بريطانيا', fr: 'فرنسا', de: 'ألمانيا', ly: 'ليبيا', so: 'الصومال', pk: 'باكستان', in: 'الهند' };
+    card.place = AR[String(card.iso || '').toLowerCase()] || (/ولي العهد|الملك|خادم الحرمين|الأمير|الامير/.test(card.place) ? 'السعودية' : '');
+  }
   // The phone sign only for a real phone call, the meeting sign only for meeting in person (the owner's order):
   // checked against the words of the story and its sources, not only the editor's choice.
   {

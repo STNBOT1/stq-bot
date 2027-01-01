@@ -1231,6 +1231,8 @@ async function tick(state) {
     if (posted >= left) break;
     const its = s.item_ids.map((id) => byId.get(id)).filter(Boolean);
     if (!its.length || !its.some((i) => newIds.has(i.id))) continue;
+    // The owner's hard rule: nothing older than 2 hours (the newest source of the story decides).
+    if (Math.max(...its.map((i) => i.time || now)) < now - 120 * MIN) { console.log('[bot] older than 2 hours, skipped:', s.summary); continue; }
     if (urgentOnly && !s.urgent && !its.some((i) => i.official && !i.strict)) { console.log('[bot] daily limit, not urgent:', s.summary); continue; }
     console.log(`[bot] story from: ${its.map((i) => `${i.source} (${Math.round((now - i.time) / 60000)} min${i.firstSeen && i.firstSeen !== i.time ? '' : ', no date'})`).join(' + ')}: ${s.summary}`);
     if (await handleStory(state, s, its, { day })) posted++;
