@@ -200,6 +200,7 @@
   },
   "clipStyle": "c",
   "cardLayout": "visual",
+  "fullPhoto": true,
   "clipAllowWatermark": true,
   "prices": {
     "claudeIn": 0.1,

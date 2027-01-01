@@ -44,7 +44,68 @@ async function portrait(title) {
   if (!r.ok) throw new Error('image ' + r.status);
   const file = path.join(DIR, key + (/\.png$/i.test(info.thumburl || '') ? '.png' : '.jpg'));
   fs.writeFileSync(file, Buffer.from(await r.arrayBuffer()));
-  return save({ title, file, credit: `${artist ? artist + ' / ' : ''}${lic}` });
+  return save({ title, file, mainName: pg.pageimage, credit: `${artist ? artist + ' / ' : ''}${lic}` });
+}
+
+// Variety (the owner's order, Jan 2027: the same photo of a person every time bores the reader): besides the
+// article's main photo, the other freely licensed photos of that person on the article are kept as a pool, and
+// each post takes the next one in turn. Only files whose name carries the person's name (so it is them), no
+// logos, maps, flags, signatures or charts.
+const SKIP_FILE = /\.(svg|gif|tiff?|webm|ogv|pdf)$|signature|logo|flag|map|coat[_ ]of|seal|emblem|chart|graph|results|election|diagram|locator|icon|cartoon|caricature/i;
+async function pool(title, mainName) {
+  const API = 'https://en.wikipedia.org/w/api.php?action=query&format=json&formatversion=2&redirects=1';
+  const words = title.replace(/\(.*?\)/g, '').split(/[\s_]+/).filter((w) => w.length >= 4 && !/^(bin|ibn|abdul|abdel)$/i.test(w));
+  const surname = words[words.length - 1];
+  if (!surname) return [];
+  const pg = (await getJson(`${API}&prop=images&imlimit=60&titles=${encodeURIComponent(title)}`)).query.pages[0];
+  const names = ((pg && pg.images) || []).map((i) => i.title.replace(/^File:/, ''))
+    .filter((n) => n !== mainName && !SKIP_FILE.test(n) && new RegExp(surname, 'i').test(n) && /\.(jpe?g|png)$/i.test(n));
+  return names.slice(0, 12);
+}
+async function fetchFree(fileName, key) {
+  const API = 'https://en.wikipedia.org/w/api.php?action=query&format=json&formatversion=2&redirects=1';
+  const q = await getJson(`${API}&prop=imageinfo&iiprop=url|extmetadata|size&iiurlwidth=1000&titles=${encodeURIComponent('File:' + fileName)}`);
+  const info = q.query.pages[0].imageinfo?.[0];
+  const em = info?.extmetadata || {};
+  const lic = clean(em.LicenseShortName?.value);
+  if (!info || !FREE.test(lic) || /non-free|fair use/i.test(lic)) return null;
+  if ((info.width || 0) < 400) return null; // too small for a full card
+  const r = await fetch(info.thumburl || info.url, { headers: UA, signal: AbortSignal.timeout(30000) });
+  if (!r.ok) return null;
+  const file = path.join(DIR, key + (/\.png$/i.test(info.thumburl || '') ? '.png' : '.jpg'));
+  fs.writeFileSync(file, Buffer.from(await r.arrayBuffer()));
+  const artist = clean(em.Artist?.value).slice(0, 40);
+  return { file, credit: `${artist ? artist + ' / ' : ''}${lic}` };
+}
+// The main photo, or the next one of the pool (rotating; a photo that is not free is dropped from the pool).
+async function varied(title) {
+  const m = await portrait(title);
+  if (!m) return null;
+  const key = title.replace(/[^\w.-]+/g, '_').slice(0, 80);
+  const vf = path.join(DIR, key + '.pool.json');
+  let v = null;
+  try { v = JSON.parse(fs.readFileSync(vf, 'utf8')); } catch {}
+  if (!v || Date.now() - (v.at || 0) > 30 * 86400e3) {
+    let names = [];
+    try { names = await pool(title, m.mainName); } catch (e) { console.warn('[portraits] pool', title, e.message); }
+    v = { at: Date.now(), names, got: {}, n: 0 };
+  }
+  const opts = [null, ...v.names]; // null = the main photo
+  for (let tries = 0; tries < opts.length; tries++) {
+    const i = v.n % opts.length; v.n++;
+    const name = opts[i];
+    if (name === null) { fs.writeFileSync(vf, JSON.stringify(v)); return m; }
+    let g = v.got[name];
+    if (!g || !fs.existsSync(g.file)) {
+      g = await fetchFree(name, `${key}.p${v.names.indexOf(name)}`).catch(() => null);
+      if (!g) { v.names = v.names.filter((x) => x !== name); continue; }
+      v.got[name] = g;
+    }
+    fs.writeFileSync(vf, JSON.stringify(v));
+    return { title, file: g.file, credit: g.credit };
+  }
+  fs.writeFileSync(vf, JSON.stringify(v));
+  return m;
 }
 
 // Who holds an office NOW, from Wikidata (not from the model's memory, which may be out of date).
@@ -86,7 +147,7 @@ async function portraits(people = []) {
     try {
       const wiki = p.wiki || (p.role ? await currentHolder(p.role, p.role_iso) : null);
       if (!wiki) continue;
-      const m = await portrait(wiki);
+      const m = await varied(wiki);
       if (m) out.push({ name: p.name, file: m.file, credit: m.credit });
       else console.log('[portraits] no free photo for', wiki);
     } catch (e) {
