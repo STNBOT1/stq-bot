@@ -129,7 +129,8 @@ function buildHtml(it) {
   const WMAP = WST === 'center' ? `<div class="wm wmap">${HANDLE}</div>` : WM;
   // The football account's picture posts (the owner's choice): the photo fills the whole picture, no small framed box.
   // A tall photo (a portrait) shows whole over a blurred, darkened copy of itself; a wide one fills edge to edge.
-  const full = PITCH && it.layout === 'visual' && ppl.length && !ppl.some((x) => x.logo);
+  // The news account too, when config "fullPhoto" is on (the owner's choice, Jan 2027: a big face stops the scroll).
+  const full = (PITCH || config.fullPhoto) && it.layout === 'visual' && ppl.length && !ppl.some((x) => x.logo);
   const fullHtml = !full ? '' : `<div class="pf">${ppl.map((x) => `<figure><img class="bg" src="${url(x.file)}"><img class="fg" src="${url(x.file)}" onload="if(this.naturalHeight>this.naturalWidth*.9)this.parentNode.classList.add('tall')">${WM}${x.name ? `<figcaption>${esc(capName(x.name))}</figcaption>` : ''}</figure>`).join('')}</div>`;
   const peopleHtml = full ? fullHtml : !ppl.length ? '' : `<div class="ppl n${ppl.length}${wide ? ' wide' : ''}">${ppl.map((x) => `<figure><img src="${url(x.file)}"${x.logo ? ` style="object-fit:contain;background:${P.bg}"` : ""}>${x.logo ? "" : WM}<figcaption${capSize(capName(x.name))}>${esc(capName(x.name))}</figcaption></figure>`).join('')}${ppl.length === 2 && PH[it.link] ? `<div class="lnk">${PH[it.link]}</div>` : ''}</div>`;
   const hasPin = vis && it.lat != null && it.lon != null;
