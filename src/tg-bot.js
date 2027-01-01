@@ -63,8 +63,10 @@ async function readApprovals() {
       continue;
     }
     // A photo from the owner with "+ <the news>" (news account: posted in our frame).
-    if (m && String(m.chat && m.chat.id) === String(chat()) && m.photo && m.photo.length) {
-      const ph = m.photo[m.photo.length - 1];
+    // A picture sent as a file (channels often post players' photos as .jpg files) counts as a photo too.
+    const docPic = m && m.document && /^image\/(jpeg|png|webp)$/.test(m.document.mime_type || '') ? m.document : null;
+    if (m && String(m.chat && m.chat.id) === String(chat()) && ((m.photo && m.photo.length) || docPic)) {
+      const ph = docPic || m.photo[m.photo.length - 1];
       ids.push('pic:' + JSON.stringify({ file_id: ph.file_id, size: ph.file_size || 0, text: m.caption || '' }));
       continue;
     }

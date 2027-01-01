@@ -206,7 +206,7 @@ async function handleApprovals(state) {
       const note = /^\s*[+＋]/.test(cap) ? cap.replace(/^\s*[+＋]\s*/, '').trim() : capWords >= 8 ? cap : '';
       if (note.length < 5) {
         state.pendingMedia = { pic, file_id: v.file_id, at: Date.now() };
-        await notify(`✅ وصلني ${pic ? 'الصورة' : 'المقطع'}. وش الخبر؟ اكتب وش صار ووين بسطر واحد (مثل: انفجار وحريق في مبنى سكني في بيروت) وأنشره على طول.`, { title: 'STQ' });
+        await notify(`✅ وصلني ${pic ? 'الصورة' : 'المقطع'}. وش الخبر؟ اكتب وش صار ووين بسطر واحد (مثل: انفجار وحريق في مبنى سكني في بيروت) وأنشره على طول.` + (pic ? '\n\nوإذا هي صورة لاعب اكتب «صورة <اسمه>» وأحفظها لأهدافه.' : ''), { title: 'STQ' });
         continue;
       }
       try {
@@ -246,6 +246,25 @@ async function handleApprovals(state) {
       if (/^(شغل|تشغيل|كمل|start)$/i.test(cmd)) { state.paused = false; state.review = false; await notify('▶️ رجع النشر العادي.', { title: 'STQ' }); continue; }
       if (/^(رسمي فقط|رسمي|الرسمي فقط)$/i.test(cmd)) { state.officialOnly = true; await notify('🏛️ رسمي فقط: البوت ينشر لحاله بيانات الجهات الرسمية بس (التحالف، واس، الوزارات، الجيش اليمني). الباقي أرسله أنت هنا بـ «+». أرسل «كل الأخبار» للرجوع.', { title: 'STQ' }); continue; }
       if (/^(كل الأخبار|كل الاخبار|الكل)$/i.test(cmd)) { state.officialOnly = false; await notify('🌍 رجع البوت ينشر كل الأخبار.', { title: 'STQ' }); continue; }
+      // «صورة <اسم اللاعب>» or «هدف …» right after a photo without a caption (a forwarded one): that photo is used.
+      const lastPic = state.pendingMedia && state.pendingMedia.pic && Date.now() - state.pendingMedia.at < 15 * MIN ? state.pendingMedia : null;
+      if (/^(صورة|صوره)\s+\S/.test(cmd)) {
+        if (!lastPic) { await notify('📸 أرسل صورة اللاعب واكتب في وصفها «صورة <اسمه>»، أو أرسل الصورة ثم اكتب «صورة <اسمه>».', { title: 'STQ' }); continue; }
+        state.pendingMedia = null;
+        try {
+          const f = require('path').join(require('os').tmpdir(), `player-${Date.now()}.jpg`);
+          await TGB.download(lastPic.file_id, f);
+          const name = cmd.replace(/^(صورة|صوره)\s*/, '').trim();
+          require('./goal').savePlayer(name, f);
+          await notify(`📸 حفظت صورة ${name}. أي «هدف» له تطلع صورته وراه.`, { title: 'STQ' });
+        } catch (e) { await notify(`❌ صورة اللاعب: ${e.message}`, { title: 'STQ - خطأ', priority: 4 }); }
+        continue;
+      }
+      if (/^هدف(\s|$)/.test(cmd) && lastPic) {
+        state.pendingMedia = null;
+        try { const f = require('path').join(require('os').tmpdir(), `player-${Date.now()}.jpg`); await TGB.download(lastPic.file_id, f); await require('./goal').preview(state, cmd, f); } catch (e) { await notify(`❌ فيديو الهدف: ${e.message}`, { title: 'STQ - خطأ', priority: 4 }); }
+        continue;
+      }
       if (/^هدف(\s|$)/.test(cmd)) { try { await require('./goal').preview(state, cmd); } catch (e) { await notify(`❌ فيديو الهدف: ${e.message}`, { title: 'STQ - خطأ', priority: 4 }); } continue; }
       if (/^(معرض|صور|المعرض)(\s|$)/i.test(cmd)) { try { await require('./gallery').preview(state, cmd.replace(/^(معرض|صور|المعرض)\s*/i, '').trim()); } catch (e) { await notify(`❌ منشور الصور: ${e.message}`, { title: 'STQ - خطأ', priority: 4 }); } continue; }
       if (/^(حالة|الحالة|status)$/i.test(cmd)) { await notify((state.paused ? '⏸️ النشر واقف.' : state.review ? '👀 وضع المراجعة شغال.' : '▶️ النشر عادي.') + (offOnly(state) ? '\n🏛️ رسمي فقط.' : '\n🌍 كل الأخبار.'), { title: 'STQ' }); continue; }
