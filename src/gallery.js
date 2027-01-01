@@ -146,14 +146,24 @@ async function onPress(state, id, { dryRun } = {}) {
   await notify(`✅ نشرت منشور الصور: ${g.text}\n${url}`, { title: 'STQ', click: url, approveId: 'del:' + tid, approveLabel: '🗑️ احذف' });
 }
 
-// Once a day at config.gallery.hour, Riyadh time: the preview goes to the owner (posted only when he approves).
+// Several times a day at random times (the owner's choice: not always at 9): config.gallery.times a day
+// (default 3) between 10:00 and 23:00 Riyadh time, drawn afresh each day.
 async function tick(state, opts) {
   const cfg = config.gallery;
   if (!cfg) return;
-  const h = Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Riyadh', hour: '2-digit', hour12: false }).format(new Date()));
   const day = store.today();
-  if (h !== cfg.hour || state.galleryDay === day) return;
-  state.galleryDay = day;
+  const now = new Date();
+  const mins = (d) => { const [h, m] = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Riyadh', hour: '2-digit', minute: '2-digit', hour12: false }).format(d).split(':').map(Number); return h * 60 + m; };
+  if (!state.galleryPlan || state.galleryPlan.day !== day) {
+    const n = cfg.times || 3, from = 10 * 60, to = 23 * 60, slot = (to - from) / n;
+    const at = Array.from({ length: n }, (_, k) => Math.round(from + k * slot + Math.random() * (slot - 20)));
+    state.galleryPlan = { day, at: at.filter((m) => m > mins(now)), done: 0 };
+    console.log('[gallery] today at', at.map((m) => `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`).join(', '));
+    store.save(state);
+  }
+  const p = state.galleryPlan;
+  if (!p.at.length || mins(now) < p.at[0]) return;
+  p.at.shift();
   store.save(state);
   await preview(state, opts);
   store.save(state);
