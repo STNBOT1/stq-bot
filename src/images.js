@@ -81,7 +81,7 @@ async function candidates({ wiki, query, logo }, key) {
   for (const q of String(query || '').split('|').map((x) => x.trim()).filter(Boolean).slice(0, 3)) {
     // An organisation (logo wanted): only files that are logos, never a random photo found by its name
     // (a search for an aid agency returns photos of aid, not the agency).
-    try { for (const t of (await commonsSearch(q)).slice(0, 8)) if (!tries.some((x) => x[0] === t) && (!logo || /logo|emblem|seal|شعار/i.test(t))) tries.push([t, !!logo]); } catch (e) { console.warn('[images] search', q, e.message); }
+    try { for (const t of (await commonsSearch(q)).slice(0, 8)) if (!tries.some((x) => x[0] === t) && (logo ? /logo|emblem|seal|شعار/i.test(t) : !/logo|emblem|seal|icon|badge|banner|poster|flag|coat[_ ]of|map\b|شعار|\.svg|\.png$/i.test(t))) tries.push([t, !!logo]); } catch (e) { console.warn('[images] search', q, e.message); }
   }
   if (tries.length) fs.writeFileSync(meta, JSON.stringify(tries));
   return tries;
