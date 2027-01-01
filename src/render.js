@@ -217,7 +217,7 @@ p{margin:18px 0 0;font-size:${med ? 30 : 38}px;line-height:1.45;font-weight:700;
 .pin{transform:translate(-50%,-100%) translateY(calc((1 - var(--pin))*-80px)) scale(1.6);transform-origin:50% 100%}.ring{width:34px;height:34px;border-width:4px}
 .vband{position:absolute;top:0;bottom:0;right:0;width:96px;background:${P.bg};display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:26px 0;box-sizing:border-box;direction:ltr;z-index:5}
 .vsadu{position:absolute;top:0;right:96px;line-height:0;z-index:5}.vh{writing-mode:vertical-rl;transform:rotate(180deg);font-size:22px;font-weight:700}
-.vband.nb{padding:22px 0 18px}.vband.nb .vbox{border-color:#fff;color:#fff}.vband.nb .vbox span{color:${u ? '#ffd7a8' : P.qLight}!important}.vic{width:56px;height:56px;flex:none;filter:drop-shadow(0 2px 4px rgba(0,0,0,.35))}.vband.nb .vsl b{color:#fff}.vband.nb .vurg{font-size:64px;letter-spacing:2px}.vband.nb .vdi{background:${u ? '#fff' : P.acc}}.vband.nb .vhx{color:rgba(255,255,255,.8)}.vtime{display:flex;flex-direction:column;align-items:center;gap:2px;color:#fff;direction:ltr}.vtime b{font-size:25px;font-weight:900;line-height:1}.vtime span{font-size:15px;font-weight:700;opacity:.85;direction:rtl}.vdot{width:12px;height:12px;border-radius:50%;background:${u ? '#fff' : '#ff3b30'};box-shadow:0 0 0 4px ${u ? 'rgba(255,255,255,.3)' : 'rgba(255,59,48,.3)'};margin-bottom:4px;animation:bl 1s steps(2) infinite}@keyframes bl{50%{opacity:.25}}
+${!PITCH ? '.frame{display:none}' : ''}.vband.nb{padding:22px 0 18px}.vband.nb .vbox{border-color:#fff;color:#fff}.vband.nb .vbox span{color:${u ? '#ffd7a8' : P.qLight}!important}.vic{width:56px;height:56px;flex:none;filter:drop-shadow(0 2px 4px rgba(0,0,0,.35))}.vband.nb .vsl b{color:#fff}.vband.nb .vurg{font-size:64px;letter-spacing:2px}.vband.nb .vdi{background:${u ? '#fff' : P.acc}}.vband.nb .vhx{color:rgba(255,255,255,.8)}.vtime{display:flex;flex-direction:column;align-items:center;gap:2px;color:#fff;direction:ltr}.vtime b{font-size:25px;font-weight:900;line-height:1}.vtime span{font-size:15px;font-weight:700;opacity:.85;direction:rtl}.vdot{width:12px;height:12px;border-radius:50%;background:${u ? '#fff' : '#ff3b30'};box-shadow:0 0 0 4px ${u ? 'rgba(255,255,255,.3)' : 'rgba(255,59,48,.3)'};margin-bottom:4px;animation:bl 1s steps(2) infinite}@keyframes bl{50%{opacity:.25}}
 .vsl{display:flex;align-items:center;gap:16px;white-space:nowrap;direction:rtl}.vsl b{font-size:34px;font-weight:900;color:${P.ink};letter-spacing:.5px}.vdi{width:10px;height:10px;background:${P.acc};transform:rotate(45deg);display:inline-block}.vhx{font-size:19px;font-weight:700;color:${P.sub};display:flex;align-items:center;gap:6px;direction:ltr}.vhx .wx{width:17px;height:17px;transform:rotate(90deg)}
 .vbox{border:3px solid ${P.ink};padding:0 6px 3px;font-size:26px;font-weight:900;line-height:.9}
 .vtag{font-size:24px;font-weight:800;padding:4px 10px;color:${P.bg};background:${u ? P.acc : P.ink}}
@@ -390,6 +390,19 @@ html,body{margin:0;background:transparent;font-family:Cairo}
 .side{justify-content:flex-start;gap:40px}`;
     // The owner's choice: "عاجل" (or "خبر") at the top right, the name comes out of it (animated in videos).
     body = `<div class="sv">${saduV}</div><div class="side">${logo}<span class="vh">${HANDLE}</span></div><div class="head">${tag}</div>`;
+    // The news account: the same band as its cards (colour and icon by kind of story, red with «عاجل» when urgent,
+    // the slogan and the time), so a photo or a video looks like every other post.
+    if (!PITCH) {
+      const K = KIND_BG[it.kind] ? it.kind : 'other', BG = u ? '#c0241b' : KIND_BG[K];
+      const XL = '<svg class="wx" viewBox="0 0 24 24"><path fill="currentColor" d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>';
+      extra += `.side.nb{background:${BG};justify-content:space-between;gap:0;padding:22px 0 18px}.side.nb .box{border-color:#fff;color:#fff}.side.nb .box span{color:${u ? '#ffd7a8' : P.qLight}!important}
+.vic{width:56px;height:56px;flex:none;filter:drop-shadow(0 2px 4px rgba(0,0,0,.35))}.vsl{writing-mode:vertical-rl;transform:rotate(180deg);direction:rtl;display:flex;align-items:center;gap:16px;white-space:nowrap;color:#fff}
+.vsl b{font-size:34px;font-weight:900}.vsl .vurg{font-size:64px;letter-spacing:2px}.vdi{width:10px;height:10px;background:${u ? '#fff' : P.acc};transform:rotate(45deg);display:inline-block}
+.vhx{font-size:19px;font-weight:700;color:rgba(255,255,255,.8);display:flex;align-items:center;gap:6px;direction:ltr}.vhx .wx{width:17px;height:17px;transform:rotate(90deg)}
+.vtime{display:flex;flex-direction:column;align-items:center;color:#fff;direction:ltr}.vtime b{font-size:25px;font-weight:900;line-height:1}
+.vdot{width:12px;height:12px;border-radius:50%;background:${u ? '#fff' : '#ff3b30'};box-shadow:0 0 0 4px ${u ? 'rgba(255,255,255,.3)' : 'rgba(255,59,48,.3)'};margin-bottom:6px}`;
+      body = `<div class="sv">${saduV}</div><div class="side nb">${logo}<svg class="vic" viewBox="0 0 24 24">${KIND_ICON(K, BG)}</svg><span class="vsl">${u ? '<b class="vurg">عاجل</b>' : `<b>${esc(SLOGAN || '')}</b>`}<i class="vdi"></i><span class="vhx">${XL}${HANDLE}</span></span><div class="vtime"><i class="vdot"></i><b>${esc(it.time || riyadhTime())}</b></div></div>${it.place ? `<div class="head"><div class="place">${esc(it.place)}</div></div>` : ''}`;
+    }
   } else if (st === 'd') { // TV corner bug: logo top-left, label bottom-right, thin sadu at the bottom
     extra = `.head{bottom:70px;right:34px}.brand{top:30px;left:30px;background:rgba(236,220,195,.92);padding:6px 12px}`;
     body = `<div class="brand">${logo}<span class="h">${HANDLE}</span></div><div class="head">${tag}</div><div class="bot">${sadu(1280, 40)}</div>`;
@@ -411,7 +424,7 @@ html,body{margin:0;background:transparent;font-family:Cairo}
     body += `<div class="vbug"><span class="b">ST<i>Q.</i></span><svg viewBox="0 0 24 24"><path fill="currentColor" d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg><span>${HANDLE}</span></div>`;
   }
   return `<!DOCTYPE html><html><head><meta charset="utf-8"><style>${css}
-${extra}</style></head><body><div class="c" id="c">${body}${u && st !== 'b' ? '<div class="frame"></div>' : ''}</div></body></html>`;
+${extra}</style></head><body><div class="c" id="c">${body}${u && st !== 'b' && (PITCH || st !== 'c') ? '<div class="frame"></div>' : ''}</div></body></html>`;
 }
 
 // Transparent PNG with our frame, to lay over a photo or video.

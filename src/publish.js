@@ -159,13 +159,14 @@ async function publishStory(story, { dryRun, makeVideo }) {
       }
       card.visual = 'people'; card.link = '';
       card.peopleImgs = [{ name: story.logo.name, file, credit: '', logo: true }];
-      card.layout = ''; // the owner's choice: logo cards (official statements) keep the first design, with the headline
+      // (Jan 2027 the owner moved these to the new design too: the photo or logo big, the band by kind of story.)
     } catch (e) {
       console.warn('[publish] logo failed:', e.message);
     }
   }
   // A Saudi official statement with nothing to show: the first design, with the statement's headline.
-  if (story.statementCard) card.layout = '';
+  // A Saudi official statement with nothing to show keeps the first design (a headline, there is no picture).
+  if (story.statementCard && !card.peopleImgs) card.layout = '';
   // Weather (rain, floods, dust, snow...) in a Saudi city or region (the owner's order): the label is the city and the
   // picture is that city.
   {
