@@ -269,12 +269,9 @@ async function publishStory(story, { dryRun, makeVideo }) {
   if (card.visual === 'flag' && !story.statementCard && config.textWhenNoPicture !== false) {
     // The owner's choice (reach): words-only posts get little reach; only urgent news, a thread update
     // or a Saudi/coalition official statement goes out without a picture.
-    // It used to be dropped (the owner lost the Taiz mosque shelling this way, Jan 2027): now our own headline
-    // card carries it (headline, place, band), so no news is lost for want of a photo.
-    if (config.textOnlyUrgentOnly && !story.urgent && !story.threadOf && !['coalition', 'saudi_government'].includes(story.speaker)) {
-      console.log('[publish] no picture: our headline card:', firstLine);
-      card.layout = ''; card.iso = ''; card.iso2 = ''; card.visual = '';
-    } else {
+    // It used to be dropped (the owner lost the Taiz mosque shelling this way, Jan 2027). The owner's choice: no
+    // picture → the tweet goes out as words only, no card.
+    {
     if (dryRun) {
       await notify(`🧪 تجربة (ما نشرت) - نص فقط بدون صورة: ${firstLine}\n\n${story.tweet}`, { title: 'STQ - تجربة' });
       return { tweetId: null, url: null, dir };
