@@ -89,7 +89,10 @@ const SA_CITIES = [['الرياض', 'Riyadh'], ['جدة', 'Jeddah'], ['مكة ا
   ['القصيم', 'Al-Qassim Province'], ['الجوف', 'Al-Jawf Province'], ['سكاكا', 'Sakakah'], ['عرعر', 'Arar, Saudi Arabia'],
   ['ينبع', 'Yanbu'], ['العلا', 'AlUla'], ['الجبيل', 'Jubail'], ['حفر الباطن', 'Hafar Al-Batin'], ['القريات', 'Al Qurayyat'],
   ['عسير', 'Asir Province'], ['النماص', 'Al Namas'], ['بيشة', 'Bisha'], ['القنفذة', 'Al Qunfudhah'], ['رابغ', 'Rabigh'],
-  ['المنطقة الشرقية', 'Eastern Province, Saudi Arabia'], ['الشرقية', 'Eastern Province, Saudi Arabia'], ['السعودية', 'Riyadh']];
+  ['المنطقة الشرقية', 'Eastern Province, Saudi Arabia'], ['الشرقية', 'Eastern Province, Saudi Arabia'],
+  ['شرورة', 'Sharurah'], ['الخرج', 'Al-Kharj'], ['المجمعة', 'Al Majma\'ah'], ['الزلفي', 'Az Zulfi'], ['وادي الدواسر', 'Wadi ad-Dawasir'], ['الدوادمي', 'Dawadmi'],
+  ['رفحاء', 'Rafha'], ['طريف', 'Turaif'], ['تيماء', 'Tayma'], ['الوجه', 'Al Wajh'], ['أملج', 'Umluj'], ['املج', 'Umluj'], ['صبيا', 'Sabya'], ['محايل', 'Muhayil'],
+  ['السعودية', '']]; // the country alone: a rain or sky photo, never Riyadh's skyline for another town's weather
 
 // Football: a line of hashtags always ends the post (the editor once put a proverb after them).
 function tagsLast(t) {
@@ -169,9 +172,12 @@ async function publishStory(story, { dryRun, makeVideo }) {
     const hay = `${story.tweet || ''} ${story.summary || ''} ${card.headline || ''}`;
     if (/أمطار|امطار|مطر|سيول|غبار|عاصفة|عواصف|ثلوج|برد|ضباب|الأرصاد|الارصاد|حالة مطرية|رياح|صواعق|تقلبات جوية/.test(hay) && !story.media && !story.logo) {
       const city = SA_CITIES.find(([ar]) => new RegExp(`(^|[\\s#،,.:|(«"]|[وبل])${ar}(?=$|[\\s،,.:|)»"])`, 'u').test(hay));
-      if (city) {
+      if (city && !city[1]) {
+        card.visual = 'image'; delete card.peopleImgs;
+        card.image = { label: '', wiki: '', query: 'rain clouds desert | storm clouds sky | heavy rain street', need: 'rain, clouds or a stormy sky; no city skyline, no building' };
+      } else if (city) {
         card.place = city[0]; card.visual = 'image'; delete card.peopleImgs;
-        card.image = { label: city[0], wiki: city[1], query: `${city[1]} skyline panorama | ${city[1]} aerial view city | ${city[1]} landmark`,
+        card.image = { label: '', wiki: city[1], query: `${city[1]} skyline panorama | ${city[1]} aerial view city | ${city[1]} landmark`,
           need: 'a WIDE view of the whole city: its skyline, a famous landmark or its landscape; NOT one ordinary building, office, shop, street corner or sign' };
       }
     }
@@ -210,7 +216,7 @@ async function publishStory(story, { dryRun, makeVideo }) {
     const verify = config.checkPictures === false ? null
       : (file, name) => checkPicture(file, { subject, story: story.summary || firstLine, name, place: card.place }, config.model);
     const got = await topicImage(im, { verify, tag: (im.label || '').replace(/[^\w\u0600-\u06FF]+/g, '_').slice(0, 40) }).catch((e) => { console.warn('[publish] topic image failed:', e.message); return null; });
-    if (got) card.peopleImgs = [{ name: im.label || card.place || '', file: got.file, credit: got.credit, logo: got.logo }];
+    if (got) card.peopleImgs = [{ name: im.label && im.label !== card.place ? im.label : '', file: got.file, credit: got.credit, logo: got.logo }];
     else card.visual = 'flag';
   }
   if (card.visual === 'people' && !card.peopleImgs) {
@@ -223,7 +229,7 @@ async function publishStory(story, { dryRun, makeVideo }) {
       const verify = config.checkPictures === false ? null
         : (file, name) => checkPicture(file, { subject: [im.label, im.wiki, im.query].filter(Boolean).join(' / '), story: story.summary || firstLine, name, place: card.place }, config.model);
       const got = await topicImage(im, { verify, tag: (im.label || '').replace(/[^\w\u0600-\u06FF]+/g, '_').slice(0, 40) }).catch(() => null);
-      if (got) { card.visual = 'image'; card.peopleImgs = [{ name: im.label || card.place || '', file: got.file, credit: got.credit, logo: got.logo }]; }
+      if (got) { card.visual = 'image'; card.peopleImgs = [{ name: im.label && im.label !== card.place ? im.label : '', file: got.file, credit: got.credit, logo: got.logo }]; }
     }
     if (!card.peopleImgs.length) card.visual = 'flag'; // no free photo: flag instead of a map
   }
