@@ -129,7 +129,7 @@
       "google": true
     }
   ],
-  "xEverySeconds": 30,
+  "xEverySeconds": 60,
   "xAccounts": [
     {
       "username": "CJFCSpox",
@@ -182,6 +182,8 @@
   "clipSearch": true,
   "autoClips": true,
   "autoClipMinScore": 3,
+  "clipUrgentOnly": true,
+  "clipRetries": 1,
   "clipAccounts": [
     "taha_saleh_taiz:ye"
   ],

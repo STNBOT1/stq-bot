@@ -395,7 +395,7 @@ function dayMedia(state, story, r) {
 function scheduleClipRetry(state, story, replyTo, hours) {
   // Videos often appear a little later: look again after 15 and 45 minutes.
   const tries = (story._clipTries || 0) + 1;
-  if (tries > 3) return;
+  if (tries > (config.clipRetries ?? 3)) return;
   // A live goal: its video is on the Telegram channels within minutes, so look again soon.
   const waits = story.live ? [3, 7, 15] : [15, 30, 75];
   state.clipRetry = (state.clipRetry || []).concat({ at: Date.now() + waits[tries - 1] * MIN, story: { ...story, _clipTries: tries }, replyTo, hours });
@@ -415,6 +415,13 @@ function recentPublished(state) {
 async function suggestClips(state, story, replyTo, hours = 6) {
   if (!config.clipSearch) return;
   if (!story.clip_query) { console.log('[clips] no clip search for:', story.summary); return; }
+  // Saving X credit (the owner's order, Jan 2027): every clip search is billed per post, picture and user it returns
+  // (about $0.15 a search), and a story with no clip was searched up to 4 times. Automatic searches now only for
+  // urgent news; the owner's own requests (_manual) always search.
+  if (config.clipUrgentOnly && !story.urgent && !story._manual && !story.live && config.editor !== 'sport') {
+    console.log('[clips] not urgent, no search (saving X credit):', story.summary);
+    return;
+  }
   // Attacks on or interceptions over Saudi Arabia: no clip search at all (old or enemy footage is too risky here).
   if (config.editor !== 'sport' && ((story.card && story.card.iso) === 'sa' || /السعودية|الرياض|جدة|أرامكو|ارامكو|aramco|saudi/i.test(story.tweet + ' ' + story.clip_query))) {
     console.log('[clips] Saudi story, no clips:', story.summary);
@@ -1012,8 +1019,8 @@ async function clipRequest(state, req) {
   }
   console.log(`[clipreq] ${req.tweetId} "${req.query}"`);
   const before = (state.clips || []).length;
-  await suggestClips(state, story, req.tweetId, 24);
-  if ((state.clips || []).length === before) await notify(`⚠️ ما لقيت مقاطع أو صور نظيفة لـ: ${req.query}\nبعيد البحث بعد 15 و45 دقيقة.`, { title: 'STQ' });
+  await suggestClips(state, { ...story, _manual: true }, req.tweetId, 24);
+  if ((state.clips || []).length === before) await notify(`⚠️ ما لقيت مقاطع أو صور نظيفة لـ: ${req.query}\nبعيد البحث بعد 15 دقيقة.`, { title: 'STQ' });
 }
 
 // The owner asked to (re)publish a story: `node src/redo.js "words"` leaves data/redo.json for the running bot.
