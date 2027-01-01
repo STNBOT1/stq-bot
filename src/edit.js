@@ -11,7 +11,8 @@ const config = require('./config');
 
 const DIR = path.join(__dirname, '..', 'data', 'edit');
 const FONT = 'file://' + path.join(__dirname, '..', 'assets', 'Cairo.ttf');
-const W = 1280, H = 720, FPS = 30;
+// Vertical 4:5: most clips people share from a match are vertical; wide ones sit on a blurred copy of themselves.
+const W = 1080, H = 1350, FPS = 30;
 const MAX_SECS = 135; // X takes up to 140 s a video
 
 const run = (args) => execFileSync(ffmpeg, ['-loglevel', 'error', '-y', ...args], { stdio: ['ignore', 'ignore', 'pipe'], timeout: 600000 });
@@ -43,9 +44,9 @@ async function titleCard(file, title, sub) {
 .y{right:0;background:linear-gradient(90deg,transparent,#f5c400cc);animation:r 2.5s cubic-bezier(.2,1,.3,1)}
 .b{left:0;background:linear-gradient(270deg,transparent,#1656e0cc);animation:l 2.5s cubic-bezier(.2,1,.3,1)}
 @keyframes r{0%{transform:translateX(100%)}30%{transform:none}}@keyframes l{0%{transform:translateX(-100%)}30%{transform:none}}
-.t{position:absolute;top:210px;left:0;right:0;text-align:center;direction:rtl;font-size:150px;font-weight:1000;text-shadow:0 10px 50px #000;animation:t 2.5s cubic-bezier(.2,1.4,.4,1)}
+.t{position:absolute;top:36%;left:0;right:0;text-align:center;direction:rtl;font-size:150px;font-weight:1000;text-shadow:0 10px 50px #000;animation:t 2.5s cubic-bezier(.2,1.4,.4,1)}
 @keyframes t{0%,20%{transform:scale(2.4);opacity:0}40%{transform:none;opacity:1}100%{transform:scale(1.05)}}
-.s{position:absolute;top:430px;left:0;right:0;text-align:center;direction:rtl;font-size:52px;font-weight:800;opacity:.95;animation:s 2.5s ease-out}
+.s{position:absolute;top:55%;left:0;right:0;text-align:center;direction:rtl;font-size:52px;font-weight:800;opacity:.95;animation:s 2.5s ease-out}
 @keyframes s{0%,40%{transform:translateY(30px);opacity:0}55%{transform:none;opacity:.95}}
 .f{position:absolute;inset:0;background:#fff;animation:f 2.5s linear}@keyframes f{0%,33%{opacity:0}36%{opacity:.8}50%,100%{opacity:0}}
 .bug{position:absolute;bottom:26px;left:30px;font-family:Inter,sans-serif;font-size:24px;font-weight:800;display:flex;gap:8px;align-items:center}
