@@ -12,6 +12,14 @@ const R = require('./render');
 const client = new Anthropic({ apiKey: (process.env.ANTHROPIC_API_KEY || '').trim() });
 const esc = (s) => String(s || '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
+// The news account (no pitch theme): its purple sport band (logo, ball, slogan, handle), like its other cards.
+const NEWS = config.brand.theme !== 'pitch';
+const BAND = () => NEWS
+  ? `<div class="band nb"><div class="nbox">ST<span>Q.</span></div><svg width="58" height="58" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5" fill="#fff"/><path fill="#333" d="M12 7.2l3.3 2.4-1.3 3.9h-4l-1.3-3.9zM12 2.6v3.1M21 9.4l-2.9 1M18 19.6l-1.9-2.5M6 19.6l1.9-2.5M3 9.4l2.9 1" stroke="#333" stroke-width="1.3"/></svg><span class="nsl"><b>ما نجنبك شي.</b><i></i><span>${esc(R.HANDLE)}</span></span></div>`
+  : `<div class="band">${R.logoHtml(26)}<span class="h">${esc(R.HANDLE)}</span></div>`;
+const NEWS_CSS = `.band.nb{background:#4a2377!important;border-left:8px solid #2b1446!important;gap:34px!important}.nbox{border:3px solid #fff;color:#fff;padding:0 6px 3px;font-size:30px;font-weight:900;line-height:.9;direction:ltr}.nbox span{color:#ff6b5e}
+.nsl{writing-mode:vertical-rl;transform:rotate(180deg);direction:rtl;display:flex;align-items:center;gap:16px;white-space:nowrap;color:#fff}.nsl b{font-size:38px;font-weight:900}.nsl i{width:10px;height:10px;background:#ff6b5e;transform:rotate(45deg)}.nsl span{font-size:20px;font-weight:700;opacity:.8;direction:ltr}`;
+
 async function grab(u, dir, name) {
   if (!u) return '';
   try {
@@ -59,8 +67,8 @@ async function make(m, outDir) {
 <div class="tag">${esc(w.tag)}</div><div class="comp">${esc(w.comp_ar)}</div>
 <div class="row">${side(hl, w.home_ar)}<div class="vs">VS</div>${side(al, w.away_ar)}</div>
 <div class="q">مين بياخذها؟</div><div class="time">⏰ ${esc(m.timeText)} بتوقيت السعودية</div>
-<div class="band">${R.logoHtml(26)}<span class="h">${esc(R.HANDLE)}</span></div>`;
-  const css = `${R.LOGO_CSS}
+${BAND()}`;
+  const css = `${R.LOGO_CSS}${NEWS ? NEWS_CSS : ''}
 #c{background:#2f6b34}.pitch{position:absolute;left:0;top:0;width:1144px;height:720px;background:repeating-linear-gradient(90deg,#2f6b34 0 143px,#357a3a 143px 286px)}
 .pitch svg{opacity:.35!important}.pitch svg *{stroke:#f3ead8!important}
 .band{position:absolute;right:0;top:0;width:136px;height:720px;background:${P.bg};border-left:8px solid ${P.ink};display:flex;flex-direction:column;align-items:center;padding-top:24px;gap:30px;box-sizing:border-box}
@@ -121,8 +129,8 @@ async function scoreCard(d, outDir) {
   const body = `<div class="pitch">${R.pitchSvg(1144, 720)}</div>
 <div class="tag">${esc(d.label)}</div><div class="comp">${esc(d.comp_ar)}</div>
 <div class="row">${side(hl, d.home_ar, d.scorers_home)}<div class="mid"><div class="score"><span>${d.hs}</span><i>-</i><span>${d.as}</span></div>${d.pens ? `<div class="pens">ركلات الترجيح ${d.pens.home} - ${d.pens.away}</div>` : ''}</div>${side(al, d.away_ar, d.scorers_away)}</div>
-<div class="band">${R.logoHtml(26)}<span class="h">${esc(R.HANDLE)}</span></div>`;
-  const css = `${R.LOGO_CSS}
+${BAND()}`;
+  const css = `${R.LOGO_CSS}${NEWS ? NEWS_CSS : ''}
 #c{background:#2f6b34}.pitch{position:absolute;left:0;top:0;width:1144px;height:720px;background:repeating-linear-gradient(90deg,#2f6b34 0 143px,#357a3a 143px 286px)}
 .pitch svg{opacity:.35!important}.pitch svg *{stroke:#f3ead8!important}
 .band{position:absolute;right:0;top:0;width:136px;height:720px;background:${P.bg};border-left:8px solid ${P.ink};display:flex;flex-direction:column;align-items:center;padding-top:24px;gap:30px;box-sizing:border-box}
