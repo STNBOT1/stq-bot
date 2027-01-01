@@ -183,6 +183,7 @@ async function accountPosts(username, sinceId, { max = 5, hours, media: withMedi
   const posts = ((tl.data && tl.data.data) || []).filter((p) => !p.in_reply_to_user_id || p.in_reply_to_user_id === id);
   cost.xRead(posts.length, 'timeline');
   cost.xRead((((tl.data && tl.data.includes) || {}).media || []).length, 'extra');
+  cost.account(username, posts.length + ((((tl.data && tl.data.includes) || {}).media || []).length));
   const media = new Map((((tl.data && tl.data.includes) || {}).media || []).map((m) => [m.media_key, m]));
   for (const p of posts) {
     const keys = (p.attachments && p.attachments.media_keys) || [];

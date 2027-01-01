@@ -66,6 +66,8 @@ function claude(usage, what = 'brain') {
 }
 const xRead = (n, what = 'timeline') => n && add({ xRead: n, [`read_${what}`]: n });
 const xPost = (n = 1) => add({ xPost: n });
+// Posts + pictures read from each X account, to see which account costs the most.
+const account = (user, n) => n && add({ [`acct_${user}`]: n });
 const xLookup = (n = 1) => add({ xLookup: n });
 
 function dollars(d, p = prices()) {
@@ -85,6 +87,8 @@ function report(key) {
   return [
     `💰 تكلفة ${key} (تقريبية): ${f(c.total)}`,
     `• X: ${f(c.xUsd)} — قراءة ${d.xRead || 0} تغريدة (حسابات ${d.read_timeline || 0}، بحث مقاطع ${d.read_search || 0}، صور ومستخدمين ${d.read_extra || 0})، نشر ${d.xPost || 0}`,
+    ...(() => { const p = prices(); const top = Object.entries(d).filter(([k]) => k.startsWith('acct_')).sort((a, b) => b[1] - a[1]);
+      return top.length ? [`• حسابات X الأغلى: ${top.map(([k, v]) => `@${k.slice(5)} ${v} (${f(v * p.xRead)})`).join('، ')}`] : []; })(),
     `• Claude: ${f(c.claudeUsd)} — ${d.claudeCalls || 0} استدعاء (أخبار ${d.calls_brain || 0}، فحص مقاطع ${d.calls_clips || 0})`,
     `• السيرفر: ${f(c.serverUsd)}`,
     `• هذا الشهر حتى الآن: ${f(monthTotal(key.slice(0, 7)))}`,
@@ -135,7 +139,7 @@ function setCredit(amount) {
   save(db);
 }
 
-module.exports = { claude, xRead, xPost, xLookup, dailyReport, report, dayKey, creditCheck };
+module.exports = { account, claude, xRead, xPost, xLookup, dailyReport, report, dayKey, creditCheck };
 
 if (require.main === module && process.argv[2] === 'credit') {
   const a = Number(process.argv[3]);
