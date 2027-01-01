@@ -81,7 +81,7 @@ async function looksRight(file, subject, isPerson) {
       { type: 'text', text: `A Saudi news account wants to share this picture in a set titled «${subject}».
 photo: true only for a real, unedited photograph (false for a caricature, cartoon, drawing, painting, AI image, meme, edited or exaggerated face).
 respectful: false if it mocks or belittles anyone, shows something indecent or gory, or puts a leader of Iran, the Houthis, Hezbollah or a hostile group beside the subject.
-fits: ${isPerson ? 'true only if that person is clearly in the photo as a main subject (not a building, a place or a crowd named after him).' : 'true only if the photo clearly shows that subject, beautiful enough to share.'}
+fits: ${isPerson ? 'true only if that person (or that club: its players, stadium, fans or badge) is clearly the main subject (not a street, building or crowd merely named after him), sharp and well lit.' : 'true only if the photo clearly shows that subject AND is striking: the kind of artistic photo people share on X (strong light, golden hour or night, fog, clean composition, rich colour, close details). A plain, dull or snapshot-like documentary photo is false.'}
 why: one short English line.` }] }] });
   require('./cost').claude(r.usage, 'gallery');
   const j = JSON.parse(r.content.filter((b) => b.type === 'text').map((b) => b.text).join(''));
@@ -90,12 +90,25 @@ why: one short English line.` }] }] });
 }
 
 // Our mark top-left and the photographer's credit bottom-right, on a 4:5 picture (two side by side fill the post).
-async function stamp(file, credit, out) {
+// Unsplash: artistic, free-licence photos (the owner wants the look of photographers' posts on X). Only with
+// UNSPLASH_ACCESS_KEY in .env (a free key); each photo used is reported to Unsplash as their rules ask, and the
+// photographer is credited. Places and things only: Unsplash has no news photos of people or clubs.
+async function unsplash(q, used) {
+  const key = (process.env.UNSPLASH_ACCESS_KEY || '').trim();
+  if (!key) return [];
+  const r = await fetch(`https://api.unsplash.com/search/photos?per_page=30&orientation=portrait&content_filter=high&query=${encodeURIComponent(q)}`, { headers: { Authorization: `Client-ID ${key}` }, signal: AbortSignal.timeout(30000) });
+  if (!r.ok) throw new Error('unsplash ' + r.status);
+  return ((await r.json()).results || []).filter((p) => !used['us:' + p.id] && (p.likes || 0) >= 5).map((p) => ({
+    title: 'us:' + p.id, url: p.urls.raw + '&w=1600&fm=jpg&q=85', credit: `${p.user.name} · Unsplash`, ping: p.links.download_location, key,
+  }));
+}
+
+async function stamp(file, credit, out, { fill = false } = {}) {
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const src = require('url').pathToFileURL(file).href;
   const body = `<img class="bg" src="${src}"><img class="ph" src="${src}"><div class="bug"><span class="bx">ST<b>Q.</b></span> ${esc(R.HANDLE)}</div>`;
   const css = `.bg{position:absolute;inset:-40px;width:calc(100% + 80px);height:calc(100% + 80px);object-fit:cover;filter:blur(28px) brightness(.7)}
-.ph{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+${fill ? '.ph{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}' : '.ph{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}'}
 .bug{position:absolute;top:22px;left:22px;direction:ltr;color:#fff;font-size:26px;font-weight:800;text-shadow:0 1px 4px rgba(0,0,0,.7);display:flex;align-items:center;gap:8px}
 .bx{border:3px solid #fff;padding:0 6px 3px;font-weight:900;line-height:.95}.bx b{color:#ff6b5e}
 .cr{position:absolute;right:14px;bottom:12px;direction:ltr;color:#fff;font-size:17px;font-weight:600;background:rgba(0,0,0,.45);padding:2px 10px 4px;border-radius:4px}`;
@@ -119,14 +132,14 @@ async function themeFor(topic) {
   const client = new Anthropic({ apiKey: (process.env.ANTHROPIC_API_KEY || '').trim() });
   // The text comes after the model's thinking block: read the text blocks, with a fixed JSON shape.
   const r = await client.messages.create({ model: config.model, max_tokens: 2000,
-    output_config: { effort: 'low', format: { type: 'json_schema', schema: { type: 'object', properties: { q: { type: 'array', items: { type: 'string' } }, old: { type: 'boolean' }, title: { type: 'string' } }, required: ['q', 'old', 'title'], additionalProperties: false } } },
+    output_config: { effort: 'low', format: { type: 'json_schema', schema: { type: 'object', properties: { q: { type: 'array', items: { type: 'string' } }, old: { type: 'boolean' }, person: { type: 'boolean' }, title: { type: 'string' } }, required: ['q', 'old', 'person', 'title'], additionalProperties: false } } },
     messages: [{ role: 'user', content:
-    `A Saudi news account wants real photographs of: «${topic}». Give 4 short English search queries for Wikimedia Commons that find photos of exactly that (a person: their common English names, e.g. "King Abdullah bin Abdulaziz", "Abdullah of Saudi Arabia"). old = true for a person or a historical subject (old photos allowed). title = a short Arabic title with 1-2 emoji.` }] });
+    `A Saudi news account wants real photographs of: «${topic}». Give 4 short English search queries for Wikimedia Commons that find photos of exactly that (a person: their common English names, e.g. "King Abdullah bin Abdulaziz", "Abdullah of Saudi Arabia"). old = true for a person or a historical subject (old photos allowed). person = true for a person, a club or a team (photos of him or of its players, stadium and fans), false for a place or a thing. For a club, queries like "<club English name> players", "<club> stadium", "<club> fans". title = a short Arabic title with 1-2 emoji.` }] });
   require('./cost').claude(r.usage, 'gallery');
   const txt = r.content.filter((b) => b.type === 'text').map((b) => b.text).join('');
   let t;
-  try { t = JSON.parse(txt); } catch { t = { q: [topic], old: true, title: topic }; }
-  return { title: t.title || topic, q: (t.q || []).slice(0, 4), old: !!t.old };
+  try { t = JSON.parse(txt); } catch { t = { q: [topic], old: true, person: true, title: topic }; }
+  return { title: t.title || topic, q: (t.q || []).slice(0, 4), old: !!t.old, person: t.person ?? !!t.old };
 }
 
 async function make(state, n = 4, topic = '') {
@@ -138,20 +151,28 @@ async function make(state, n = 4, topic = '') {
   for (const q of [...t.q].sort(() => Math.random() - 0.5)) {
     if (cands.length >= n * 3) break;
     try {
-      for (const x of (await find(q, state.galleryUsed, { old: t.old })).sort(() => Math.random() - 0.5)) if (!cands.some((p) => p.title === x.title)) cands.push({ ...x, theme: t.title });
+      const person = t.person ?? !!t.old;
+      let got = [];
+      if (!person) { try { got = await unsplash(q, state.galleryUsed); } catch (e) { console.warn('[gallery]', e.message); } }
+      if (!person && got.length < n) { try { got = got.concat(await find(q + ' incategory:"Quality images"', state.galleryUsed, { old: t.old })); } catch {} await wait(1500); }
+      if (got.length < n) got = got.concat(await find(q, state.galleryUsed, { old: t.old }));
+      for (const x of got) if (!cands.some((p) => p.title === x.title)) cands.push({ ...x, theme: t.title });
     } catch (e) { console.warn('[gallery]', q, e.message); }
     await wait(1500); // gently: one search at a time
   }
   // Download and look at each one until there are n good photos (at most 3n looks).
   const picks = [];
-  for (const [k, c] of cands.slice(0, n * 3).entries()) {
+  for (const [k, c] of cands.slice(0, n * 3).sort(() => Math.random() - 0.5).entries()) {
     if (picks.length >= n) break;
     try {
       const r = await fetch(c.url, { headers: UA, signal: AbortSignal.timeout(60000) });
       if (!r.ok) continue;
       const raw = path.join(DIR, `cand${k}.jpg`);
       fs.writeFileSync(raw, Buffer.from(await r.arrayBuffer()));
-      if (await looksRight(raw, t.title, t.person ?? !!t.old)) picks.push({ ...c, raw });
+      if (await looksRight(raw, t.title, t.person ?? !!t.old)) {
+        picks.push({ ...c, raw });
+        if (c.ping) fetch(c.ping, { headers: { Authorization: `Client-ID ${c.key}` } }).catch(() => {});
+      }
       else state.galleryUsed[c.title] = Date.now(); // never again
     } catch (e) { console.warn('[gallery] check', e.message); }
   }
@@ -159,7 +180,7 @@ async function make(state, n = 4, topic = '') {
   const files = [];
   for (const [n, c] of picks.entries()) {
     const raw = c.raw;
-    files.push({ file: await stamp(raw, c.credit, path.join(DIR, `photo${n}.png`)), alt: `${c.theme.replace(/[^\p{L}\p{N}\s]/gu, '').trim()} — 📷 ${c.credit}` });
+    files.push({ file: await stamp(raw, c.credit, path.join(DIR, `photo${n}.png`), { fill: !(t.person ?? !!t.old) }), alt: `${c.theme.replace(/[^\p{L}\p{N}\s]/gu, '').trim()} — 📷 ${c.credit}` });
   }
   if (files.length < 2) return null;
   const titles = [...new Set(picks.map((p) => p.theme))];
