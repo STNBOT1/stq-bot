@@ -15,7 +15,9 @@ const API = 'https://commons.wikimedia.org/w/api.php?action=query&format=json&fo
 const UA = { 'User-Agent': 'STQ-news-bot/1.1 (https://x.com/STQ_sa; news cards, free-licence photos only) node-fetch' }; // Wikimedia asks bots for a contact: generic agents get 429
 const FREE = /^(public domain|pd|cc0|cc[- ]by(-sa)?[- ]?\d|cc by(-sa)? \d|attribution)/i;
 const NOT_PHOTO = /map|logo|flag|diagram|chart|plan\b|drawing|painting|illustrat|poster|stamp|coin|banknote|\bai\b|generated|render|sketch|screenshot/i;
-const ART_CAT = /ai[- ]generated|paintings?|artworks?|drawings?|illustrations?|maps?\b|logos?|digital art|renders?/i;
+const ART_CAT = /ai[- ]generated|paintings?|artworks?|drawings?|illustrations?|maps?\b|logos?|digital art|renders?|caricatur|cartoon|satir|parod|memes?|comic|photoshop|manipulated|collage/i;
+// Artists whose files are caricatures or edited pictures, never photographs (a caricature of King Abdullah went out).
+const NOT_PHOTOGRAPHER = /donkeyhotey|caricatur|cartoon/i;
 const clean = (h) => String(h || '').replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
 const DIR = path.join(__dirname, '..', 'data', 'gallery');
 
@@ -29,7 +31,7 @@ const THEMES = () => (config.gallery && config.gallery.themes) || [
   { title: 'حافة العالم 🏞️🇸🇦', q: ['Edge of the World Riyadh', 'Tuwaiq escarpment'] },
   { title: 'رمال الربع الخالي 🐪🇸🇦', q: ['Rub al Khali dunes', 'Empty Quarter desert', 'sand dunes Saudi Arabia'] },
   { title: 'ملوك المملكة العربية السعودية 🇸🇦', q: ['King Abdulaziz Ibn Saud photograph', 'King Faisal of Saudi Arabia', 'King Fahd of Saudi Arabia', 'King Abdullah of Saudi Arabia', 'King Salman bin Abdulaziz', 'King Khalid of Saudi Arabia', 'King Saud bin Abdulaziz'], old: true, ordered: true },
-  { title: 'من تاريخ المملكة 📜🇸🇦', q: ['Riyadh 1950s', 'Jeddah old photograph', 'Masmak fort', 'Saudi Arabia 1940s', 'Dhahran 1940s'], old: true },
+  { title: 'من تاريخ المملكة 📜🇸🇦', q: ['Riyadh 1950s', 'Jeddah old photograph', 'Masmak fort', 'Saudi Arabia 1940s', 'Dhahran 1940s'], old: true, person: false },
   { title: 'جدة التاريخية 🏘️🇸🇦', q: ['Al-Balad Jeddah', 'Historic Jeddah houses', 'Nassif House Jeddah'] },
   { title: 'الحرمين الشريفين 🕋🇸🇦', q: ['Masjid al-Haram', 'Prophet\'s Mosque Medina', 'Kaaba'] },
 ];
@@ -53,18 +55,47 @@ async function find(q, used, { old } = {}) {
     const em = i.extmetadata || {};
     const lic = clean(em.LicenseShortName && em.LicenseShortName.value);
     const cats = clean(em.Categories && em.Categories.value);
-    if (!FREE.test(lic) || /non-free|fair use/i.test(lic) || ART_CAT.test(cats)) return null;
+    if (!FREE.test(lic) || /non-free|fair use/i.test(lic) || ART_CAT.test(cats) || ART_CAT.test(p.title)) return null;
+    if (NOT_PHOTOGRAPHER.test(clean(em.Artist && em.Artist.value)) || ART_CAT.test(clean(em.ImageDescription && em.ImageDescription.value))) return null;
     if (!old && !(em.DateTimeOriginal && em.DateTimeOriginal.value)) return null; // taken by a camera (old photos: scans)
     if (old ? (i.width || 0) < 600 : ((i.width || 0) < 1600 || (i.height || 0) < 1000)) return null;
     return { title: p.title, url: i.thumburl || i.url, credit: `${clean(em.Artist && em.Artist.value).slice(0, 40) || 'Wikimedia Commons'} · ${lic}` };
   }).filter(Boolean);
 }
 
+// Every photo is looked at before it is sent (the owner's order after a caricature of King Abdullah and a photo of
+// palm trees came in his set): a real photograph, respectful, and clearly showing the subject.
+async function looksRight(file, subject, isPerson) {
+  const { execFileSync } = require('child_process');
+  const ffmpeg = require('ffmpeg-static');
+  const jpg = file.replace(/\.\w+$/, '') + '.chk.jpg';
+  execFileSync(ffmpeg, ['-loglevel', 'error', '-y', '-i', file, '-vf', 'scale=640:-2', '-frames:v', '1', '-q:v', '5', jpg]);
+  const data = fs.readFileSync(jpg).toString('base64');
+  fs.rmSync(jpg, { force: true });
+  const Anthropic = require('@anthropic-ai/sdk');
+  const client = new Anthropic({ apiKey: (process.env.ANTHROPIC_API_KEY || '').trim() });
+  const r = await client.messages.create({ model: config.model, max_tokens: 1500,
+    output_config: { effort: 'low', format: { type: 'json_schema', schema: { type: 'object', properties: { photo: { type: 'boolean' }, respectful: { type: 'boolean' }, fits: { type: 'boolean' }, why: { type: 'string' } }, required: ['photo', 'respectful', 'fits', 'why'], additionalProperties: false } } },
+    messages: [{ role: 'user', content: [
+      { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data } },
+      { type: 'text', text: `A Saudi news account wants to share this picture in a set titled «${subject}».
+photo: true only for a real, unedited photograph (false for a caricature, cartoon, drawing, painting, AI image, meme, edited or exaggerated face).
+respectful: false if it mocks or belittles anyone, or shows something indecent or gory.
+fits: ${isPerson ? 'true only if that person is clearly in the photo as a main subject (not a building, a place or a crowd named after him).' : 'true only if the photo clearly shows that subject, beautiful enough to share.'}
+why: one short English line.` }] }] });
+  require('./cost').claude(r.usage, 'gallery');
+  const j = JSON.parse(r.content.filter((b) => b.type === 'text').map((b) => b.text).join(''));
+  if (!(j.photo && j.respectful && j.fits)) console.log('[gallery] rejected:', j.why);
+  return j.photo && j.respectful && j.fits;
+}
+
 // Our mark top-left and the photographer's credit bottom-right, on a 4:5 picture (two side by side fill the post).
 async function stamp(file, credit, out) {
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  const body = `<img class="ph" src="${require('url').pathToFileURL(file).href}"><div class="bug"><span class="bx">ST<b>Q.</b></span> ${esc(R.HANDLE)}</div>`;
-  const css = `.ph{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+  const src = require('url').pathToFileURL(file).href;
+  const body = `<img class="bg" src="${src}"><img class="ph" src="${src}"><div class="bug"><span class="bx">ST<b>Q.</b></span> ${esc(R.HANDLE)}</div>`;
+  const css = `.bg{position:absolute;inset:-40px;width:calc(100% + 80px);height:calc(100% + 80px);object-fit:cover;filter:blur(28px) brightness(.7)}
+.ph{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
 .bug{position:absolute;top:22px;left:22px;direction:ltr;color:#fff;font-size:26px;font-weight:800;text-shadow:0 1px 4px rgba(0,0,0,.7);display:flex;align-items:center;gap:8px}
 .bx{border:3px solid #fff;padding:0 6px 3px;font-weight:900;line-height:.95}.bx b{color:#ff6b5e}
 .cr{position:absolute;right:14px;bottom:12px;direction:ltr;color:#fff;font-size:17px;font-weight:600;background:rgba(0,0,0,.45);padding:2px 10px 4px;border-radius:4px}`;
@@ -103,22 +134,31 @@ async function make(state, n = 4, topic = '') {
   state.galleryUsed = state.galleryUsed || {};
   const t = await themeFor(topic);
   if (!t || !t.q.length) return null;
-  const picks = [];
+  const cands = [];
   for (const q of [...t.q].sort(() => Math.random() - 0.5)) {
-    if (picks.length >= n) break;
+    if (cands.length >= n * 3) break;
     try {
-      const c = (await find(q, state.galleryUsed, { old: t.old })).filter((x) => !picks.some((p) => p.title === x.title));
-      for (const x of c.sort(() => Math.random() - 0.5)) { if (picks.length >= n) break; picks.push({ ...x, theme: t.title }); }
+      for (const x of (await find(q, state.galleryUsed, { old: t.old })).sort(() => Math.random() - 0.5)) if (!cands.some((p) => p.title === x.title)) cands.push({ ...x, theme: t.title });
     } catch (e) { console.warn('[gallery]', q, e.message); }
     await wait(1500); // gently: one search at a time
+  }
+  // Download and look at each one until there are n good photos (at most 3n looks).
+  const picks = [];
+  for (const [k, c] of cands.slice(0, n * 3).entries()) {
+    if (picks.length >= n) break;
+    try {
+      const r = await fetch(c.url, { headers: UA, signal: AbortSignal.timeout(60000) });
+      if (!r.ok) continue;
+      const raw = path.join(DIR, `cand${k}.jpg`);
+      fs.writeFileSync(raw, Buffer.from(await r.arrayBuffer()));
+      if (await looksRight(raw, t.title, t.person ?? !!t.old)) picks.push({ ...c, raw });
+      else state.galleryUsed[c.title] = Date.now(); // never again
+    } catch (e) { console.warn('[gallery] check', e.message); }
   }
   if (picks.length < 2) return null;
   const files = [];
   for (const [n, c] of picks.entries()) {
-    const r = await fetch(c.url, { headers: UA, signal: AbortSignal.timeout(60000) });
-    if (!r.ok) continue;
-    const raw = path.join(DIR, `raw${n}.jpg`);
-    fs.writeFileSync(raw, Buffer.from(await r.arrayBuffer()));
+    const raw = c.raw;
     files.push({ file: await stamp(raw, c.credit, path.join(DIR, `photo${n}.png`)), alt: `${c.theme.replace(/[^\p{L}\p{N}\s]/gu, '').trim()} — 📷 ${c.credit}` });
   }
   if (files.length < 2) return null;
