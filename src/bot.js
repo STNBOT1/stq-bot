@@ -198,6 +198,11 @@ async function handleApprovals(state) {
       continue;
     }
     // The daily photos post: «✅ انشر» / «🔄 صور ثانية» under its preview (src/gallery.js).
+    // «✅ انزله» under a goal video (src/goal.js).
+    if (id === 'goal:ok') {
+      try { await require('./goal').onPress(state, id, { dryRun: DRY }); } catch (e) { await notify(`❌ فيديو الهدف: ${e.message}`, { title: 'STQ - خطأ', priority: 4 }); }
+      continue;
+    }
     if (id === 'gal:ok' || id === 'gal:new') {
       try { await require('./gallery').onPress(state, id, { dryRun: DRY }); } catch (e) { await notify(`❌ منشور الصور: ${e.message}`, { title: 'STQ - خطأ', priority: 4 }); }
       continue;
@@ -222,6 +227,7 @@ async function handleApprovals(state) {
       if (/^(شغل|تشغيل|كمل|start)$/i.test(cmd)) { state.paused = false; state.review = false; await notify('▶️ رجع النشر العادي.', { title: 'STQ' }); continue; }
       if (/^(رسمي فقط|رسمي|الرسمي فقط)$/i.test(cmd)) { state.officialOnly = true; await notify('🏛️ رسمي فقط: البوت ينشر لحاله بيانات الجهات الرسمية بس (التحالف، واس، الوزارات، الجيش اليمني). الباقي أرسله أنت هنا بـ «+». أرسل «كل الأخبار» للرجوع.', { title: 'STQ' }); continue; }
       if (/^(كل الأخبار|كل الاخبار|الكل)$/i.test(cmd)) { state.officialOnly = false; await notify('🌍 رجع البوت ينشر كل الأخبار.', { title: 'STQ' }); continue; }
+      if (/^هدف(\s|$)/.test(cmd)) { try { await require('./goal').preview(state, cmd); } catch (e) { await notify(`❌ فيديو الهدف: ${e.message}`, { title: 'STQ - خطأ', priority: 4 }); } continue; }
       if (/^(معرض|صور|المعرض)(\s|$)/i.test(cmd)) { try { await require('./gallery').preview(state, cmd.replace(/^(معرض|صور|المعرض)\s*/i, '').trim()); } catch (e) { await notify(`❌ منشور الصور: ${e.message}`, { title: 'STQ - خطأ', priority: 4 }); } continue; }
       if (/^(حالة|الحالة|status)$/i.test(cmd)) { await notify((state.paused ? '⏸️ النشر واقف.' : state.review ? '👀 وضع المراجعة شغال.' : '▶️ النشر عادي.') + (offOnly(state) ? '\n🏛️ رسمي فقط.' : '\n🌍 كل الأخبار.'), { title: 'STQ' }); continue; }
       // The news for the clip or photo the owner just sent without it (within 15 minutes).
