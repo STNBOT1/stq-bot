@@ -93,7 +93,7 @@ async function postWithImage(text, imagePath, altText, quoteId) {
 }
 
 // Several photos/videos (up to 4) in one post. files: [{ path, type: 'photo'|'video' }].
-async function postWithMedia(text, files, quoteId) {
+async function postWithMedia(text, files, quoteId, replyTo) {
   const c = await x();
   const ids = [];
   for (const f of files.slice(0, 4)) {
@@ -103,7 +103,9 @@ async function postWithMedia(text, files, quoteId) {
     if (f.alt) await c.v2.createMediaMetadata(id, { alt_text: { text: String(f.alt).slice(0, 1000) } }).catch((e) => console.warn('[x] alt text:', e.message));
     ids.push(id);
   }
-  const res = await tweetSafe(c, text, { media: { media_ids: ids }, ...extra(quoteId) });
+  const res = replyTo
+    ? await c.v2.reply(text, replyTo, { media: { media_ids: ids } })
+    : await tweetSafe(c, text, { media: { media_ids: ids }, ...extra(quoteId) });
   cost.xPost();
   return res.data.id;
 }

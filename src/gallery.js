@@ -202,28 +202,38 @@ async function post(state, { dryRun } = {}) {
 async function preview(state, topic = '') {
   const { notify } = require('./notify');
   const TGB = require('./tg-bot');
-  // The owner posts them himself (his choice, Jan 2027): more photos, sent to his Telegram, nothing posted here.
-  const g = await make(state, (config.gallery && config.gallery.count) || 8, topic);
+  // The owner's choice (Jan 2027): 10 photos in his Telegram, then one question; «✅ انزلها» posts them all.
+  const g = await make(state, (config.gallery && config.gallery.count) || 10, topic);
   if (!g) { await notify('📷 ما لقيت صور مناسبة. أرسل «معرض» بعد شوي أجرب مرة ثانية.', { title: 'STQ' }); return null; }
   for (const t of g.used) state.galleryUsed[t] = Date.now(); // not sent again
+  state.galleryPending = { at: Date.now(), text: g.text, files: g.files, alts: g.alts, used: g.used };
   store.save(state);
-  await notify(`📷 ${g.text} (${g.files.length} صور): انزلها أنت. اسم المصور تحت كل صورة، حطه في الـ ALT (شرط الترخيص).`, { title: 'STQ' });
-  for (const [i, f] of g.files.entries()) await TGB.sendPhoto(f, `${g.themes[i]}\n📷 ${g.credits[i]}`).catch((e) => console.warn('[gallery] send', e.message));
+  for (const [i, f] of g.files.entries()) await TGB.sendPhoto(f, `${i + 1}/${g.files.length} · 📷 ${g.credits[i]}`).catch((e) => console.warn('[gallery] send', e.message));
+  await notify(`📷 ${g.text}\n${g.files.length} صور. أنزلها في حسابك؟ (تنزل ثريد: 4 صور في كل تغريدة، واسم المصور في الـ ALT)`, { title: 'STQ', approveId: 'gal:ok', approveLabel: '✅ انزلها' });
   return g;
 }
 
-// The owner's press: post the photos he saw, or bring other ones.
+// The owner's press: post the photos he saw as a thread (X takes 4 photos a post), or bring other ones.
 async function onPress(state, id, { dryRun } = {}) {
   const { notify } = require('./notify');
   if (id === 'gal:new') return preview(state);
   const g = state.galleryPending;
   if (!g || Date.now() - g.at > 24 * 3600e3 || !g.files.every((f) => fs.existsSync(f))) { await notify('📷 انتهت الصور. أرسل «معرض» أجيب لك جديدة.', { title: 'STQ' }); return; }
   state.galleryPending = null;
+  store.save(state);
   if (dryRun) { await notify('🧪 (تجربة) ما نشرت الصور.', { title: 'STQ' }); return; }
-  const tid = await require('./x').postWithMedia(g.text, g.files.map((f, i) => ({ path: f, type: 'photo', alt: (g.alts || [])[i] })));
-  for (const t of g.used) state.galleryUsed[t] = Date.now();
-  const url = `https://x.com/${config.brand.handle.replace('@', '')}/status/${tid}`;
-  await notify(`✅ نشرت منشور الصور: ${g.text}\n${url}`, { title: 'STQ', click: url, approveId: 'del:' + tid, approveLabel: '🗑️ احذف' });
+  const X = require('./x');
+  const items = g.files.map((f, i) => ({ path: f, type: 'photo', alt: (g.alts || [])[i] }));
+  const parts = [];
+  for (let i = 0; i < items.length; i += 4) parts.push(items.slice(i, i + 4));
+  let first = null, last = null;
+  for (const [k, part] of parts.entries()) {
+    const text = k === 0 ? g.text : `📷 ${k + 1}/${parts.length}`;
+    last = await X.postWithMedia(text, part, null, last || undefined);
+    if (!first) first = last;
+  }
+  const url = `https://x.com/${config.brand.handle.replace('@', '')}/status/${first}`;
+  await notify(`✅ نزلت ${g.files.length} صور: ${g.text}\n${url}`, { title: 'STQ', click: url, approveId: 'del:' + first, approveLabel: '🗑️ احذف' });
 }
 
 // Several times a day at random times (the owner's choice: not always at 9): config.gallery.times a day
