@@ -301,8 +301,9 @@ async function apifTick(state, post) {
       .map((f) => ({ id: f.fixture.id, t: f.fixture.timestamp * 1000, done: ['FT', 'AET', 'PEN', 'CANC', 'PST', 'ABD'].includes(f.fixture.status.short),
         home: f.teams.home.name, away: f.teams.away.name, homeLogo: f.teams.home.logo, awayLogo: f.teams.away.logo, comp: AR_LEAGUE(f.league.name), round: f.league.round || '' }))
       // config live.saudiBigOnly (the news account): only the big clubs' Saudi matches, not the whole league.
-      .filter((x) => !L().saudiBigOnly || covered({ league: 'apif', home: x.home, away: x.away })) };
+      .filter((x) => !L().saudiBigOnly || covered({ league: 'apif', home: x.home.replace(/-/g, ' '), away: x.away.replace(/-/g, ' ') })) };
     console.log(`[live] API-Football: ${apifSched.list.length} Saudi matches today`);
+    for (const x of apifSched.list) console.log(`[live]   ${x.home} - ${x.away} ${new Date(x.t).toISOString().slice(11, 16)} UTC`);
   }
   for (const x of apifSched.list) await maybePreview(state, { ...x, key: 'apif:' + x.id });
   const active = apifSched.list.filter((x) => !x.done && now > x.t - 5 * MIN && now < x.t + 200 * MIN);
