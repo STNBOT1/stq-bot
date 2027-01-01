@@ -173,6 +173,15 @@ async function handleApprovals(state) {
       } catch (e) { await notify(`❌ ما نزل المقطع: ${e.message}`, { title: 'STQ FC - خطأ', priority: 4 }); }
       continue;
     }
+    // A video with the caption «إديت»: kept for the match edit (src/edit.js).
+    if (id.startsWith('vid:')) {
+      let v; try { v = JSON.parse(id.slice(4)); } catch { v = null; }
+      if (v && /^(إ|ا)ديت/.test(String(v.text || '').trim())) {
+        if (v.size > 20e6) { await notify('⚠️ المقطع أكبر من 20 ميقا (حد بوتات تيليجرام). قصّه وأرسله مرة ثانية.', { title: 'STQ' }); continue; }
+        try { const f = require('path').join(require('os').tmpdir(), `edit-${Date.now()}.mp4`); await TGB.download(v.file_id, f); await require('./edit').onClip(state, f); } catch (e) { await notify(`❌ مقطع الإديت: ${e.message}`, { title: 'STQ - خطأ', priority: 4 }); }
+        continue;
+      }
+    }
     // A photo with «هدف …» (the goal video with the photo behind) or «صورة <اسم اللاعب>» (kept for his goals): src/goal.js.
     if (id.startsWith('pic:')) {
       let v; try { v = JSON.parse(id.slice(4)); } catch { v = null; }
@@ -218,6 +227,10 @@ async function handleApprovals(state) {
     }
     // The daily photos post: «✅ انشر» / «🔄 صور ثانية» under its preview (src/gallery.js).
     // «✅ انزله» under a goal video (src/goal.js).
+    if (id === 'edit:ok') {
+      try { await require('./edit').onPress(state, id, { dryRun: DRY }); } catch (e) { await notify(`❌ الإديت: ${e.message}`, { title: 'STQ - خطأ', priority: 4 }); }
+      continue;
+    }
     if (id === 'goal:ok') {
       try { await require('./goal').onPress(state, id, { dryRun: DRY }); } catch (e) { await notify(`❌ فيديو الهدف: ${e.message}`, { title: 'STQ - خطأ', priority: 4 }); }
       continue;
@@ -246,6 +259,14 @@ async function handleApprovals(state) {
       if (/^(شغل|تشغيل|كمل|start)$/i.test(cmd)) { state.paused = false; state.review = false; await notify('▶️ رجع النشر العادي.', { title: 'STQ' }); continue; }
       if (/^(رسمي فقط|رسمي|الرسمي فقط)$/i.test(cmd)) { state.officialOnly = true; await notify('🏛️ رسمي فقط: البوت ينشر لحاله بيانات الجهات الرسمية بس (التحالف، واس، الوزارات، الجيش اليمني). الباقي أرسله أنت هنا بـ «+». أرسل «كل الأخبار» للرجوع.', { title: 'STQ' }); continue; }
       if (/^(كل الأخبار|كل الاخبار|الكل)$/i.test(cmd)) { state.officialOnly = false; await notify('🌍 رجع البوت ينشر كل الأخبار.', { title: 'STQ' }); continue; }
+      // The match edit: «إديت» after a clip sent without a caption, «سو الإديت [عنوان]», «امسح الإديت».
+      if (/^(سو|سوي|اصنع)\s+(ال)?(إ|ا)ديت/.test(cmd)) { try { await require('./edit').preview(state, cmd); } catch (e) { await notify(`❌ الإديت: ${e.message}`, { title: 'STQ - خطأ', priority: 4 }); } continue; }
+      if (/^(امسح|مسح|الغ)\s+(ال)?(إ|ا)ديت/.test(cmd)) { require('./edit').clear(); await notify('🎬 مسحت مقاطع الإديت. ابدأ من جديد.', { title: 'STQ' }); continue; }
+      if (/^(إ|ا)ديت$/.test(cmd) && state.pendingMedia && !state.pendingMedia.pic && Date.now() - state.pendingMedia.at < 15 * MIN) {
+        const pm = state.pendingMedia; state.pendingMedia = null;
+        try { const f = require('path').join(require('os').tmpdir(), `edit-${Date.now()}.mp4`); await TGB.download(pm.file_id, f); await require('./edit').onClip(state, f); } catch (e) { await notify(`❌ مقطع الإديت: ${e.message}`, { title: 'STQ - خطأ', priority: 4 }); }
+        continue;
+      }
       // «صورة <اسم اللاعب>» or «هدف …» right after a photo without a caption (a forwarded one): that photo is used.
       const lastPic = state.pendingMedia && state.pendingMedia.pic && Date.now() - state.pendingMedia.at < 15 * MIN ? state.pendingMedia : null;
       if (/^(صورة|صوره)\s+\S/.test(cmd)) {
