@@ -269,10 +269,12 @@ async function publishStory(story, { dryRun, makeVideo }) {
   if (card.visual === 'flag' && !story.statementCard && config.textWhenNoPicture !== false) {
     // The owner's choice (reach): words-only posts get little reach; only urgent news, a thread update
     // or a Saudi/coalition official statement goes out without a picture.
+    // It used to be dropped (the owner lost the Taiz mosque shelling this way, Jan 2027): now our own headline
+    // card carries it (headline, place, band), so no news is lost for want of a photo.
     if (config.textOnlyUrgentOnly && !story.urgent && !story.threadOf && !['coalition', 'saudi_government'].includes(story.speaker)) {
-      console.log('[publish] no picture and not urgent, skipped:', firstLine);
-      return { skipped: true, dir };
-    }
+      console.log('[publish] no picture: our headline card:', firstLine);
+      card.layout = ''; card.iso = ''; card.iso2 = ''; card.visual = '';
+    } else {
     if (dryRun) {
       await notify(`🧪 تجربة (ما نشرت) - نص فقط بدون صورة: ${firstLine}\n\n${story.tweet}`, { title: 'STQ - تجربة' });
       return { tweetId: null, url: null, dir };
@@ -281,6 +283,7 @@ async function publishStory(story, { dryRun, makeVideo }) {
     const url = `https://x.com/${config.brand.handle.replace('@', '')}/status/${tweetId}`;
     await notify(`✅ نشرت خبر (نص فقط، ما لقيت صورة مناسبة): ${firstLine}\n${url}`, { title: story.urgent ? 'STQ - عاجل' : 'STQ', priority: story.urgent ? 4 : 3, click: url, approveId: 'del:' + (url.match(/status\/(\d+)/) || [])[1], approveLabel: '🗑️ احذف' });
     return { tweetId, url, dir };
+    }
   }
   const image = await renderImage(card, dir);
   // Picture-only map cards: an animated video, the camera coming down from above onto the place.
