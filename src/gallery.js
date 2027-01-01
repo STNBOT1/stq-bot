@@ -1,10 +1,10 @@
 // A daily post of beautiful photos of Saudi Arabia (the owner's request, Jan 2027, like «القارة السعودية في الشتاء»):
 // two free-licensed photographs from Wikimedia Commons on one theme, each with our mark and the photographer's
-// credit (the licence asks for it), posted once a day at config.gallery.hour (Riyadh time).
+// credit (the licence asks for it), sent to the owner once a day at config.gallery.hour (Riyadh time) to approve.
 // Only real photographs (taken by a camera, not art or AI), never a photo used before.
 //
-// Try it on the server without posting:  node src/gallery.js      (writes the two pictures, prints the text)
-// Post one now:                            node src/gallery.js now
+// The owner asks for one any time by sending «معرض» in Telegram: the photos come to him first, with «✅ انشر».
+// On the server without posting:  node src/gallery.js   (writes the two pictures, prints the text)
 const fs = require('fs');
 const path = require('path');
 const config = require('./config');
@@ -110,7 +110,38 @@ async function post(state, { dryRun } = {}) {
   return g;
 }
 
-// Once a day at config.gallery.hour, Riyadh time.
+// The owner sees the photos first (his order, Jan 2027): they go to his Telegram alerts with «✅ انشر» and
+// «🔄 صور ثانية»; nothing is posted until he presses «انشر». Kept for a day.
+async function preview(state) {
+  const { notify } = require('./notify');
+  const TGB = require('./tg-bot');
+  const g = await make(state);
+  if (!g) { await notify('📷 ما لقيت صور مناسبة اليوم. أرسل «معرض» بعد شوي أجرب مرة ثانية.', { title: 'STQ' }); return null; }
+  state.galleryPending = { ...g, at: Date.now() };
+  store.save(state);
+  for (const [i, f] of g.files.entries()) await TGB.sendPhoto(f, i === 0 ? `📷 منشور الصور (ما نشرته):
+
+${g.text}` : '').catch((e) => console.warn('[gallery] preview', e.message));
+  await notify('تنشرها؟', { title: 'STQ', approveId: 'gal:ok', approveLabel: '✅ انشر' });
+  await notify('ما عجبتك؟', { title: 'STQ', approveId: 'gal:new', approveLabel: '🔄 صور ثانية' });
+  return g;
+}
+
+// The owner's press: post the photos he saw, or bring other ones.
+async function onPress(state, id, { dryRun } = {}) {
+  const { notify } = require('./notify');
+  if (id === 'gal:new') return preview(state);
+  const g = state.galleryPending;
+  if (!g || Date.now() - g.at > 24 * 3600e3 || !g.files.every((f) => fs.existsSync(f))) { await notify('📷 انتهت الصور. أرسل «معرض» أجيب لك جديدة.', { title: 'STQ' }); return; }
+  state.galleryPending = null;
+  if (dryRun) { await notify('🧪 (تجربة) ما نشرت الصور.', { title: 'STQ' }); return; }
+  const tid = await require('./x').postWithMedia(g.text, g.files.map((f) => ({ path: f, type: 'photo' })));
+  for (const t of g.used) state.galleryUsed[t] = Date.now();
+  const url = `https://x.com/${config.brand.handle.replace('@', '')}/status/${tid}`;
+  await notify(`✅ نشرت منشور الصور: ${g.text}\n${url}`, { title: 'STQ', click: url, approveId: 'del:' + tid, approveLabel: '🗑️ احذف' });
+}
+
+// Once a day at config.gallery.hour, Riyadh time: the preview goes to the owner (posted only when he approves).
 async function tick(state, opts) {
   const cfg = config.gallery;
   if (!cfg) return;
@@ -119,11 +150,11 @@ async function tick(state, opts) {
   if (h !== cfg.hour || state.galleryDay === day) return;
   state.galleryDay = day;
   store.save(state);
-  await post(state, opts);
+  await preview(state, opts);
   store.save(state);
 }
 
-module.exports = { tick, post, make, stamp };
+module.exports = { tick, post, make, stamp, preview, onPress };
 
 if (require.main === module) {
   const state = store.load();
