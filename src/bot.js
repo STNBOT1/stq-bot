@@ -1226,6 +1226,7 @@ async function tick(state) {
     const its = s.item_ids.map((id) => byId.get(id)).filter(Boolean);
     if (!its.length || !its.some((i) => newIds.has(i.id))) continue;
     if (urgentOnly && !s.urgent && !its.some((i) => i.official && !i.strict)) { console.log('[bot] daily limit, not urgent:', s.summary); continue; }
+    console.log(`[bot] story from: ${its.map((i) => `${i.source} (${Math.round((now - i.time) / 60000)} min${i.firstSeen && i.firstSeen !== i.time ? '' : ', no date'})`).join(' + ')}: ${s.summary}`);
     if (await handleStory(state, s, its, { day })) posted++;
     store.save(state);
   }
