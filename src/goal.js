@@ -34,6 +34,23 @@ function parse(cmd) {
   return { team, scorer: words.join(' '), minute: minute || '', score: score[0] ? `${score[1]} - ${score[2]}` : '' };
 }
 
+// Player photos the owner saved with «صورة <اسم اللاعب>» (a photo with that caption): used behind his goals.
+const PLAYERS = path.join(__dirname, '..', 'data', 'players');
+const key = (n) => String(n || '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/\s+/g, ' ').trim();
+function playerPhoto(name) {
+  if (!name || !fs.existsSync(PLAYERS)) return null;
+  const k = key(name);
+  const f = fs.readdirSync(PLAYERS).find((x) => key(x.replace(/\.jpg$/, '')) === k)
+    || fs.readdirSync(PLAYERS).find((x) => { const n = key(x.replace(/\.jpg$/, '')); return n.length >= 3 && (k.includes(n) || n.includes(k)); });
+  return f ? path.join(PLAYERS, f) : null;
+}
+function savePlayer(name, src) {
+  fs.mkdirSync(PLAYERS, { recursive: true });
+  const f = path.join(PLAYERS, key(name).replace(/[\/\\]/g, '') + '.jpg');
+  fs.copyFileSync(src, f);
+  return f;
+}
+
 function html(g) {
   const t = TEAMS[g.team] || OTHER;
   const esc = (x) => String(x).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -65,10 +82,14 @@ html,body{width:1080px;height:1350px;overflow:hidden}body{position:relative;back
 .score{position:absolute;top:1010px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:34px;direction:rtl;animation:sc 5s cubic-bezier(.2,1.3,.4,1)}
 @keyframes sc{0%,40%{transform:translateX(-50%) scale(.3);opacity:0}52%{transform:translateX(-50%) scale(1);opacity:1}}
 .score b{font-size:44px;font-weight:900}.score i{font-style:normal;direction:rtl;white-space:nowrap;font-family:Inter,sans-serif;font-size:120px;font-weight:900;background:#000a;padding:0 36px;border-radius:24px;border:3px solid #fff3}
+.ph{position:absolute;left:0;right:0;top:0;height:1350px;background-size:cover;background-position:center 18%;animation:ph 5s ease-out}
+@keyframes ph{0%{transform:scale(1.3);opacity:0}10%{opacity:1}100%{transform:scale(1.05)}}
+.phx{position:absolute;inset:0;background:linear-gradient(#05050a66,transparent 22%,transparent 38%,#05050ad9 58%,#05050a 78%),linear-gradient(90deg,${t.c}33,transparent 40%,transparent 60%,${t.c}33)}
+body.p .word{top:640px;font-size:250px}body.p .team{top:40px}body.p .name{top:900px}body.p .min{top:1045px;font-size:50px}body.p .score{top:1125px}body.p .score i{font-size:96px}body.p .ring{top:760px}body.p .grass,body.p .beam{display:none}
 .bug{position:absolute;bottom:34px;left:36px;direction:ltr;font-family:Inter,sans-serif;font-size:28px;font-weight:800;display:flex;gap:10px;align-items:center;animation:up2 5s ease-out}
 .bx{border:3px solid #fff;padding:0 7px 3px;font-weight:900;line-height:.95}.bx b{color:#ff6b5e}
-</style></head><body>
-<div class="bg a"></div><div class="grass"></div><div class="beam b1 a"></div><div class="beam b2 a"></div>
+</style></head><body class="${g.photo ? 'p' : ''}">
+<div class="bg a"></div>${g.photo ? `<div class="ph a" style="background-image:url('file://${encodeURI(g.photo)}')"></div><div class="phx"></div>` : ''}<div class="grass"></div><div class="beam b1 a"></div><div class="beam b2 a"></div>
 <div class="ring a"></div>
 <div class="team a"><span>${esc(g.team)}</span></div>
 <div class="word a">هدف</div>
@@ -111,13 +132,14 @@ function tweetText(g) {
 }
 
 // Telegram «هدف …»: render, send the video to the owner, wait for «✅ انزله».
-async function preview(state, cmd) {
+async function preview(state, cmd, photo) {
   const { notify } = require('./notify');
   const g = parse(cmd);
   if (!g) { await notify('⚽️ اكتبها كذا: هدف النصر رونالدو 23 1-0', { title: 'STQ' }); return null; }
+  g.photo = photo || playerPhoto(g.scorer);
   fs.mkdirSync(OUT, { recursive: true });
   const file = path.join(OUT, `goal-${Date.now()}.mp4`);
-  await notify(`⏳ أسوي فيديو الهدف: ${g.team} ${g.scorer} ${g.minute} ${g.score}`.trim(), { title: 'STQ' });
+  await notify((`⏳ أسوي فيديو الهدف: ${g.team} ${g.scorer} ${g.minute} ${g.score}`.trim() + (g.photo ? ' (مع الصورة)' : '')), { title: 'STQ' });
   await render(g, file);
   const text = tweetText(g);
   state.goalPending = { at: Date.now(), file, text };
@@ -138,11 +160,12 @@ async function onPress(state, id, { dryRun } = {}) {
   await notify(`✅ نزل الهدف\n${url}`, { title: 'STQ', click: url, approveId: 'del:' + tid, approveLabel: '🗑️ احذف' });
 }
 
-module.exports = { parse, html, render, tweetText, preview, onPress };
+module.exports = { parse, html, render, tweetText, preview, onPress, savePlayer, playerPhoto };
 
 if (require.main === module) {
   // Local check: node src/goal.js "هدف النصر رونالدو 23 1-0" out.mp4
   const g = parse(process.argv[2] || 'هدف النصر رونالدو 23 1-0');
+  g.photo = process.argv[4] ? path.resolve(process.argv[4]) : playerPhoto(g.scorer);
   console.log(g, '\n' + tweetText(g));
   render(g, path.resolve(process.argv[3] || 'goal-test.mp4')).then((f) => console.log('ok', f)).catch((e) => { console.error(e); process.exit(1); });
 }

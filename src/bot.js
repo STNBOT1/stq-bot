@@ -173,6 +173,25 @@ async function handleApprovals(state) {
       } catch (e) { await notify(`❌ ما نزل المقطع: ${e.message}`, { title: 'STQ FC - خطأ', priority: 4 }); }
       continue;
     }
+    // A photo with «هدف …» (the goal video with the photo behind) or «صورة <اسم اللاعب>» (kept for his goals): src/goal.js.
+    if (id.startsWith('pic:')) {
+      let v; try { v = JSON.parse(id.slice(4)); } catch { v = null; }
+      const cap = v ? String(v.text || '').trim() : '';
+      if (v && /^(هدف|صورة|صوره)(\s|$)/.test(cap)) {
+        try {
+          const f = require('path').join(require('os').tmpdir(), `player-${Date.now()}.jpg`);
+          await TGB.download(v.file_id, f);
+          const G = require('./goal');
+          if (/^هدف/.test(cap)) await G.preview(state, cap, f);
+          else {
+            const name = cap.replace(/^(صورة|صوره)\s*/, '').trim();
+            if (!name) await notify('📸 اكتب اسم اللاعب مع الصورة، مثل: صورة رونالدو', { title: 'STQ' });
+            else { G.savePlayer(name, f); await notify(`📸 حفظت صورة ${name}. أي «هدف» له تطلع صورته وراه.`, { title: 'STQ' }); }
+          }
+        } catch (e) { await notify(`❌ صورة اللاعب: ${e.message}`, { title: 'STQ - خطأ', priority: 4 }); }
+        continue;
+      }
+    }
     // News account: the owner's own video or photo with "+ <the news>": our text, in our frame.
     if ((id.startsWith('vid:') || id.startsWith('pic:')) && config.editor !== 'sport') {
       let v; try { v = JSON.parse(id.slice(4)); } catch { continue; }
