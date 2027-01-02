@@ -122,10 +122,12 @@ async function readChannels(state) {
     return { items, errors };
   }
   loadPool();
-  for (const ch of list) {
+  // Channels are read 4 at a time, not one after another (the owner: news came in slowly; 20+ channels in a row
+  // took many seconds every round).
+  const readOne = async (ch) => {
     const k = ch.username.toLowerCase();
     if (!lastRead.has(k)) lastRead.set(k, now - Math.random() * every); // spread the first reads
-    if (now - lastRead.get(k) < every) continue;
+    if (now - lastRead.get(k) < every) return;
     lastRead.set(k, now);
     try {
       const since = state.tgSince[k] || 0;
@@ -135,7 +137,7 @@ async function readChannels(state) {
       }
       const msgs = await c.getMessages(ch.username, since ? { limit: 30, minId: since } : { limit: 10 });
       const title = titles.get(k);
-      if (HOUTHI_RE.test(title)) { errors.push(`TG @${ch.username}: blocked (Houthi/Iran)`); continue; }
+      if (HOUTHI_RE.test(title)) { errors.push(`TG @${ch.username}: blocked (Houthi/Iran)`); return; }
       const top = Math.max(since, ...msgs.map((m) => m.id || 0));
       state.tgSince[k] = top;
       const known = new Set(pool.filter((p) => p.chan === ch.username).map((p) => p.id));
@@ -151,7 +153,9 @@ async function readChannels(state) {
     } catch (e) {
       errors.push(`TG @${ch.username}: ${e.message}`);
     }
-  }
+  };
+  const queue = list.slice();
+  await Promise.all(Array.from({ length: Math.min(4, queue.length) }, async () => { while (queue.length) await readOne(queue.shift()); }));
   savePool();
   return { items: items.filter(Boolean), errors };
 }

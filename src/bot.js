@@ -1259,8 +1259,14 @@ async function tick(state) {
   // Live matches (football account): on the side too, every minute while a covered match is on.
   if (config.live) require('./live').tick(state, (st) => postLive(state, st)).catch((e) => console.error('[live]', e));
   const now = Date.now();
-  const { items, errors } = await readAll(config.feeds);
-  const xs = await readXAccounts(config.xAccounts, state, config.xEverySeconds || 60);
+  // Sites, X accounts and Telegram are read at the same time (they used to wait for each other every round).
+  const t0 = Date.now();
+  const [{ items, errors }, xs, tgs] = await Promise.all([
+    readAll(config.feeds),
+    readXAccounts(config.xAccounts, state, config.xEverySeconds || 60),
+    TG.readChannels(state).catch((e) => ({ items: [], errors: ['Telegram: ' + e.message] })),
+  ]);
+  const readSecs = ((Date.now() - t0) / 1000).toFixed(1);
   items.unshift(...xs.items);
   // Photos a Saudi official account posted of an event we already published: quoted at once (the editor would
   // only call the post a repeat).
@@ -1273,7 +1279,6 @@ async function tick(state) {
     if (p) await officialPhotos(state, it, p.q).catch((e) => console.warn('[bot] official photos', e.message));
   }
   errors.push(...xs.errors);
-  const tgs = await TG.readChannels(state).catch((e) => ({ items: [], errors: ['Telegram: ' + e.message] }));
   items.push(...tgs.items);
   errors.push(...tgs.errors);
   if (errors.length) console.warn('[feeds] failed:', errors.join(' | '));
@@ -1315,7 +1320,7 @@ async function tick(state) {
     if (n0 !== newItems.length) console.log(`[bot] official only: ${n0 - newItems.length} item(s) left out`);
   }
   if (!newItems.length) return;
-  console.log(`[bot] ${newItems.length} new item(s)`);
+  console.log(`[bot] ${newItems.length} new item(s) (sources read in ${readSecs}s; newest is ${Math.round((now - Math.max(...newItems.map((i) => i.time || now))) / 1000)}s old)`);
 
   const day = store.today();
   const doneToday = state.daily[day] || 0;
@@ -1425,9 +1430,12 @@ async function main() {
 
   let lastError = 0;
   for (;;) {
+    const started = Date.now();
     try {
       await tick(state);
       store.save(state);
+      const took = (Date.now() - started) / 1000;
+      if (took > 20) console.log(`[time] the round took ${took.toFixed(0)}s`);
     } catch (e) {
       console.error('[bot] error:', e);
       if (Date.now() - lastError > 30 * MIN) {
@@ -1435,7 +1443,8 @@ async function main() {
         lastError = Date.now();
       }
     }
-    await sleep(config.checkEverySeconds * 1000);
+    // The wait counts from the start of the round: a long round (the editor, a card) is not followed by a full wait.
+    await sleep(Math.max(5000, config.checkEverySeconds * 1000 - (Date.now() - started)));
   }
 }
 
