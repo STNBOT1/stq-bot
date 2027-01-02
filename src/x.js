@@ -66,7 +66,14 @@ async function tweetSafe(c, text, opts) {
       try { return await c.v2.tweet(text, rest); } catch (e2) { if (e2.code !== 400) throw e2; console.warn('[x] 400 again without quote:', JSON.stringify(e2.data || e2.message).slice(0, 300)); }
     }
     const short = text.length > 260 ? text.slice(0, 255).replace(/\s+\S*$/, '') + '…' : text;
-    return c.v2.tweet(short, rest);
+    try { return await c.v2.tweet(short, rest); } catch (e3) {
+      // Still refused with a picture or video: X did not take the media (a file it could not process). The news
+      // goes out as text rather than not at all (the owner prefers words to nothing).
+      if (e3.code !== 400 || !rest.media) throw e3;
+      console.warn('[x] 400 with media, posting the text alone:', JSON.stringify(e3.data || e3.message).slice(0, 300));
+      const { media, ...bare } = rest;
+      return c.v2.tweet(short, bare);
+    }
   }
 }
 
@@ -104,7 +111,7 @@ async function postWithMedia(text, files, quoteId, replyTo) {
     ids.push(id);
   }
   const res = replyTo
-    ? await c.v2.reply(text, replyTo, { media: { media_ids: ids } })
+    ? await tweetSafe(c, text, { media: { media_ids: ids }, reply: { in_reply_to_tweet_id: replyTo } })
     : await tweetSafe(c, text, { media: { media_ids: ids }, ...extra(quoteId) });
   cost.xPost();
   return res.data.id;
