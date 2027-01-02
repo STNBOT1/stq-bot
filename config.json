@@ -1,11 +1,11 @@
 {
   "model": "claude-haiku-5-5",
-  "checkEverySeconds": 30,
+  "checkEverySeconds": 15,
   "maxPerDay": 40,
   "maxPerRun": 2,
   "freshMinutes": 90,
   "poolHours": 3,
-  "brainEverySeconds": 75,
+  "brainEverySeconds": 0,
   "poolMax": 70,
   "publishedMax": 100,
   "officialOnlyAuto": false,
@@ -248,7 +248,7 @@
   "clipBeforeNews": false,
   "watermark": "bug",
   "telegram": {
-    "everySeconds": 30,
+    "everySeconds": 20,
     "xFallback": "never",
     "channels": []
   },
