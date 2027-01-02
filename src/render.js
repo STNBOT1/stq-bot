@@ -365,13 +365,43 @@ const SPRITES = {
   drone: { w: 48, h: 96, svg: `<svg width="48" height="96" viewBox="0 0 48 96"><defs><linearGradient id="tr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".6"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs><path d="M21 50 L27 50 L30 96 L18 96Z" fill="url(#tr)"/><path d="M24 2 L46 44 L30 40 L28 50 L20 50 L18 40 L2 44Z" fill="#cfd3d8" stroke="#1a1a1a" stroke-width="1.6" stroke-linejoin="round"/><path d="M24 2 L27 40 L21 40Z" fill="#9aa0a8"/><circle cx="24" cy="50" r="3.5" fill="#ff9a1f"/></svg>` },
   jet: { w: 46, h: 120, svg: `<svg width="46" height="120" viewBox="0 0 46 120"><defs><linearGradient id="tr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".7"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient><linearGradient id="fl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff6c2"/><stop offset="1" stop-color="#ff7a00" stop-opacity="0"/></linearGradient></defs><path d="M19 66 L27 66 L31 120 L15 120Z" fill="url(#tr)"/><path d="M19 58 Q23 80 27 58Z" fill="url(#fl)"/><path d="M23 2 Q26 8 26 18 L26 26 L44 40 L44 45 L26 40 L26 50 L33 56 L33 59 L23 57 L13 59 L13 56 L20 50 L20 40 L2 45 L2 40 L20 26 L20 18 Q20 8 23 2Z" fill="#d8dce2" stroke="#1a1a1a" stroke-width="1.5" stroke-linejoin="round"/></svg>` },
 };
-// Which one, by the story's words (military stories only).
+// More of them (the owner: «كل شي، كورة، طائرات حربية وغيره»): one for every kind of story.
+const TRG = '<linearGradient id="tr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".6"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>';
+Object.assign(SPRITES, {
+  ball: { w: 40, h: 40, spin: true, svg: `<svg width="40" height="40" viewBox="0 0 40 40"><circle cx="20" cy="20" r="18" fill="#fff" stroke="#111" stroke-width="2"/><path d="M20 11 L28 17 L25 27 L15 27 L12 17Z" fill="#111"/><path d="M20 11 L20 2 M28 17 L37 14 M25 27 L30 35 M15 27 L10 35 M12 17 L3 14" stroke="#111" stroke-width="2"/></svg>` },
+  plane: { w: 46, h: 104, svg: `<svg width="46" height="104" viewBox="0 0 46 104"><defs>${TRG}</defs><path d="M20 62 L26 62 L29 104 L17 104Z" fill="url(#tr)"/><path d="M23 2 Q27 4 27 14 L27 30 L45 44 L45 49 L27 43 L27 55 L33 60 L33 63 L23 61 L13 63 L13 60 L19 55 L19 43 L1 49 L1 44 L19 30 L19 14 Q19 4 23 2Z" fill="#fff" stroke="#1a1a1a" stroke-width="1.4" stroke-linejoin="round"/><path d="M21 8 L25 8 L25 11 L21 11Z" fill="#4aa3df"/></svg>` },
+  heli: { w: 48, h: 80, svg: `<svg width="48" height="80" viewBox="0 0 48 80"><defs>${TRG}</defs><path d="M21 60 L27 60 L29 80 L19 80Z" fill="url(#tr)"/><rect x="3" y="20" width="42" height="3" rx="1.5" fill="#1a1a1a" opacity=".75"/><ellipse cx="24" cy="26" rx="9" ry="13" fill="#5b6b4a" stroke="#1a1a1a" stroke-width="1.5"/><rect x="22.5" y="36" width="3" height="22" fill="#5b6b4a" stroke="#1a1a1a" stroke-width="1"/><rect x="18" y="55" width="12" height="3" fill="#1a1a1a"/><ellipse cx="24" cy="21" rx="5" ry="4" fill="#9fd3f0"/></svg>` },
+  tank: { w: 40, h: 70, svg: `<svg width="40" height="70" viewBox="0 0 40 70"><rect x="2" y="24" width="8" height="40" rx="3" fill="#2d2d22" stroke="#111"/><rect x="30" y="24" width="8" height="40" rx="3" fill="#2d2d22" stroke="#111"/><rect x="8" y="26" width="24" height="36" rx="3" fill="#6b6b45" stroke="#111" stroke-width="1.5"/><circle cx="20" cy="44" r="8" fill="#56563a" stroke="#111" stroke-width="1.5"/><rect x="18.5" y="2" width="3" height="36" fill="#3d3d2a" stroke="#111"/></svg>` },
+  ship: { w: 40, h: 110, svg: `<svg width="40" height="110" viewBox="0 0 40 110"><defs>${TRG}</defs><path d="M10 60 L30 60 L38 110 L2 110Z" fill="url(#tr)"/><path d="M20 2 Q32 16 32 30 L32 62 L8 62 L8 30 Q8 16 20 2Z" fill="#8a96a3" stroke="#111" stroke-width="1.6"/><rect x="14" y="30" width="12" height="16" fill="#cfd6dd" stroke="#111"/><rect x="18" y="22" width="4" height="8" fill="#111"/></svg>` },
+  up: { w: 40, h: 60, svg: `<svg width="40" height="60" viewBox="0 0 40 60"><path d="M20 2 L38 26 L27 26 L27 58 L13 58 L13 26 L2 26Z" fill="#22c55e" stroke="#0b3d1d" stroke-width="2" stroke-linejoin="round"/></svg>` },
+  down: { w: 40, h: 60, down: true, svg: `<svg width="40" height="60" viewBox="0 0 40 60"><path d="M20 58 L38 34 L27 34 L27 2 L13 2 L13 34 L2 34Z" fill="#ef4444" stroke="#4a0b0b" stroke-width="2" stroke-linejoin="round"/></svg>` },
+  coin: { w: 40, h: 40, spin: true, svg: `<svg width="40" height="40" viewBox="0 0 40 40"><circle cx="20" cy="20" r="18" fill="#f5c400" stroke="#8a6a00" stroke-width="2.5"/><circle cx="20" cy="20" r="12" fill="none" stroke="#8a6a00" stroke-width="1.5"/><text x="20" y="27" font-size="18" font-weight="900" text-anchor="middle" fill="#8a6a00" font-family="Arial">$</text></svg>` },
+  drop: { w: 30, h: 44, down: true, svg: `<svg width="30" height="44" viewBox="0 0 30 44"><path d="M15 2 Q28 22 28 29 A13 13 0 0 1 2 29 Q2 22 15 2Z" fill="#4aa3df" stroke="#0d3b5c" stroke-width="2"/><path d="M9 28 A6 6 0 0 0 14 35" stroke="#fff" stroke-width="2.5" fill="none" opacity=".8"/></svg>` },
+  fire: { w: 36, h: 50, svg: `<svg width="36" height="50" viewBox="0 0 36 50"><path d="M18 2 Q30 16 30 30 A12 14 0 0 1 6 30 Q6 20 13 12 Q14 20 18 22 Q16 12 18 2Z" fill="#ff7a00" stroke="#7a2600" stroke-width="1.5"/><path d="M18 20 Q25 30 24 36 A6 7 0 0 1 12 36 Q12 30 18 20Z" fill="#ffd54a"/></svg>` },
+  car: { w: 30, h: 56, svg: `<svg width="30" height="56" viewBox="0 0 30 56"><rect x="3" y="4" width="24" height="48" rx="8" fill="#e5e7eb" stroke="#111" stroke-width="1.6"/><rect x="6" y="12" width="18" height="9" rx="2" fill="#4aa3df"/><rect x="6" y="36" width="18" height="7" rx="2" fill="#4aa3df"/></svg>` },
+});
+// Which one, by the story's words first, then by its kind.
 function motionOf(card, text) {
   const t = String(text || '');
+  const k = (card && card.kind) || '';
   if (/مسي[ّ]?رة|مسي[ّ]?رات|درون|طائرة بدون|طائرات بدون|drone|شاهد/i.test(t)) return 'drone';
   if (/صاروخ|صواريخ|صاروخي|باليستي|كروز|رشقة|missile|rocket/i.test(t)) return 'missile';
-  if (/غارة|غارات|مقاتل|ضربة جوية|ضربات جوية|قصف جوي|طيران|airstrike|jets?\b/i.test(t)) return 'jet';
-  return (card && card.kind) === 'military' ? 'missile' : null;
+  if (/مروحية|مروحيات|هليكوبتر|أباتشي|helicopter/i.test(t)) return 'heli';
+  if (/غارة|غارات|مقاتل|حربية|ضربة جوية|ضربات جوية|قصف جوي|سلاح الجو|إف-|اف-|F-\d|airstrike|fighter/i.test(t)) return 'jet';
+  if (/دبابة|دبابات|مدرعة|مدرعات|آليات عسكرية|اجتياح|توغل|tank/i.test(t)) return 'tank';
+  if (/سفينة|سفن|بارجة|مدمرة|حاملة|ناقلة|زورق|زوارق|ميناء|البحرية|مضيق|ship|navy/i.test(t) || k === 'sea') return 'ship';
+  if (/حريق|حرائق|نيران|يحترق|fire/i.test(t)) return 'fire';
+  if (/أمطار|امطار|مطر|سيول|فيضان|فيضانات|rain|flood/i.test(t)) return 'drop';
+  if (/رحلة|رحلات|طيران|مطار|المجال الجوي|الخطوط|طائرة ركاب|airport|flight|airline/i.test(t)) return 'plane';
+  if (k === 'sport' || /مباراة|الدوري|هدف|كأس|منتخب|نادي|النصر|الهلال|الاتحاد|الأهلي|رونالدو|ميسي/.test(t)) return 'ball';
+  if (/حادث|حوادث|مروري|سيارة|سيارات|car crash/i.test(t)) return 'car';
+  if (k === 'economy') {
+    if (/انخفاض|انخفض|تراجع|هبوط|يهبط|خسائر|أدنى/.test(t)) return 'down';
+    if (/ارتفاع|ارتفع|صعود|مكاسب|قفز|أعلى/.test(t)) return 'up';
+    return 'coin';
+  }
+  if (k === 'military') return 'missile';
+  return null;
 }
 // Clip/photo frames. it.style picks the design (config clipStyle): a, b, c, d, e.
 function overlayHtml(it) {
@@ -470,7 +500,7 @@ async function renderOverlay(item, outDir) {
       await pg.evaluate((html) => { const d = document.createElement('div'); d.id = 'spr'; d.style.cssText = 'position:absolute;left:0;top:0;line-height:0;z-index:99'; d.innerHTML = html; document.body.appendChild(d); }, mo.svg);
       await (await pg.$('#spr')).screenshot({ path: sf, omitBackground: true });
       await pg.evaluate(() => document.getElementById('spr').remove());
-      fs.writeFileSync(path.join(outDir, 'sprite.json'), JSON.stringify({ file: sf, w: mo.w, h: mo.h }));
+      fs.writeFileSync(path.join(outDir, 'sprite.json'), JSON.stringify({ file: sf, w: mo.w, h: mo.h, spin: !!mo.spin, down: !!mo.down }));
     }
     // For videos: the same frame without the name, plus the name alone, so it can slide out of the "عاجل" tag.
     const pos = await pg.evaluate(() => {
@@ -511,7 +541,9 @@ function composeMedia(overlayPng, source, outDir, { video, maxSeconds = 120 }) {
   try { spr = JSON.parse(fs.readFileSync(path.join(path.dirname(overlayPng), 'sprite.json'), 'utf8')); } catch {}
   if (spr && !fs.existsSync(spr.file)) spr = null;
   const sprIn = spr ? ['-loop', '1', '-i', spr.file] : [];
-  const sprF = (last, n) => spr ? `;[${last}][${n}:v]overlay=x=${1164 - Math.round(spr.w / 2)}:y='720-mod(t\\,2.6)/2.6*(720+${spr.h})':shortest=1[s]` : '';
+  const yUp = spr && `720-mod(t\\,2.6)/2.6*(720+${spr.h})`, yDown = spr && `mod(t\\,2.6)/2.6*(720+${spr.h})-${spr.h}`;
+  const rot = spr && spr.spin ? `,rotate=t*4*(1-2*${spr.down ? 1 : 0}):c=none:ow=${spr.w + 4}:oh=${spr.h + 4}` : '';
+  const sprF = (last, n) => spr ? `;[${n}:v]format=rgba${rot}[spr];[${last}][spr]overlay=x=${1164 - Math.round(spr.w / 2)}:y='${spr.down ? yDown : yUp}':shortest=1[s]` : '';
   const out = (lbl) => spr ? 's' : lbl;
   // The name slides out of the "عاجل" tag (behind it), then stays.
   let meta = null;
