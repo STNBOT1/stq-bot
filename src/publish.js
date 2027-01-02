@@ -106,6 +106,12 @@ function tagsLast(t) {
 }
 
 async function publishStory(story, { dryRun, makeVideo }) {
+  // The editor sometimes writes its decision into the text («SKIP», «HOLD»...) instead of the action: a post
+  // «🚨 عاجل | التحالف / SKIP» went out. The body (without the label line, hashtags and emoji) must be real Arabic words.
+  const body = String(story.tweet || '').replace(/^[^\n|]*\|/, '').replace(/#\S+|[\p{Extended_Pictographic}\uFE0F|]/gu, '').trim();
+  if (/^(skip|hold|hold_\w+|publish|none|null|n\/a|-+)?[.\s]*$/i.test(body) || !/[\u0600-\u06FF]{2,}(\s+[\u0600-\u06FF]{2,}){2,}/.test(body)) {
+    throw new Error('النص فاضي أو فيه كلمة مثل SKIP بدل الخبر، فما نزلته: ' + JSON.stringify(story.tweet).slice(0, 120));
+  }
   story.tweet = tagsLast(story.tweet);
   cleanup();
   const stamp = new Date().toISOString().replace(/[:.]/g, '-');
