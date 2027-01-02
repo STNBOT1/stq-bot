@@ -495,7 +495,14 @@ async function renderOverlay(item, outDir) {
     // The moving sprite (news account, side band style): its own transparent PNG, moved by ffmpeg.
     fs.rmSync(path.join(outDir, 'sprite.json'), { force: true });
     const mo = !PITCH && (item.style || 'a') === 'c' && item.motion && SPRITES[item.motion];
-    if (mo) {
+    const real = mo && path.join(__dirname, '..', 'assets', 'sprites', item.motion + '.png');
+    if (mo && fs.existsSync(real)) {
+      // The owner asked for realistic ones: a photo-real cut-out kept in assets/sprites (made once, reused free).
+      const sf = path.join(outDir, 'sprite.png');
+      fs.copyFileSync(real, sf);
+      const b = fs.readFileSync(sf); const w = b.readUInt32BE(16), h = b.readUInt32BE(20);
+      fs.writeFileSync(path.join(outDir, 'sprite.json'), JSON.stringify({ file: sf, w, h, spin: !!mo.spin, down: !!mo.down }));
+    } else if (mo) {
       const sf = path.join(outDir, 'sprite.png');
       await pg.evaluate((html) => { const d = document.createElement('div'); d.id = 'spr'; d.style.cssText = 'position:absolute;left:0;top:0;line-height:0;z-index:99'; d.innerHTML = html; document.body.appendChild(d); }, mo.svg);
       await (await pg.$('#spr')).screenshot({ path: sf, omitBackground: true });
@@ -542,7 +549,7 @@ function composeMedia(overlayPng, source, outDir, { video, maxSeconds = 120 }) {
   if (spr && !fs.existsSync(spr.file)) spr = null;
   const sprIn = spr ? ['-loop', '1', '-i', spr.file] : [];
   const yUp = spr && `720-mod(t\\,2.6)/2.6*(720+${spr.h})`, yDown = spr && `mod(t\\,2.6)/2.6*(720+${spr.h})-${spr.h}`;
-  const rot = spr && spr.spin ? `,rotate=t*4*(1-2*${spr.down ? 1 : 0}):c=none:ow=${spr.w + 4}:oh=${spr.h + 4}` : '';
+  const rot = spr && spr.spin ? `,rotate=t*4*(1-2*${spr.down ? 1 : 0}):c=none:ow='hypot(iw,ih)':oh='hypot(iw,ih)'` : '';
   const sprF = (last, n) => spr ? `;[${n}:v]format=rgba${rot}[spr];[${last}][spr]overlay=x=${1164 - Math.round(spr.w / 2)}:y='${spr.down ? yDown : yUp}':shortest=1[s]` : '';
   const out = (lbl) => spr ? 's' : lbl;
   // The name slides out of the "عاجل" tag (behind it), then stays.
