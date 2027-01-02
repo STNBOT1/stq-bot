@@ -936,15 +936,9 @@ async function handleStory(state, s, its, opts = {}) {
   // keeps its own logo (its statements carry only its media).
   const incident = /(شظايا|صاروخ|صواريخ|مسي[ّ]?رة|مسي[ّ]?رات|هجوم|استهداف|قصف|غارة|انفجار|اعتراض|حريق|سقوط|مقتل|إصابة|اصابة|قتلى|جرحى)/.test(s.tweet);
   const placeCard = s.speaker === 'other_government' && (s.card.kind === 'military' || incident);
-  if (placeCard && s.card.visual !== 'people') {
-    const EN = { 'دبي': 'Dubai', 'أبوظبي': 'Abu Dhabi', 'ابوظبي': 'Abu Dhabi', 'الشارقة': 'Sharjah', 'الدوحة': 'Doha', 'المنامة': 'Manama',
-      'الكويت': 'Kuwait City', 'مسقط': 'Muscat', 'تل أبيب': 'Tel Aviv', 'حيفا': 'Haifa', 'القدس': 'Jerusalem', 'إيلات': 'Eilat', 'طهران': 'Tehran', 'بغداد': 'Baghdad', 'عمّان': 'Amman', 'عمان': 'Amman', 'بيروت': 'Beirut' };
-    const en = EN[(s.card.city || '').trim()] || Object.entries(EN).find(([ar]) => s.tweet.includes(ar))?.[1] || '';
-    if (!s.card.image || s.card.image.logo || !s.card.image.query) {
-      s.card.image = en ? { wiki: en, query: `${en} skyline | ${en} city`, logo: false, label: '' } : { wiki: '', query: '', logo: false, label: '' };
-    }
-    s.card.visual = s.card.image.query || s.card.image.wiki ? 'image' : (s.card.visual || 'flag');
-  }
+  // No suitable picture of its own → words only (the owner: «ما لازم يكون فيه صورة، يكتفي بالكلام»): the editor's
+  // picture stays only when it is a real photo search, never a logo; a city skyline says nothing about a building hit.
+  if (placeCard && s.card.visual !== 'people' && (!s.card.image || s.card.image.logo || !(s.card.image.query || s.card.image.wiki))) s.card.visual = 'flag';
   if (!s.media && logoUser && GOV.includes(s.speaker) && !namedPeople && !placeCard) {
     const acc = (config.xAccounts || []).find((a) => a.username === logoUser);
     s.logo = { username: logoUser, name: (acc && acc.name) || s.tweet.split('\n')[0].split('|').pop().trim() };
