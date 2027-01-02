@@ -205,7 +205,7 @@
     }
   ],
   "clipSearch": true,
-  "saudiHoldChannels": ["Alibk3", "ClashReport", "warmonitors", "ILTVnews", "osint_arabii", "war_monitor"],
+  "saudiHoldChannels": ["Visegrad_24", "Alibk3", "ClashReport", "warmonitors", "ILTVnews", "osint_arabii", "war_monitor"],
   "autoClips": true,
   "autoClipMinScore": 3,
   "clipUrgentOnly": true,
