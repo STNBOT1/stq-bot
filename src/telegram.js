@@ -174,6 +174,21 @@ function toItem(ch, p, now = Date.now()) {
 // ---- clip search in the pool (free) ----
 const norm = (s) => String(s || '').toLowerCase().replace(/[#_]/g, ' ').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي')
   .replace(/[\u064B-\u0652]/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+// Channels write «رشقة صاروخية» where the query says «صواريخ», «غارات» for «قصف»: an event word matches any word of
+// its family (the owner: missiles on Israel and Dubai all day and no clip came, the words never matched).
+const FAMILIES = [
+  ['صاروخ', 'صواريخ', 'صاروخي', 'صاروخيه', 'رشقه', 'رشقات', 'باليستي', 'كروز', 'missile', 'missiles', 'rocket', 'rockets'],
+  ['قصف', 'غاره', 'غارات', 'ضربه', 'ضربات', 'استهداف', 'يستهدف', 'هجوم', 'strike', 'strikes', 'attack', 'airstrike'],
+  ['انفجار', 'انفجارات', 'دوي', 'تفجير', 'explosion', 'explosions', 'blast'],
+  ['اعتراض', 'اعترض', 'اعتراضات', 'الدفاعات', 'دفاعات', 'صافرات', 'intercept', 'interception', 'sirens'],
+  ['مسيره', 'مسيرات', 'درون', 'drone', 'drones'],
+  ['حريق', 'حرائق', 'نيران', 'دخان', 'fire', 'smoke'],
+].map((f) => f.map(norm));
+const FAM = new Map(); for (const f of FAMILIES) for (const w of f) FAM.set(w, f);
+function wordIn(t, w) {
+  const one = (x) => t.includes(' ' + x + ' ') || (x.length >= 4 && t.includes(x)) || t.includes(' ال' + x + ' ');
+  return (FAM.get(w) || [w]).some(one);
+}
 function searchClips(query, { hours = 6, photos = false, max = 10 } = {}) {
   if (!enabled()) return [];
   const parts = String(query || '').replace(/\)\s*\(from:.*$/, '').split(/\s+OR\s+/i)
@@ -184,7 +199,7 @@ function searchClips(query, { hours = 6, photos = false, max = 10 } = {}) {
   for (const p of loadPool()) {
     if (p.time < since) continue;
     const t = ' ' + norm(p.text) + ' ';
-    const hit = parts.filter((q) => q.split(' ').every((w) => t.includes(' ' + w + ' ') || (w.length >= 4 && t.includes(w))));
+    const hit = parts.filter((q) => q.split(' ').every((w) => wordIn(t, w)));
     if (!hit.length) continue;
     const items = p.items.filter((m) => m.type === 'video' || photos);
     if (!items.length) continue;
