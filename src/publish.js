@@ -62,7 +62,7 @@ async function publishWithMedia(story, dir, card, dryRun) {
     if (dryRun) return { files };
     return { tweetId: await X.postWithMedia(story.tweet, files), files };
   }
-  const overlay = await renderOverlay({ ...card, style: config.clipStyle }, dir);
+  const overlay = await renderOverlay({ ...card, style: config.clipStyle, motion: require('./render').motionOf(card, `${story.tweet || ''} ${story.summary || ''}`) }, dir);
   if (m.type === 'photo') {
     const photo = await download(m.url + (m.url.includes('?') ? '' : '?name=large'), path.join(dir, 'source.jpg'));
     // A statement card (a page of text, taller than wide) from the speaker itself: posted as it is,
@@ -356,6 +356,7 @@ async function publishClip(story, media, replyTo, { dryRun, source, quote, extra
   fs.mkdirSync(dir, { recursive: true });
   try { fs.writeFileSync(path.join(dir, 'text.txt'), `${story.tweet || ''}\n${story.summary || ''}`); } catch {}
   const card = { ...story.card, urgent: story.urgent, style: config.clipStyle };
+  card.motion = require('./render').motionOf(card, `${story.tweet || ''} ${story.summary || ''}`);
   const overlay = await renderOverlay(card, dir);
   const files = [];
   const prints = [];

@@ -357,6 +357,22 @@ function composeVideo(cardPng, sourceVideo, outDir, maxSeconds = 120) {
 
 // ---- Full-frame media: the source photo/video fills the card, our frame sits on top of it ----
 
+
+// A missile, drone or jet that flies up the sadu strip of a clip (the owner's choice, Jan 2027: the clock off the band,
+// something moving by what the story is about). Pointing up; the trail below it.
+const SPRITES = {
+  missile: { w: 34, h: 130, svg: `<svg width="34" height="130" viewBox="0 0 34 130"><defs><linearGradient id="tr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".85"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient><linearGradient id="fl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff6c2"/><stop offset=".4" stop-color="#ffb020"/><stop offset="1" stop-color="#ff3b00" stop-opacity="0"/></linearGradient></defs><path d="M12 78 L22 78 L26 130 L8 130Z" fill="url(#tr)"/><path d="M13 60 Q17 88 21 60Z" fill="url(#fl)"/><path d="M17 2 Q24 10 24 20 L24 56 L10 56 L10 20 Q10 10 17 2Z" fill="#f2f2f2" stroke="#1a1a1a" stroke-width="1.5"/><path d="M17 2 Q24 10 24 18 L10 18 Q10 10 17 2Z" fill="#d62d20"/><path d="M10 44 L3 58 L10 56Z M24 44 L31 58 L24 56Z" fill="#d62d20" stroke="#1a1a1a" stroke-width="1"/></svg>` },
+  drone: { w: 48, h: 96, svg: `<svg width="48" height="96" viewBox="0 0 48 96"><defs><linearGradient id="tr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".6"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs><path d="M21 50 L27 50 L30 96 L18 96Z" fill="url(#tr)"/><path d="M24 2 L46 44 L30 40 L28 50 L20 50 L18 40 L2 44Z" fill="#cfd3d8" stroke="#1a1a1a" stroke-width="1.6" stroke-linejoin="round"/><path d="M24 2 L27 40 L21 40Z" fill="#9aa0a8"/><circle cx="24" cy="50" r="3.5" fill="#ff9a1f"/></svg>` },
+  jet: { w: 46, h: 120, svg: `<svg width="46" height="120" viewBox="0 0 46 120"><defs><linearGradient id="tr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".7"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient><linearGradient id="fl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff6c2"/><stop offset="1" stop-color="#ff7a00" stop-opacity="0"/></linearGradient></defs><path d="M19 66 L27 66 L31 120 L15 120Z" fill="url(#tr)"/><path d="M19 58 Q23 80 27 58Z" fill="url(#fl)"/><path d="M23 2 Q26 8 26 18 L26 26 L44 40 L44 45 L26 40 L26 50 L33 56 L33 59 L23 57 L13 59 L13 56 L20 50 L20 40 L2 45 L2 40 L20 26 L20 18 Q20 8 23 2Z" fill="#d8dce2" stroke="#1a1a1a" stroke-width="1.5" stroke-linejoin="round"/></svg>` },
+};
+// Which one, by the story's words (military stories only).
+function motionOf(card, text) {
+  const t = String(text || '');
+  if (/مسي[ّ]?رة|مسي[ّ]?رات|درون|طائرة بدون|طائرات بدون|drone|شاهد/i.test(t)) return 'drone';
+  if (/صاروخ|صواريخ|صاروخي|باليستي|كروز|رشقة|missile|rocket/i.test(t)) return 'missile';
+  if (/غارة|غارات|مقاتل|ضربة جوية|ضربات جوية|قصف جوي|طيران|airstrike|jets?\b/i.test(t)) return 'jet';
+  return (card && card.kind) === 'military' ? 'missile' : null;
+}
 // Clip/photo frames. it.style picks the design (config clipStyle): a, b, c, d, e.
 function overlayHtml(it) {
   const u = !!it.urgent;
@@ -401,7 +417,7 @@ html,body{margin:0;background:transparent;font-family:Cairo}
 .vhx{font-size:19px;font-weight:700;color:rgba(255,255,255,.8);display:flex;align-items:center;gap:6px;direction:ltr}.vhx .wx{width:17px;height:17px;transform:rotate(90deg)}
 .vtime{display:flex;flex-direction:column;align-items:center;color:#fff;direction:ltr}.vtime b{font-size:25px;font-weight:900;line-height:1}
 .vdot{width:12px;height:12px;border-radius:50%;background:${u ? '#fff' : '#ff3b30'};box-shadow:0 0 0 4px ${u ? 'rgba(255,255,255,.3)' : 'rgba(255,59,48,.3)'};margin-bottom:6px}`;
-      body = `<div class="sv">${saduV}</div><div class="side nb">${logo}<svg class="vic" viewBox="0 0 24 24">${KIND_ICON(K, BG)}</svg><span class="vsl">${u ? '<b class="vurg">عاجل</b>' : `<b>${esc(SLOGAN || '')}</b>`}<i class="vdi"></i><span class="vhx">${XL}${HANDLE}</span></span><div class="vtime"><i class="vdot"></i><b>${esc(it.time || riyadhTime())}</b></div></div>${it.place ? `<div class="head"><div class="place">${esc(it.place)}</div></div>` : ''}`;
+      body = `<div class="sv">${saduV}</div><div class="side nb">${logo}<svg class="vic" viewBox="0 0 24 24">${KIND_ICON(K, BG)}</svg><span class="vsl">${u ? '<b class="vurg">عاجل</b>' : `<b>${esc(SLOGAN || '')}</b>`}<i class="vdi"></i><span class="vhx">${XL}${HANDLE}</span></span></div>${it.place ? `<div class="head"><div class="place">${esc(it.place)}</div></div>` : ''}`;
     }
   } else if (st === 'd') { // TV corner bug: logo top-left, label bottom-right, thin sadu at the bottom
     extra = `.head{bottom:70px;right:34px}.brand{top:30px;left:30px;background:rgba(236,220,195,.92);padding:6px 12px}`;
@@ -446,6 +462,16 @@ async function renderOverlay(item, outDir) {
     });
     const file = path.join(outDir, 'overlay.png');
     await (await pg.$('#c')).screenshot({ path: file, omitBackground: true });
+    // The moving sprite (news account, side band style): its own transparent PNG, moved by ffmpeg.
+    fs.rmSync(path.join(outDir, 'sprite.json'), { force: true });
+    const mo = !PITCH && (item.style || 'a') === 'c' && item.motion && SPRITES[item.motion];
+    if (mo) {
+      const sf = path.join(outDir, 'sprite.png');
+      await pg.evaluate((html) => { const d = document.createElement('div'); d.id = 'spr'; d.style.cssText = 'position:absolute;left:0;top:0;line-height:0;z-index:99'; d.innerHTML = html; document.body.appendChild(d); }, mo.svg);
+      await (await pg.$('#spr')).screenshot({ path: sf, omitBackground: true });
+      await pg.evaluate(() => document.getElementById('spr').remove());
+      fs.writeFileSync(path.join(outDir, 'sprite.json'), JSON.stringify({ file: sf, w: mo.w, h: mo.h }));
+    }
     // For videos: the same frame without the name, plus the name alone, so it can slide out of the "عاجل" tag.
     const pos = await pg.evaluate(() => {
       const t = document.querySelector('.head .tag'), p = document.querySelector('.head .place');
@@ -480,20 +506,27 @@ function composeMedia(overlayPng, source, outDir, { video, maxSeconds = 120 }) {
     return file;
   }
   const file = path.join(outDir, 'media.mp4');
+  // The sprite flies up the sadu strip (x 1144-1184), again every 2.6 s.
+  let spr = null;
+  try { spr = JSON.parse(fs.readFileSync(path.join(path.dirname(overlayPng), 'sprite.json'), 'utf8')); } catch {}
+  if (spr && !fs.existsSync(spr.file)) spr = null;
+  const sprIn = spr ? ['-loop', '1', '-i', spr.file] : [];
+  const sprF = (last, n) => spr ? `;[${last}][${n}:v]overlay=x=${1164 - Math.round(spr.w / 2)}:y='720-mod(t\\,2.6)/2.6*(720+${spr.h})':shortest=1[s]` : '';
+  const out = (lbl) => spr ? 's' : lbl;
   // The name slides out of the "عاجل" tag (behind it), then stays.
   let meta = null;
   try { meta = JSON.parse(fs.readFileSync(path.join(path.dirname(overlayPng), 'overlay.json'), 'utf8')); } catch {}
   if (meta && fs.existsSync(meta.anim) && fs.existsSync(meta.placeFile)) {
     const D = 0.5, T = 0.7, x0 = meta.tagLeft, xf = meta.x;
     const xe = `if(lt(t\\,${D})\\,${x0}\\,if(lt(t\\,${D + T})\\,${x0}+(${xf - x0})*(1-pow(1-(t-${D})/${T}\\,3))\\,${xf}))`;
-    execFileSync(ffmpeg, ['-loglevel', 'error', '-y', '-loop', '1', '-i', meta.anim, '-i', source, '-loop', '1', '-i', meta.placeFile,
-      '-filter_complex', `${FILL};[base][2:v]overlay=x='${xe}':y=${meta.y}:shortest=1[p];[p][0:v]overlay=0:0:shortest=1,format=yuv420p[o]`,
+    execFileSync(ffmpeg, ['-loglevel', 'error', '-y', '-loop', '1', '-i', meta.anim, '-i', source, '-loop', '1', '-i', meta.placeFile, ...sprIn,
+      '-filter_complex', `${FILL};[base][2:v]overlay=x='${xe}':y=${meta.y}:shortest=1[p];[p][0:v]overlay=0:0:shortest=1[o0]${sprF('o0', 3)};[${out('o0')}]format=yuv420p[o]`,
       '-map', '[o]', '-map', '1:a?', '-t', String(maxSeconds), '-r', '30',
       '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '21', '-c:a', 'aac', '-b:a', '128k', '-movflags', '+faststart', file]);
     return file;
   }
-  execFileSync(ffmpeg, ['-loglevel', 'error', '-y', '-loop', '1', '-i', overlayPng, '-i', source,
-    '-filter_complex', `${FILL};[base][0:v]overlay=0:0:shortest=1,format=yuv420p[o]`,
+  execFileSync(ffmpeg, ['-loglevel', 'error', '-y', '-loop', '1', '-i', overlayPng, '-i', source, ...sprIn,
+    '-filter_complex', `${FILL};[base][0:v]overlay=0:0:shortest=1[o0]${sprF('o0', 2)};[${out('o0')}]format=yuv420p[o]`,
     '-map', '[o]', '-map', '1:a?', '-t', String(maxSeconds), '-r', '30',
     '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '21', '-c:a', 'aac', '-b:a', '128k', '-movflags', '+faststart', file]);
   return file;
@@ -567,4 +600,4 @@ html,body{margin:0;background:transparent;font-family:Cairo}#c{width:${w}px;heig
   } finally { await pg.close(); fs.rmSync(hf, { force: true }); }
 }
 
-module.exports = { oilArt: retryOnCrash(oilArt), htmlShot: retryOnCrash(htmlShot), P, HANDLE, logoHtml, LOGO_CSS, pitchSvg, renderImage: retryOnCrash(renderImage), renderVideo: retryOnCrash(renderVideo), composeVideo, renderOverlay: retryOnCrash(renderOverlay), composeMedia, closeBrowser };
+module.exports = { motionOf, oilArt: retryOnCrash(oilArt), htmlShot: retryOnCrash(htmlShot), P, HANDLE, logoHtml, LOGO_CSS, pitchSvg, renderImage: retryOnCrash(renderImage), renderVideo: retryOnCrash(renderVideo), composeVideo, renderOverlay: retryOnCrash(renderOverlay), composeMedia, closeBrowser };
