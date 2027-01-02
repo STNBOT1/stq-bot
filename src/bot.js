@@ -592,9 +592,14 @@ async function trustedMedia(state, item, dup, s) {
   // Only under a post of the last 12 hours whose words match: an old post of another operation is never quoted
   // (the owner saw a new al-Hazm drone clip quote a strike post from two days before).
   if (Date.now() - dup.at > 12 * 3600e3) return;
-  if (overlap(words(`${item.title || ''} ${s.summary || ''}`), words(`${(dup.story || {}).tweet || ''} ${dup.summary || ''}`)) < 0.5) return;
+  // English channels (Visegrad24, Clash Report...): their caption shares no word with our Arabic post, so the match
+  // is on the editor's Arabic summary of the new item too (the owner: strike videos from Iran never came).
+  const ours = words(`${(dup.story || {}).tweet || ''} ${dup.summary || ''}`);
+  const match = Math.max(overlap(words(`${item.title || ''} ${s.summary || ''}`), ours), overlap(words(s.summary || ''), ours));
+  if (match < 0.4) { console.log(`[bot] ${item.source} media: not the same as our post (${match.toFixed(2)}), skipped:`, s.summary); return; }
   dup.extraLinks = dup.extraLinks || [];
-  if (!id || dup.extraLinks.length >= 3 || dup.extraLinks.includes(item.link)) return;
+  // A war day (strikes on Iran all night): up to 6 angles under one post.
+  if (!id || dup.extraLinks.length >= 6 || dup.extraLinks.includes(item.link)) { if (id && dup.extraLinks.length >= 6) console.log('[bot] media: 6 clips already under', dup.summary); return; }
   const saudi = (s.card && s.card.iso) === 'sa' || /السعودية|الرياض|جدة|أرامكو|ارامكو|saudi/i.test(s.tweet || '');
   const dupText = `${(dup.story || {}).tweet || ''} ${dup.summary || ''} ${item.title || ''}`;
   if (saudi || item.official || SAUDI_ACCOUNTS.test(item.username || '') || /واس|SPA|أمير منطقة|أمير المنطقة|نائب أمير|الأمير|ولي العهد|خادم الحرمين|سمو|السعودية|المملكة/i.test(dupText)) return; // no clips for Saudi stories
