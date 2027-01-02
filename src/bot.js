@@ -388,6 +388,11 @@ async function findClips(story, hours) {
     let tgFound = TG.searchClips(story.clip_query, { hours, max: 10, photos: !!story.photos });
     // Live match posts: only footage posted after the moment itself (an older post is an older match).
     if (story.since) tgFound = tgFound.filter((c) => Date.parse(c.created_at) >= story.since);
+    // Clips of the channels the owner must approve for anything Saudi: a clip whose post touches Saudi Arabia never
+    // goes out on its own.
+    const holdCh = (config.saudiHoldChannels || []).map((c) => c.toLowerCase());
+    tgFound = tgFound.filter((c) => !(holdCh.includes(String(c.username || '').toLowerCase())
+      && /(السعودية|السعودي|المملكة|الرياض|جدة|الدمام|الخبر|الظهران|جازان|جيزان|نجران|أبها|ابها|أرامكو|ارامكو|saudi|riyadh|jeddah|aramco)/i.test(c.text || '')));
     console.log(`[clips] telegram "${story.clip_query}": ${tgFound.length}`);
     const good = await lookAt(story, tgFound);
     if (good.length) return good;
@@ -722,6 +727,21 @@ async function handleStory(state, s, its, opts = {}) {
     state.held = state.held.slice(-50);
     console.log('[bot] held: Saudi security news without an official Saudi source:', s.summary);
     await notify(`⏸️ ما نشرته (خبر أمني داخل السعودية بدون مصدر سعودي رسمي): ${s.summary}\n\n${s.tweet}\n\n📰 المصادر: ${srcList(its)}\n\nإذا تبيه ينزل اضغط ✅ (رقمه ${id})`, { title: 'STQ - يحتاج إذنك', approveId: id, editId: id, priority: 5 });
+    return false;
+  }
+  // Channels the owner added for fast war footage (config saudiHoldChannels): anything of theirs that touches Saudi
+  // Arabia, news or clip, waits for the owner's yes (the owner's order, Jan 2027), unless an official Saudi account
+  // says the same.
+  const HOLD_CH = (config.saudiHoldChannels || []).map((c) => c.toLowerCase());
+  const chanOf = (i) => ((String(i.link || '').match(/t\.me\/([^/]+)\//) || [])[1] || '').toLowerCase();
+  const holdChan = its.find((i) => i.tg && HOLD_CH.includes(chanOf(i)));
+  const saOfficial = its.some((i) => i.official && SAUDI_ACCOUNTS.test(i.username || ''));
+  if (holdChan && (saPlace || saudiNamed) && !saOfficial) {
+    const id = crypto.randomBytes(3).toString('hex');
+    state.held.push({ id, at: now, story: s, clipHours: opts.clipHours });
+    state.held = state.held.slice(-50);
+    console.log(`[bot] held: Saudi story from @${chanOf(holdChan)}:`, s.summary);
+    await notify(`⏸️ ما نشرته (خبر يمس السعودية من قناة @${chanOf(holdChan)}): ${s.summary}\n\n${s.tweet}\n\n📰 المصادر: ${srcList(its)}\n\nإذا تبيه ينزل اضغط ✅ (رقمه ${id})`, { title: 'STQ - يحتاج إذنك', approveId: id, editId: id, priority: 5 });
     return false;
   }
   if (!saudiOk && ((s.action === 'hold_saudi' && saudiNamed) || sensitive)) {
