@@ -848,6 +848,27 @@ async function handleStory(state, s, its, opts = {}) {
   s.tweet = s.tweet.replace(/^((?:🚨\s*#?عاجل|🔴)\s*\|?\s*)([^\n|]+?)\s*(\|\s*|\n)(\S+(?:\s(?!ت|ي)\S+)?)\s+((?:ت|ي)(?:علن|ؤكد|قول|نفي|دين|حذر|كشف|طالب|رفض|توعد|ستدعي|عتزم|دشن|دشّن|طلق|وقع|وقّع|قدم|قدّم|وزع|وزّع|ستقبل|ودع))/u,
     (m, pre, place, sep, who, verb) => (/عاجل/.test(pre) ? `🚨 عاجل | ${who}\n${verb}` : `🔴 ${who} | ${verb}`));
   s.tweet = s.tweet.replace(/^([^\n|]*?)([^\s|]+)\s*\|\s*\2\s*:\s*/u, '$1$2 | ');
+  // Saudi Defence Ministry statements (the owner's order, Jan 2027: «خذ نفس الكلام من حساب وزارة الدفاع»):
+  // its own words as it posted them, under «وزارة الدفاع», never relabelled «التحالف» or reworded by the editor.
+  {
+    const mod = its.find((i) => i.official && /^modgovksa$/i.test(i.username || '') && (i.text || i.title));
+    const modText = mod && String(mod.text || mod.title);
+    if (mod && overlap(words(modText), words(`${s.tweet} ${s.summary || ''}`)) >= 0.15) {
+      let body = modText.replace(/https?:\/\/\S+/g, '').replace(/#(\S+)/g, (m, w) => w.replace(/_/g, ' '))
+        .replace(/[ \t]+/g, ' ').replace(/\n{2,}/g, '\n').trim();
+      if (body.length > 250) {
+        const cut = body.slice(0, 250); const end = Math.max(cut.lastIndexOf('.'), cut.lastIndexOf('،'), cut.lastIndexOf('\n'));
+        body = (end > 120 ? cut.slice(0, end) : cut.replace(/\s+\S*$/, '')).trim();
+        if (!/[.]$/.test(body)) body += '.';
+      }
+      if (body.split(/\s+/).filter((w) => /[\u0600-\u06FF]/.test(w)).length >= 3) {
+        const urgent = /^\s*🚨/.test(s.tweet) || s.urgent;
+        s.tweet = urgent ? `🚨 عاجل | وزارة الدفاع\n${body}` : `🔴 وزارة الدفاع | ${body}`;
+        s.speaker = 'saudi_government';
+        console.log('[mod] tweet = the ministry\'s own words');
+      }
+    }
+  }
   // Official statements: the label at the top of the card names who said it (e.g. "التحالف"), not the country.
   if (s.speaker === 'coalition' || s.speaker === 'saudi_government') {
     const head = (s.tweet.split('\n')[0] || '').split('|')[0].replace(/[🔴🚨]/gu, '').replace(/#?عاجل/, '').replace(/#/g, '').replace(/_/g, ' ').trim();
