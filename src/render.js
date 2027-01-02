@@ -543,14 +543,14 @@ function composeMedia(overlayPng, source, outDir, { video, maxSeconds = 120 }) {
     return file;
   }
   const file = path.join(outDir, 'media.mp4');
-  // The sprite flies up the sadu strip (x 1144-1184), again every 2.6 s.
+  // The sprite flies up the red band, over the slogan «ما نجنبك شي» (the owner asked), again every 2.6 s.
   let spr = null;
   try { spr = JSON.parse(fs.readFileSync(path.join(path.dirname(overlayPng), 'sprite.json'), 'utf8')); } catch {}
   if (spr && !fs.existsSync(spr.file)) spr = null;
   const sprIn = spr ? ['-loop', '1', '-i', spr.file] : [];
   const yUp = spr && `720-mod(t\\,2.6)/2.6*(720+${spr.h})`, yDown = spr && `mod(t\\,2.6)/2.6*(720+${spr.h})-${spr.h}`;
   const rot = spr && spr.spin ? `,rotate=t*4*(1-2*${spr.down ? 1 : 0}):c=none:ow='hypot(iw,ih)':oh='hypot(iw,ih)'` : '';
-  const sprF = (last, n) => spr ? `;[${n}:v]format=rgba${rot}[spr];[${last}][spr]overlay=x=${1164 - Math.round(spr.w / 2)}:y='${spr.down ? yDown : yUp}':shortest=1[s]` : '';
+  const sprF = (last, n) => spr ? `;[${n}:v]format=rgba${rot}[spr];[${last}][spr]overlay=x=${1232 - Math.round((spr.spin ? Math.ceil(Math.hypot(spr.w, spr.h)) : spr.w) / 2)}:y='${spr.down ? yDown : yUp}':shortest=1[s]` : '';
   const out = (lbl) => spr ? 's' : lbl;
   // The name slides out of the "عاجل" tag (behind it), then stays.
   let meta = null;
