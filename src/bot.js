@@ -1043,6 +1043,7 @@ async function handleStory(state, s, its, opts = {}) {
     if (s.threadOf && !DRY) X.threadUnder(s.threadOf);
     const r = await publishStory(s, { dryRun: DRY, makeVideo: config.makeVideo });
     X.threadUnder(null);
+    if (!r.skipped) console.log(`[lag] posted ${Math.round((Date.now() - s._since) / 1000)}s after the first report (${(its[0] && its[0].source) || ''})`);
     // No picture and not urgent: not posted, but remembered so the editor does not pick it again.
     if (r.skipped) {
       state.published.push({ at: now, summary: s.summary, headline: s.card.headline, url: null, skipped: true, story: { summary: s.summary, tweet: s.tweet, card: s.card, urgent: s.urgent } });
@@ -1338,7 +1339,9 @@ async function tick(state) {
   const pool = state.pool.filter((p) => !newIds.has(p.id)).slice(-(config.poolMax || 150));
   const published = recentPublished(state);
   state._pubList = published; // the editor's P-numbers (thread_of) point into this list
+  const tEd = Date.now();
   const stories = await decide({ newItems, pool, published, maxStories: left, model: config.model, terms: config.terms });
+  console.log(`[time] editor ${((Date.now() - tEd) / 1000).toFixed(1)}s, ${stories.length} story(ies)`);
 
   const byId = new Map(state.pool.map((p) => [p.id, p]));
   const used = new Set(stories.flatMap((st) => st.item_ids));
